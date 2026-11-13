@@ -194,6 +194,7 @@ function render(){const s=snapshot;if(!s)return;updateProStats(s);
 const profile=s.employeeProfile;
 $('employeeProfile').classList.toggle('hidden',!profile);
 if(!profile){$('employeeTargetsPanel')?.classList.add('hidden');targetDataCache=null;targetLoadedAt=0;targetCacheKey='';}
+if(profile&&!$('employeeTargetsPanel').classList.contains('hidden'))loadTargets();
 if(profile){const initials=escapeHtml(String(profile.name||'').trim().split(/\s+/).slice(0,2).map(x=>x[0]||'').join(''));$('employeeProfile').innerHTML='<div style="min-width:0;flex:1"><b>'+escapeHtml(profile.name)+'</b><div class="muted">إجمالي الترنات الخاصة بك</div><div class="big">'+Number(profile.turns||0)+' ترن</div><div class="stack" style="margin-top:12px"><button id="employeeTargetsToggle" class="secondary" type="button">🎯 عرض التارجت الشهري</button><button id="employeeEnableNotifications" class="secondary" type="button">🔔 تفعيل إشعارات الجهاز</button><small id="employeeNotificationPermission" class="muted">فعّل الإشعارات لتصلك تنبيهات الدور.</small></div></div>'}
 $('employee').innerHTML='<option value="">اختار اسمك</option>'+s.employees.filter(e=>e.active&&!e.frozen).map(e=>'<option value="'+e.id+'">'+escapeHtml(e.name)+'</option>').join('');
 $('employeeLoginControls').classList.toggle('hidden',s.session?.role==='employee');
