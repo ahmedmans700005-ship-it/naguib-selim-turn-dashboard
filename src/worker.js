@@ -90,7 +90,9 @@ async function state(db, session) {
 }
 
 async function handleApi(request, env) {
-  if (!env.DB || !env.ADMIN_PASSWORD || !env.SESSION_SECRET || env.SESSION_SECRET.length < 32) {
+  // Accept the previously created misspelled secret as a compatibility fallback.
+  const adminPassword = env.ADMIN_PASSWORD || env.DMIN_PASSWORD;
+  if (!env.DB || !adminPassword || !env.SESSION_SECRET || env.SESSION_SECRET.length < 32) {
     return json({ error: "الإعدادات الأساسية غير مكتملة. راجع أسرار Worker وربط قاعدة D1." }, 503);
   }
   if (!sameOrigin(request)) return json({ error: "طلب غير مسموح" }, 403);
@@ -123,7 +125,7 @@ async function handleApi(request, env) {
     const ipHash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,"0")).join("");
     const attempts = await env.DB.prepare("SELECT COUNT(*) AS n FROM login_attempts WHERE ip_hash=? AND attempted_at >= datetime('now','-15 minutes')").bind(ipHash).first();
     if (attempts.n >= 5) return json({ error: "محاولات كتير؛ استنى 15 دقيقة وجرب تاني" }, 429);
-    if (typeof input.password !== "string" || input.password.length > 200 || input.password !== env.ADMIN_PASSWORD) {
+    if (typeof input.password !== "string" || input.password.length > 200 || input.password !== adminPassword) {
       await env.DB.prepare("INSERT INTO login_attempts(ip_hash) VALUES(?)").bind(ipHash).run();
       return json({ error: "كلمة المرور غير صحيحة" }, 401);
     }
