@@ -115,9 +115,14 @@ async function ensureSeed(db) {
 
 async function state(db, session) {
   await ensureEmployeeProfiles(db);
-  const employees = await db.prepare(
-    "SELECT e.id,e.name,e.sort_order,e.turns,e.active,e.frozen,(SELECT s.id FROM shifts s WHERE COALESCE(s.assigned_employee_id,s.employee_id)=e.id AND s.received_at IS NOT NULL AND s.resolved_at IS NULL ORDER BY s.received_at DESC,s.id DESC LIMIT 1) AS pending_client_shift_id FROM employees e ORDER BY CASE WHEN EXISTS(SELECT 1 FROM shifts q WHERE COALESCE(q.assigned_employee_id,q.employee_id)=e.id AND q.resolved_at IS NULL AND q.received_at IS NULL) THEN 0 ELSE 1 END,(SELECT MIN(q.started_at) FROM shifts q WHERE COALESCE(q.assigned_employee_id,q.employee_id)=e.id AND q.resolved_at IS NULL AND q.received_at IS NULL),e.sort_order,e.id"
-  ).all();
+  const employeeSql = session?.role === "admin"
+    ? "SELECT e.id,e.name,e.sort_order,e.turns,e.active,e.frozen,(SELECT s.id FROM shifts s WHERE COALESCE(s.assigned_employee_id,s.employee_id)=e.id AND s.received_at IS NOT NULL AND s.resolved_at IS NULL ORDER BY s.received_at DESC,s.id DESC LIMIT 1) AS pending_client_shift_id FROM employees e ORDER BY CASE WHEN EXISTS(SELECT 1 FROM shifts q WHERE COALESCE(q.assigned_employee_id,q.employee_id)=e.id AND q.resolved_at IS NULL AND q.received_at IS NULL) THEN 0 ELSE 1 END,(SELECT MIN(q.started_at) FROM shifts q WHERE COALESCE(q.assigned_employee_id,q.employee_id)=e.id AND q.resolved_at IS NULL AND q.received_at IS NULL),e.sort_order,e.id"
+    : session?.role === "employee"
+      ? "SELECT id,name,sort_order,turns,active,frozen,NULL AS pending_client_shift_id FROM employees WHERE id=?"
+      : "SELECT id,name,sort_order,active,frozen FROM employees WHERE active=1 AND frozen=0 ORDER BY sort_order,id";
+  const employees = session?.role === "employee"
+    ? await db.prepare(employeeSql).bind(session.employeeId).all()
+    : await db.prepare(employeeSql).all();
   const current = await db.prepare(
     "SELECT s.id,COALESCE(s.assigned_employee_id,s.employee_id) AS employee_id,e.name,s.started_at,s.assignment_status,s.assigned_at FROM shifts s JOIN employees e ON e.id=COALESCE(s.assigned_employee_id,s.employee_id) WHERE s.resolved_at IS NULL AND s.received_at IS NULL ORDER BY s.started_at ASC,s.id ASC LIMIT 1"
   ).first();
@@ -134,12 +139,10 @@ async function state(db, session) {
   const clientDecisionsPending = session?.role === "admin" ? await db.prepare("SELECT s.id AS shift_id,COALESCE(s.assigned_employee_id,s.employee_id) AS employee_id,e.name,s.received_at,s.started_at FROM shifts s JOIN employees e ON e.id=COALESCE(s.assigned_employee_id,s.employee_id) WHERE s.received_at IS NOT NULL AND s.resolved_at IS NULL ORDER BY s.received_at ASC,s.id ASC").all() : null;
   const notifications = session?.role === "admin"
     ? await db.prepare("SELECT id,message,created_at,read_at FROM notifications WHERE recipient_role='admin' ORDER BY id DESC LIMIT 20").all()
-    : session?.role === "employee"
-      ? await db.prepare("SELECT id,message,created_at,read_at FROM notifications WHERE recipient_role='employee' AND recipient_employee_id=? ORDER BY id DESC LIMIT 20").bind(session.employeeId).all()
-      : null;
-  const stats = await db.prepare(
-    "SELECT COALESCE(assigned_employee_id,employee_id) AS employee_id, SUM(CASE WHEN day_key=(SELECT day_key FROM active_day WHERE id=1) AND result='success' THEN 1 ELSE 0 END) AS day_wins, SUM(CASE WHEN day_key=(SELECT day_key FROM active_day WHERE id=1) AND result='failed' THEN 1 ELSE 0 END) AS day_losses, SUM(CASE WHEN substr(day_key,1,7)=substr((SELECT day_key FROM active_day WHERE id=1),1,7) AND result='success' THEN 1 ELSE 0 END) AS month_wins, SUM(CASE WHEN substr(day_key,1,7)=substr((SELECT day_key FROM active_day WHERE id=1),1,7) AND result='failed' THEN 1 ELSE 0 END) AS month_losses, SUM(CASE WHEN substr(day_key,1,7)=substr((SELECT day_key FROM active_day WHERE id=1),1,7) THEN 1 ELSE 0 END) AS month_turns FROM shifts GROUP BY COALESCE(assigned_employee_id,employee_id)"
-  ).all();
+    : null;
+  const stats = session?.role === "admin" ? await db.prepare(
+    "SELECT COALESCE(assigned_employee_id,employee_id) AS employee_id, SUM(CASE WHEN day_key=(SELECT day_key FROM active_day WHERE id=1) AND result='success' THEN 1 ELSE 0 END) AS day_wins, SUM(CASE WHEN day_key=(SELECT day_key FROM active_day WHERE id=1) AND result='failed' THEN 1 ELSE 0 END) AS month_wins, SUM(CASE WHEN day_key=(SELECT day_key FROM active_day WHERE id=1) AND result='failed' THEN 1 ELSE 0 END) AS day_losses, SUM(CASE WHEN substr(day_key,1,7)=substr((SELECT day_key FROM active_day WHERE id=1),1,7) AND result='success' THEN 1 ELSE 0 END) AS month_wins, SUM(CASE WHEN substr(day_key,1,7)=substr((SELECT day_key FROM active_day WHERE id=1),1,7) AND result='failed' THEN 1 ELSE 0 END) AS month_losses, SUM(CASE WHEN substr(day_key,1,7)=substr((SELECT day_key FROM active_day WHERE id=1),1,7) THEN 1 ELSE 0 END) AS month_turns FROM shifts GROUP BY COALESCE(assigned_employee_id,employee_id)"
+  ).all() : {results:[]};
   return { employees: employees.results, employeeProfile: session?.role === "employee" ? (employees.results.find(e=>e.id===session.employeeId)||null) : null, current: current || null, myClient: myClient || null, myLastClientDecision: myLastClientDecision || null, pending: pending?.results || [], approvalPending: approvalPending?.results || [], clientDecisionsPending: clientDecisionsPending?.results || [], notifications: notifications?.results || [], myRequest: myRequest || null, myApproval: myApproval || null, stats: stats.results, session: session ? { role: session.role, employeeId: session.employeeId || null } : null };
 }
 
@@ -182,7 +185,7 @@ async function handleApi(request, env) {
 
 
   if (request.method === "GET" && path === "/api/employee/archive") {
-    if (!employeeOnly()) return json({error:"يلزم تسجيل دخول الموظف"},401);
+    if (!adminOnly()) return json({error:"الأرشيف متاح للأدمن فقط"},403);
     const period=url.searchParams.get("period")==="month"?"month":"day";
     const value=url.searchParams.get("date")||cairoDay();
     const valid=period==="month"?/^\d{4}-\d{2}$/.test(value):/^\d{4}-\d{2}-\d{2}$/.test(value);
