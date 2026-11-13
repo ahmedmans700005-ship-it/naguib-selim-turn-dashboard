@@ -183,7 +183,7 @@ async function handleApi(request, env) {
     return json({ ok: true, requestId: result.meta.last_row_id }, 200, { "set-cookie": setCookie(token) });
   }
 
-  if (request.method === "POST" && path === "/api/logout") { if(employeeOnly()) await env.DB.prepare("UPDATE turn_requests SET status='cancelled',reviewed_at=CURRENT_TIMESTAMP WHERE employee_id=? AND status IN ('pending','approved')").bind(session.employeeId).run(); return json({ok:true},200,{"set-cookie":clearCookie}); }
+  if (request.method === "POST" && path === "/api/logout") { if(employeeOnly()){ await env.DB.prepare("UPDATE turn_requests SET status='cancelled',reviewed_at=CURRENT_TIMESTAMP WHERE employee_id=? AND status IN ('pending','approved')").bind(session.employeeId).run(); await env.DB.prepare("UPDATE shifts SET result='skipped',resolved_at=CURRENT_TIMESTAMP WHERE employee_id=? AND resolved_at IS NULL").bind(session.employeeId).run(); } return json({ok:true},200,{"set-cookie":clearCookie}); }
 
   if (request.method === "POST" && path.startsWith("/api/admin/")) {
     if (!adminOnly()) return json({ error: "يلزم دخول الأدمن" }, 401);
@@ -227,9 +227,10 @@ async function handleApi(request, env) {
       return json({ok:true});
     }
     if (path === "/api/admin/advance") {
-      const current=await env.DB.prepare("SELECT id,COALESCE(assigned_employee_id,employee_id) AS employee_id FROM shifts WHERE resolved_at IS NULL ORDER BY started_at ASC,id ASC LIMIT 1").first();
+      const current=await env.DB.prepare("SELECT id,request_id,COALESCE(assigned_employee_id,employee_id) AS employee_id FROM shifts WHERE resolved_at IS NULL ORDER BY started_at ASC,id ASC LIMIT 1").first();
       if (!current) return json({error:"مفيش دور مفتوح"},409);
       await env.DB.prepare("UPDATE shifts SET result='skipped',resolved_at=CURRENT_TIMESTAMP WHERE id=?").bind(current.id).run();
+      if(current.request_id) await env.DB.prepare("INSERT INTO shifts(employee_id,request_id,started_at,day_key) SELECT ?,?,CURRENT_TIMESTAMP,day_key FROM active_day WHERE id=1 AND EXISTS(SELECT 1 FROM turn_requests WHERE id=? AND status='approved')").bind(current.employee_id,current.request_id,current.request_id).run();
       const max=await env.DB.prepare("SELECT COALESCE(MAX(sort_order),0)+1 AS n FROM employees").first();
       await env.DB.prepare("UPDATE employees SET sort_order=? WHERE id=?").bind(max.n,current.employee_id).run();
       await audit(env.DB,"admin","advance_turn",current.id);
@@ -245,8 +246,8 @@ async function handleApi(request, env) {
     }
     if (path === "/api/admin/reset-day") {
       const day=cairoDay();
-      const open=await env.DB.prepare("SELECT id FROM shifts WHERE resolved_at IS NULL ORDER BY started_at ASC,id ASC LIMIT 1").first();
-      if (open) await env.DB.prepare("UPDATE shifts SET result='skipped',resolved_at=CURRENT_TIMESTAMP WHERE id=?").bind(open.id).run();
+      await env.DB.prepare("UPDATE shifts SET result='skipped',resolved_at=CURRENT_TIMESTAMP WHERE resolved_at IS NULL").run();
+      await env.DB.prepare("UPDATE turn_requests SET status='cancelled',reviewed_at=CURRENT_TIMESTAMP WHERE status IN ('pending','approved')").run();
       await env.DB.prepare("UPDATE active_day SET day_key=?,started_at=CURRENT_TIMESTAMP,started_by='admin' WHERE id=1").bind(day).run();
       await audit(env.DB,"admin","day_started",day);
       return json({ok:true,day});
@@ -336,7 +337,7 @@ async function handleApi(request, env) {
     if (!employeeOnly()) return json({error:"يلزم تسجيل دخول الموظف"},401);
     const current=await env.DB.prepare("SELECT id,assigned_employee_id,assignment_status FROM shifts WHERE resolved_at IS NULL ORDER BY started_at ASC,id ASC LIMIT 1").first();
     if (!current || current.assignment_status!=="pending" || current.assigned_employee_id!==session.employeeId) return json({error:"مفيش دور مخصص ليك حاليًا"},403);
-    await env.DB.prepare("UPDATE shifts SET employee_id=assigned_employee_id,assigned_employee_id=NULL,assignment_status='none',accepted_at=CURRENT_TIMESTAMP WHERE id=?").bind(current.id).run();
+    await env.DB.prepare("UPDATE shifts SET employee_id=assigned_employee_id,request_id=(SELECT id FROM turn_requests WHERE employee_id=assigned_employee_id AND status='approved' ORDER BY id DESC LIMIT 1),assigned_employee_id=NULL,assignment_status='none',accepted_at=CURRENT_TIMESTAMP WHERE id=?").bind(current.id).run();
     await audit(env.DB,"employee:"+session.employeeId,"accept_assigned_turn",current.id);
     return json({ok:true});
   }
