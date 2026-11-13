@@ -68,9 +68,10 @@ async function body(request) {
 }
 
 function sameOrigin(request) {
+  if (["GET", "HEAD", "OPTIONS"].includes(request.method)) return true;
   const origin = request.headers.get("Origin");
-  if (!origin) return true;
-  try { return new URL(origin).host === new URL(request.url).host; } catch { return false; }
+  if (!origin) return false;
+  try { return new URL(origin).origin === new URL(request.url).origin; } catch { return false; }
 }
 
 async function audit(db, actor, action, details = "") {
@@ -579,11 +580,30 @@ async function handleApi(request, env) {
   return json({ error: "المسار غير موجود" }, 404);
 }
 
+const SECURITY_HEADERS = {
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+  "Strict-Transport-Security": "max-age=31536000"
+};
+
+function withSecurityHeaders(response) {
+  const headers = new Headers(response.headers);
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+    if (!headers.has(name)) headers.set(name, value);
+  }
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname.startsWith("/api/")) { try { return await handleApi(request, env); } catch (error) { return json({ error: "حدث خطأ داخلي أثناء تنفيذ الطلب.", detail: String(error?.message || error).slice(0,300) }, 500); } }
-    if (env.ASSETS) return env.ASSETS.fetch(request);
-    return new Response("Naguib Selim Turn Dashboard", { status: 200 });
+    if (url.pathname.startsWith("/api/")) {
+      try { return withSecurityHeaders(await handleApi(request, env)); }
+      catch { return withSecurityHeaders(json({ error: "حدث خطأ داخلي أثناء تنفيذ الطلب." }, 500)); }
+    }
+    if (env.ASSETS) return withSecurityHeaders(await env.ASSETS.fetch(request));
+    return withSecurityHeaders(new Response("Naguib Selim Turn Dashboard", { status: 200 }));
   }
 };
