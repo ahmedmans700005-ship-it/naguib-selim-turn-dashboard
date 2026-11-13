@@ -140,7 +140,7 @@ function setupProLayout(){
  const stats=document.createElement('section');stats.className='pro-stats';stats.id='proStats';
  stats.innerHTML='<div class="pro-stat"><div><div class="pro-stat-label">إجمالي الموظفين</div><div class="pro-stat-value" id="statEmployees">—</div></div><div class="pro-stat-icon">♟</div></div><div class="pro-stat"><div><div class="pro-stat-label">طلبات الدخول المعلقة</div><div class="pro-stat-value" id="statPending">—</div></div><div class="pro-stat-icon">◷</div></div><div class="pro-stat"><div><div class="pro-stat-label">الدور الحالي</div><div class="pro-stat-value" id="statCurrent">—</div></div><div class="pro-stat-icon">✓</div></div><div class="pro-stat"><div><div class="pro-stat-label">إجمالي الأدوار المسجلة</div><div class="pro-stat-value" id="statTurns">—</div></div><div class="pro-stat-icon">▥</div></div>';
  const workspace=document.createElement('div');workspace.className='pro-workspace';
- const grid=main.querySelector('.grid'),employees=Array.from(main.children).find(x=>x.id==='employees')?.closest('.card'),adminPanel=$('admin');
+ const grid=main.querySelector('.grid'),employees=$('employees')?.closest('.card'),adminPanel=$('admin');
  if(employees){employees.id='employeesCard';employees.querySelector('h2').textContent='📋 قائمة الموظفين وترتيب الانتظار';}
  if(grid){grid.querySelectorAll('.card')[0].id='employeeCard';grid.querySelectorAll('.card')[1].id='currentCard';workspace.append(grid);}
  if(employees)workspace.append(employees);
