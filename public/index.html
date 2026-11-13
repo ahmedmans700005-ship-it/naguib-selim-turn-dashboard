@@ -50,10 +50,11 @@ $('approvalPending').innerHTML=(s.approvalPending||[]).map(p=>'<div class="row">
 $('adminPanel').classList.toggle('hidden',!admin);$('loginBox').classList.toggle('hidden',admin);
 $('pending').innerHTML=(s.pending||[]).map(p=>'<div class="row"><span>'+escapeHtml(p.name)+'</span><span class="stack"><button data-approve="'+p.id+'">موافقة</button><button class="danger" data-reject="'+p.id+'">رفض</button></span></div>').join('')||'<p class="muted">مفيش طلبات معلقة</p>';
 const mine=s.myRequest;$('employeeStatus').textContent=mine?(mine.status==='pending'?'طلبك عند الأدمن، استنى الموافقة.':s.current?.employee_id===mine.employee_id?'دورك شغال.':'تمت الموافقة؛ تابع الدور.'):'اختار اسمك واطلب الدور.';
-const show=s.myClient&&s.session?.role==='employee'&&Date.now()-new Date(s.myClient.received_at).getTime()>=900000;
+const show=s.myClient&&s.session?.role==='employee'&&Date.now()-utcDate(s.myClient.received_at).getTime()>=900000;
 $('mans').classList.toggle('hidden',!show);
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function utcDate(value){const raw=String(value||'');return new Date(/(?:Z|[+-]\\d{2}:?\\d{2})$/.test(raw)?raw:raw.replace(' ','T')+'Z')}
 $('adminToggle').onclick=()=>$('admin').classList.toggle('hidden');
 $('request').onclick=async()=>{try{if(!$('employee').value)throw Error('اختار اسمك الأول');await api('/api/employee/request',{employeeId:Number($('employee').value)});notice('طلبك اتبعت للأدمن');await refresh()}catch(e){notice(e.message)}};
 $('login').onclick=async()=>{try{await api('/api/admin/login',{password:$('password').value});$('password').value='';await refresh()}catch(e){notice(e.message)}};
