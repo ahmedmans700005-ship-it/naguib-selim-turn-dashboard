@@ -93,6 +93,7 @@ async function state(db, session) {
   const myApproval = session?.role === "employee" ? await db.prepare("SELECT id,status,note,created_at FROM interview_requests WHERE employee_id=? ORDER BY id DESC LIMIT 1").bind(session.employeeId).first() : null;
   const myClient = session?.role === "employee" ? await db.prepare("SELECT id,started_at,received_at,request_id FROM shifts WHERE employee_id=? AND received_at IS NOT NULL AND resolved_at IS NULL ORDER BY received_at DESC,id DESC LIMIT 1").bind(session.employeeId).first() : null;
   const approvalPending = session?.role === "admin" ? await db.prepare("SELECT r.id,r.employee_id,e.name,r.shift_id,r.note,r.created_at FROM interview_requests r JOIN employees e ON e.id=r.employee_id WHERE r.status='pending' ORDER BY r.id").all() : null;
+  const clientDecisionsPending = session?.role === "admin" ? await db.prepare("SELECT s.id AS shift_id,s.employee_id,e.name,s.received_at,s.started_at FROM shifts s JOIN employees e ON e.id=s.employee_id WHERE s.received_at IS NOT NULL AND s.resolved_at IS NULL ORDER BY s.received_at ASC,s.id ASC").all() : null;
   const notifications = session?.role === "admin"
     ? await db.prepare("SELECT id,message,created_at,read_at FROM notifications WHERE recipient_role='admin' ORDER BY id DESC LIMIT 20").all()
     : session?.role === "employee"
@@ -101,7 +102,7 @@ async function state(db, session) {
   const stats = await db.prepare(
     "SELECT employee_id, SUM(CASE WHEN day_key=(SELECT day_key FROM active_day WHERE id=1) AND result='success' THEN 1 ELSE 0 END) AS day_wins, SUM(CASE WHEN day_key=(SELECT day_key FROM active_day WHERE id=1) AND result='failed' THEN 1 ELSE 0 END) AS day_losses, SUM(CASE WHEN substr(day_key,1,7)=substr((SELECT day_key FROM active_day WHERE id=1),1,7) AND result='success' THEN 1 ELSE 0 END) AS month_wins, SUM(CASE WHEN substr(day_key,1,7)=substr((SELECT day_key FROM active_day WHERE id=1),1,7) AND result='failed' THEN 1 ELSE 0 END) AS month_losses, SUM(CASE WHEN substr(day_key,1,7)=substr((SELECT day_key FROM active_day WHERE id=1),1,7) THEN 1 ELSE 0 END) AS month_turns FROM shifts GROUP BY employee_id"
   ).all();
-  return { employees: employees.results, current: current || null, myClient: myClient || null, pending: pending?.results || [], approvalPending: approvalPending?.results || [], notifications: notifications?.results || [], myRequest: myRequest || null, myApproval: myApproval || null, stats: stats.results, session: session ? { role: session.role, employeeId: session.employeeId || null } : null };
+  return { employees: employees.results, current: current || null, myClient: myClient || null, pending: pending?.results || [], approvalPending: approvalPending?.results || [], clientDecisionsPending: clientDecisionsPending?.results || [], notifications: notifications?.results || [], myRequest: myRequest || null, myApproval: myApproval || null, stats: stats.results, session: session ? { role: session.role, employeeId: session.employeeId || null } : null };
 }
 
 async function handleApi(request, env) {
@@ -259,6 +260,19 @@ async function handleApi(request, env) {
       await env.DB.prepare("UPDATE active_day SET day_key=?,started_at=CURRENT_TIMESTAMP,started_by='admin' WHERE id=1").bind(day).run();
       await audit(env.DB,"admin","day_started",day);
       return json({ok:true,day});
+    }
+    if (path === "/api/admin/resolve-client") {
+      const shiftId=Number(input.shiftId);
+      const result=input.result;
+      if (!Number.isSafeInteger(shiftId) || !["success","failed"].includes(result)) return json({error:"بيانات القرار غير صحيحة"},400);
+      const client=await env.DB.prepare("SELECT id,employee_id,request_id FROM shifts WHERE id=? AND received_at IS NOT NULL AND resolved_at IS NULL").bind(shiftId).first();
+      if (!client) return json({error:"العميل اتسجلت نتيجته بالفعل أو غير موجود"},409);
+      const updated=await env.DB.prepare("UPDATE shifts SET result=?,resolved_at=CURRENT_TIMESTAMP WHERE id=? AND received_at IS NOT NULL AND resolved_at IS NULL").bind(result,shiftId).run();
+      if (!updated.meta.changes) return json({error:"العميل اتسجلت نتيجته بالفعل"},409);
+      await env.DB.prepare("UPDATE employees SET turns=turns+1,sort_order=(SELECT COALESCE(MAX(sort_order),0)+1 FROM employees) WHERE id=?").bind(client.employee_id).run();
+      if(client.request_id) await env.DB.prepare("INSERT INTO shifts(employee_id,request_id,started_at,day_key) SELECT ?,?,CURRENT_TIMESTAMP,day_key FROM active_day WHERE id=1 AND EXISTS(SELECT 1 FROM turn_requests WHERE id=? AND status='approved') AND NOT EXISTS(SELECT 1 FROM shifts p WHERE p.employee_id=? AND p.received_at IS NOT NULL AND p.resolved_at IS NULL)").bind(client.employee_id,client.request_id,client.request_id,client.employee_id).run();
+      await audit(env.DB,"admin","resolve_client",result+":"+shiftId+":"+client.employee_id);
+      return json({ok:true});
     }
     if (path === "/api/admin/resolve") {
       const result = input.result;
