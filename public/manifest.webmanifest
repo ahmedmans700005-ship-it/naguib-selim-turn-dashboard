@@ -1,0 +1,19 @@
+{
+  "name": "نجيب سليم - توزيع الدور",
+  "short_name": "توزيع الدور",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f2f5f1",
+  "theme_color": "#172b2b",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [
+    {
+      "src": "/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

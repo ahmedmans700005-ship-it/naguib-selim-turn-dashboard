@@ -2,7 +2,8 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#172b2b"><title>نجيب سليم | توزيع الدور</title>
+<meta name="theme-color" content="#172b2b">
+<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/app-icon.svg" type="image/svg+xml"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="نجيب سليم"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><title>نجيب سليم | توزيع الدور</title>
 <style>
 :root{font-family:Tahoma,Arial,sans-serif;color:#19312e;background:#f2f5f1}*{box-sizing:border-box}body{margin:0}header{background:#172b2b;color:#fff;padding:22px max(18px,calc((100% - 980px)/2));display:flex;justify-content:space-between;align-items:center;gap:12px}h1{font-size:23px;margin:0}header p{margin:5px 0 0;color:#c9d6d0;font-size:13px}.wrap{max-width:980px;margin:24px auto;padding:0 16px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}.card{background:white;border:1px solid #e5e2d8;border-radius:16px;padding:18px;box-shadow:0 6px 22px #1b34340b;margin-bottom:16px}h2{font-size:18px;margin:0 0 14px}.muted{color:#687775;font-size:13px}.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid #eee}.row:last-child{border:0}button,select,input{font:inherit;border-radius:10px;padding:11px 13px;border:1px solid #d8ded9;background:white}button{cursor:pointer;background:#1b6556;color:white;border:0;font-weight:700}.icon-btn{width:auto;min-width:48px;height:32px;padding:0;border-radius:9px;display:inline-grid;place-items:center;font-size:16px;line-height:1;flex:0 0 auto}.icon-btn.secondary{background:#edf3ef;color:#245447}.icon-btn.danger{background:#a84a42;color:#fff}.icon-actions{display:flex;gap:5px;align-items:center;justify-content:flex-end;flex-wrap:wrap}.icon-actions button{flex:0 0 auto}button.secondary{background:#e9efec;color:#174d45}button.danger{background:#a63b36}button:disabled{opacity:.5;cursor:not-allowed}.stack{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.stack>*{flex:1}.big{font-size:22px;font-weight:bold}.hidden{display:none!important}.status{padding:10px;border-radius:10px;background:#edf4ef;margin:10px 0}.ghost{font-size:42px}.field{display:grid;gap:7px;margin:10px 0}small{color:#667}#notice{position:sticky;top:0;z-index:5;text-align:center;padding:9px;background:#fff1d7;color:#664400;display:none}@media(max-width:500px){header{align-items:flex-start;flex-direction:column}}
 </style>
@@ -21,6 +22,8 @@
 <div class="stack"><button id="reset" class="secondary">تصفير كل العدادات</button><button id="logout" class="danger">خروج</button></div></div></section>
 </main>
 <script>
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));}
+
 const $=id=>document.getElementById(id);let snapshot=null;let admin=false;let timer=null;
 async function api(path,data){const r=await fetch(path,{method:data?'POST':'GET',headers:data?{'content-type':'application/json'}:{},body:data?JSON.stringify(data):undefined,credentials:'same-origin'});const j=await r.json();if(!r.ok)throw new Error(j.error||'حصل خطأ');return j}
 function notice(s){$('notice').textContent=s;$('notice').style.display='block';setTimeout(()=>$('notice').style.display='none',4500)}
