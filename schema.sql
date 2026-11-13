@@ -39,3 +39,10 @@ CREATE TABLE IF NOT EXISTS audit_log (
 CREATE INDEX IF NOT EXISTS idx_requests_status ON turn_requests(status);
 CREATE INDEX IF NOT EXISTS idx_shifts_started ON shifts(started_at);
 CREATE INDEX IF NOT EXISTS idx_shifts_employee ON shifts(employee_id, started_at);
+
+CREATE TABLE IF NOT EXISTS login_attempts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ip_hash TEXT NOT NULL,
+  attempted_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_login_attempts_ip_time ON login_attempts(ip_hash, attempted_at);

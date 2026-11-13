@@ -84,7 +84,7 @@ async function state(db, session) {
     ? await db.prepare("SELECT id,status FROM turn_requests WHERE employee_id=? AND status IN ('pending','approved') ORDER BY id DESC LIMIT 1").bind(session.employeeId).first()
     : null;
   const stats = await db.prepare(
-    "SELECT employee_id, SUM(CASE WHEN result='success' THEN 1 ELSE 0 END) AS wins, SUM(CASE WHEN result='failed' THEN 1 ELSE 0 END) AS losses FROM shifts WHERE started_at >= datetime('now','start of day') GROUP BY employee_id"
+    "SELECT employee_id, SUM(CASE WHEN started_at >= datetime('now','start of day') AND result='success' THEN 1 ELSE 0 END) AS day_wins, SUM(CASE WHEN started_at >= datetime('now','start of day') AND result='failed' THEN 1 ELSE 0 END) AS day_losses, SUM(CASE WHEN started_at >= datetime('now','start of month') AND result='success' THEN 1 ELSE 0 END) AS month_wins, SUM(CASE WHEN started_at >= datetime('now','start of month') AND result='failed' THEN 1 ELSE 0 END) AS month_losses, SUM(CASE WHEN started_at >= datetime('now','start of month') THEN 1 ELSE 0 END) AS month_turns FROM shifts GROUP BY employee_id"
   ).all();
   return { employees: employees.results, current: current || null, pending: pending?.results || [], myRequest: myRequest || null, stats: stats.results, session: session ? { role: session.role, employeeId: session.employeeId || null } : null };
 }
@@ -104,9 +104,17 @@ async function handleApi(request, env) {
 
   if (request.method === "POST" && path === "/api/admin/login") {
     const input = await body(request);
+    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip));
+    const ipHash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,"0")).join("");
+    const attempts = await env.DB.prepare("SELECT COUNT(*) AS n FROM login_attempts WHERE ip_hash=? AND attempted_at >= datetime('now','-15 minutes')").bind(ipHash).first();
+    if (attempts.n >= 5) return json({ error: "محاولات كتير؛ استنى 15 دقيقة وجرب تاني" }, 429);
     if (typeof input.password !== "string" || input.password.length > 200 || input.password !== env.ADMIN_PASSWORD) {
+      await env.DB.prepare("INSERT INTO login_attempts(ip_hash) VALUES(?)").bind(ipHash).run();
       return json({ error: "كلمة المرور غير صحيحة" }, 401);
     }
+    await env.DB.prepare("DELETE FROM login_attempts WHERE attempted_at < datetime('now','-1 day')").run();
+    await env.DB.prepare("DELETE FROM login_attempts WHERE ip_hash=?").bind(ipHash).run();
     const token = await makeSession({ role: "admin" }, env.SESSION_SECRET);
     return json({ ok: true }, 200, { "set-cookie": setCookie(token) });
   }
@@ -188,9 +196,36 @@ async function handleApi(request, env) {
       return json({ ok: true });
     }
     if (path === "/api/admin/reset-turns") {
-      await env.DB.prepare("UPDATE employees SET turns=0").run();
-      await audit(env.DB, "admin", "reset_turns");
+      if (input.employeeId) {
+        await env.DB.prepare("UPDATE employees SET turns=0 WHERE id=?").bind(Number(input.employeeId)).run();
+        await audit(env.DB, "admin", "reset_employee_turns", input.employeeId);
+      } else {
+        await env.DB.prepare("UPDATE employees SET turns=0").run();
+        await audit(env.DB, "admin", "reset_turns");
+      }
       return json({ ok: true });
+    }
+    if (path === "/api/admin/reorder") {
+      if (!Array.isArray(input.ids) || input.ids.length > 200 || input.ids.some(id => !Number.isSafeInteger(Number(id)))) return json({ error: "ترتيب غير صالح" }, 400);
+      const existing = await env.DB.prepare("SELECT id FROM employees ORDER BY sort_order,id").all();
+      const expected = existing.results.map(x => x.id).sort((a,b)=>a-b);
+      const supplied = input.ids.map(Number).sort((a,b)=>a-b);
+      if (expected.length !== supplied.length || expected.some((id,i)=>id!==supplied[i])) return json({ error: "قائمة الموظفين اتغيرت؛ حدّث الصفحة وجرب تاني" }, 409);
+      for (let i=0;i<input.ids.length;i++) await env.DB.prepare("UPDATE employees SET sort_order=? WHERE id=?").bind(i,Number(input.ids[i])).run();
+      await audit(env.DB, "admin", "reorder", input.ids.join(","));
+      return json({ ok: true });
+    }
+    if (path === "/api/admin/archive") {
+      const period = url.searchParams.get("period") === "month" ? "month" : "day";
+      const value = url.searchParams.get("date") || "";
+      const valid = period === "month" ? /^\\d{4}-\\d{2}$/.test(value) : /^\\d{4}-\\d{2}-\\d{2}$/.test(value);
+      if (!valid) return json({ error: "تاريخ الأرشيف غير صحيح" }, 400);
+      const start = period === "month" ? value + "-01" : value;
+      const end = period === "month" ? "date(" + start + ", '+1 month')" : "date(" + start + ", '+1 day')";
+      const result = await env.DB.prepare(
+        "SELECT e.id AS employee_id,e.name,COUNT(s.id) AS turns,SUM(CASE WHEN s.result='success' THEN 1 ELSE 0 END) AS wins,SUM(CASE WHEN s.result='failed' THEN 1 ELSE 0 END) AS losses FROM employees e LEFT JOIN shifts s ON s.employee_id=e.id AND s.started_at >= ? AND s.started_at < " + end + " GROUP BY e.id,e.name ORDER BY e.sort_order,e.id"
+      ).bind(start).all();
+      return json({ period, date: value, rows: result.results });
     }
   }
 

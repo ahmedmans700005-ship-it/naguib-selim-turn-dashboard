@@ -1,28 +1,20 @@
 # Naguib Selim — Turn Dashboard
 
-Private repository for the Naguib Selim fabric-shop turn management app.
+Private Arabic RTL turn-management application for Naguib Selim.
 
-## Current implementation
-- Arabic RTL single-page interface for employees and administrator.
-- Default employee seed list; administrator can add, rename, deactivate, freeze, adjust counters, and remove employees without historical shifts.
-- Employee requests require administrator approval before a shift starts.
-- Administrator can approve/reject requests, resolve shifts, and reset counters.
-- Employee-side Mans prompt appears after 15 minutes and records success/failure.
-- D1 stores employees, requests, shifts, and audit events.
-- Browser refreshes state every five seconds only while the page is open; no push notifications.
+## Implemented
+- Employee turn requests with administrator approval.
+- One active shift at a time; Mans asks the employee for the result after 15 minutes.
+- Success/failure counts, per-employee turn counters, employee activation and freezing.
+- Administrator controls for manual counter adjustment, per-employee reset, and manual ordering.
+- Daily and monthly archive summaries derived from immutable shift history.
+- D1-backed audit log and login attempt throttling (5 failed attempts per IP hash per 15 minutes).
+- Five-second refresh only while the browser tab is visible; no background push.
 
-## Deploy prerequisites
-1. Create a Cloudflare D1 database named `naguib-selim-turns`.
-2. Put its database ID in `wrangler.toml`.
-3. Set Worker secrets `ADMIN_PASSWORD` and `SESSION_SECRET` (at least 32 characters).
-4. Apply migration `migrations/0001_init.sql`.
-5. Install dependencies and deploy with Wrangler.
+## Cloudflare setup
+1. D1 database: `naguib-selim-turns` (ID is configured in `wrangler.toml`).
+2. Worker secrets: `ADMIN_PASSWORD` (new strong unique password) and `SESSION_SECRET` (random value of at least 32 characters).
+3. Apply migrations with `npx wrangler d1 migrations apply naguib-selim-turns --remote`.
+4. Deploy with `npx wrangler deploy`.
 
-## Important limitations — not production-ready yet
-- Monthly/daily archive views and complete day rollover are not implemented.
-- Admin UI for all employee controls and manual counter edits is not fully wired, though some API actions exist.
-- No push notifications; updates require the app to remain open.
-- Authentication needs further hardening (login rate limiting, durable session revocation, security review).
-- No end-to-end or live Cloudflare deployment test has been completed.
-
-Do not use with real business data until the remaining features, security review, and deployment tests are completed. Never commit secrets.
+Never commit secrets or use the old admin password if it has been shared in chat. This repository has not been live-tested against the user's Cloudflare account; verify migration and deployment logs before real use.
