@@ -513,7 +513,7 @@ async function handleApi(request, env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname.startsWith("/api/")) return handleApi(request, env);
+    if (url.pathname.startsWith("/api/")) { try { return await handleApi(request, env); } catch (error) { return json({ error: "حدث خطأ داخلي أثناء تنفيذ الطلب.", detail: String(error?.message || error).slice(0,300) }, 500); } }
     if (env.ASSETS) return env.ASSETS.fetch(request);
     return new Response("Naguib Selim Turn Dashboard", { status: 200 });
   }
