@@ -108,6 +108,31 @@ button{border-radius:10px}
 #current{font-size:24px}
 }
 
+
+/* FIX: keep employee names clear; place updates below the full-width employee list */
+.pro-workspace>#employeesCard{
+  grid-column:1/-1;
+  grid-row:2;
+  position:relative;
+  z-index:1;
+  min-width:0;
+}
+.pro-workspace>.pro-activity{
+  grid-column:1/-1;
+  grid-row:3;
+  position:relative;
+  z-index:0;
+  min-width:0;
+}
+@media(max-width:760px){
+  .pro-workspace>#employeesCard,
+  .pro-workspace>.pro-activity{
+    grid-column:auto;
+    grid-row:auto;
+    position:relative;
+  }
+}
+
 </style>
 </head>
 <body>
