@@ -193,6 +193,7 @@ function handleSystemNotifications(s){const supported='Notification'in window&&'
 function render(){const s=snapshot;if(!s)return;updateProStats(s);
 const profile=s.employeeProfile;
 $('employeeProfile').classList.toggle('hidden',!profile);
+if(!profile){$('employeeTargetsPanel')?.classList.add('hidden');targetDataCache=null;targetLoadedAt=0;targetCacheKey='';}
 if(profile){const initials=escapeHtml(String(profile.name||'').trim().split(/\s+/).slice(0,2).map(x=>x[0]||'').join(''));$('employeeProfile').innerHTML='<div style="min-width:0;flex:1"><b>'+escapeHtml(profile.name)+'</b><div class="muted">إجمالي الترنات الخاصة بك</div><div class="big">'+Number(profile.turns||0)+' ترن</div><div class="stack" style="margin-top:12px"><button id="employeeTargetsToggle" class="secondary" type="button">🎯 عرض التارجت الشهري</button><button id="employeeEnableNotifications" class="secondary" type="button">🔔 تفعيل إشعارات الجهاز</button><small id="employeeNotificationPermission" class="muted">فعّل الإشعارات لتصلك تنبيهات الدور.</small></div></div>'}
 $('employee').innerHTML='<option value="">اختار اسمك</option>'+s.employees.filter(e=>e.active&&!e.frozen).map(e=>'<option value="'+e.id+'">'+escapeHtml(e.name)+'</option>').join('');
 $('employeeLoginControls').classList.toggle('hidden',s.session?.role==='employee');
@@ -226,7 +227,7 @@ const mine=s.myRequest;$('employeeStatus').textContent=mine?(mine.status==='pend
 const waitingForDecision=!!(s.myClient&&Date.now()-utcDate(s.myClient.received_at).getTime()>=900000);const decided=!s.myClient?s.myLastClientDecision:null;const showGhost=s.session?.role==='employee'&&(!!s.myClient||!!decided);$('mans').classList.toggle('hidden',!showGhost);$('ghostActions').classList.toggle('hidden',!waitingForDecision);$('clientWaiting').classList.toggle('hidden',!!showGhost);if(decided&&!s.myClient){$('clientGhostMessage').textContent=decided.result==='success'?'يا سلام يا نجم! الصفقة تمت والشبح هيعملك زغرودة إلكترونية! 🥳':'ولا يهمك يا '+(s.employeeProfile?.name||'بطل')+'، السوق يوم ليك ويوم عليك.. نرجع أقوى! 💪'}else if(s.myClient){$('clientGhostMessage').textContent=ghostMessage(s,waitingForDecision);}else{$('clientGhostMessage').textContent='يا بطل، الشبح مستني حكاية نجاح جديدة منك! ✨'}
 }
 
-let targetDataCache=null,targetLoadedAt=0,targetLoading=false;
+let targetDataCache=null,targetLoadedAt=0,targetLoading=false,targetCacheKey='';
 const money=n=>new Intl.NumberFormat('en-US',{maximumFractionDigits:0}).format(Number(n)||0)+' ج.م';
 function targetBlock(title,obj){
  return '<div class="status"><b>'+title+'</b><div class="row"><span>استهلاكي</span><b>'+money(obj.consumer)+'</b></div><div class="row"><span>تجاري</span><b>'+money(obj.commercial)+'</b></div><div class="row"><span>الإجمالي</span><b>'+money(obj.total)+'</b></div></div>';
@@ -235,6 +236,8 @@ function targetEmployeeCard(e){
  return '<div class="card" style="margin:12px 0"><h3>'+escapeHtml(e.name)+'</h3><div class="grid">'+targetBlock('التارجت الفعلي',e.target)+targetBlock('الكوميتمنت',e.commitment)+targetBlock('المبيعات المحققة',e.sales)+targetBlock('الجاب المتبقي',e.gap)+targetBlock('الديلي تارجت',e.daily)+targetBlock('الفواتير المعلقة (للمتابعة فقط)',e.pendingInvoices)+'</div><div class="row"><span>تحقيق التارجت</span><b>'+e.targetPercent.toFixed(2)+'%</b></div><div class="row"><span>تحقيق الكوميتمنت</span><b>'+e.commitmentPercent.toFixed(2)+'%</b></div></div>';
 }
 async function loadTargets(force=false){
+ const cacheKey=snapshot?.session?.role==='admin'?'admin':'employee:'+String(snapshot?.session?.employeeId||'');
+ if(targetCacheKey!==cacheKey){targetDataCache=null;targetLoadedAt=0;targetCacheKey=cacheKey;}
  if(targetLoading)return;
  if(!force&&targetDataCache&&Date.now()-targetLoadedAt<30000)return;
  targetLoading=true;
