@@ -180,6 +180,30 @@ async function handleApi(request, env) {
   }
 
 
+
+  if (request.method === "POST" && path === "/api/admin/change-password") {
+    const session = await readSession(request, env.SESSION_SECRET);
+    if (!session || session.role !== "admin") return json({error:"سجل دخول الأدمن أولًا."},401);
+    const activeDay = await env.DB.prepare("SELECT day_key,started_at FROM active_day WHERE id=1").first();
+    if (!activeDay || session.dayKey !== cairoDay() || session.dayStartedAt !== activeDay.started_at) return json({error:"انتهت الجلسة. سجل الدخول من جديد."},401);
+    await ensureAdminRecoveryTables(env.DB);
+    const input=await body(request);
+    const current=String(input.currentPassword||"");
+    const next=String(input.newPassword||"");
+    if(next.length<10 || next.length>200) return json({error:"كلمة المرور الجديدة لازم تكون 10 أحرف على الأقل."},400);
+    if(next!==String(input.confirmPassword||"")) return json({error:"تأكيد كلمة المرور غير مطابق."},400);
+    const saved=await env.DB.prepare("SELECT salt,password_hash FROM admin_credentials WHERE id=1").first();
+    const valid=saved ? constantEqual(await passwordDigest(current,saved.salt),saved.password_hash) : current===adminPassword;
+    if(!valid) return json({error:"كلمة المرور الحالية غير صحيحة."},401);
+    const salt=base64url(crypto.getRandomValues(new Uint8Array(16)));
+    const hash=await passwordDigest(next,salt);
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO admin_credentials(id,salt,password_hash,updated_at) VALUES(1,?,?,CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET salt=excluded.salt,password_hash=excluded.password_hash,updated_at=CURRENT_TIMESTAMP").bind(salt,hash),
+      env.DB.prepare("UPDATE active_day SET started_at=CURRENT_TIMESTAMP,started_by='admin_password_change' WHERE id=1")
+    ]);
+    return json({ok:true,message:"تم تغيير كلمة المرور. سجل الدخول مرة أخرى بالباسورد الجديد."},200,{"set-cookie":clearCookie});
+  }
+
   if (request.method === "POST" && path === "/api/admin/recovery/request") {
     await ensureAdminRecoveryTables(env.DB);
     if (!env.RESEND_API_KEY) return json({error:"خدمة إرسال كود الاسترجاع غير مفعلة بعد؛ أضف RESEND_API_KEY في Cloudflare."},503);
