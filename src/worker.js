@@ -102,6 +102,20 @@ async function handleApi(request, env) {
   const employeeOnly = () => session?.role === "employee";
   if (request.method === "GET" && path === "/api/state") return json(await state(env.DB, session));
 
+  if (request.method === "GET" && path === "/api/admin/archive") {
+    if (!adminOnly()) return json({ error: "يلزم دخول الأدمن" }, 401);
+    const period = url.searchParams.get("period") === "month" ? "month" : "day";
+    const value = url.searchParams.get("date") || "";
+    const valid = period === "month" ? /^\\d{4}-\\d{2}$/.test(value) : /^\\d{4}-\\d{2}-\\d{2}$/.test(value);
+    if (!valid) return json({ error: "تاريخ الأرشيف غير صحيح" }, 400);
+    const start = period === "month" ? value + "-01" : value;
+    const modifier = period === "month" ? "+1 month" : "+1 day";
+    const result = await env.DB.prepare(
+      "SELECT e.id AS employee_id,e.name,COUNT(s.id) AS turns,SUM(CASE WHEN s.result='success' THEN 1 ELSE 0 END) AS wins,SUM(CASE WHEN s.result='failed' THEN 1 ELSE 0 END) AS losses FROM employees e LEFT JOIN shifts s ON s.employee_id=e.id AND s.started_at >= ? AND s.started_at < date(?, ?) GROUP BY e.id,e.name ORDER BY e.sort_order,e.id"
+    ).bind(start,start,modifier).all();
+    return json({ period, date: value, rows: result.results });
+  }
+
   if (request.method === "POST" && path === "/api/admin/login") {
     const input = await body(request);
     const ip = request.headers.get("CF-Connecting-IP") || "unknown";
@@ -214,18 +228,6 @@ async function handleApi(request, env) {
       for (let i=0;i<input.ids.length;i++) await env.DB.prepare("UPDATE employees SET sort_order=? WHERE id=?").bind(i,Number(input.ids[i])).run();
       await audit(env.DB, "admin", "reorder", input.ids.join(","));
       return json({ ok: true });
-    }
-    if (path === "/api/admin/archive") {
-      const period = url.searchParams.get("period") === "month" ? "month" : "day";
-      const value = url.searchParams.get("date") || "";
-      const valid = period === "month" ? /^\\d{4}-\\d{2}$/.test(value) : /^\\d{4}-\\d{2}-\\d{2}$/.test(value);
-      if (!valid) return json({ error: "تاريخ الأرشيف غير صحيح" }, 400);
-      const start = period === "month" ? value + "-01" : value;
-      const end = period === "month" ? "date(" + start + ", '+1 month')" : "date(" + start + ", '+1 day')";
-      const result = await env.DB.prepare(
-        "SELECT e.id AS employee_id,e.name,COUNT(s.id) AS turns,SUM(CASE WHEN s.result='success' THEN 1 ELSE 0 END) AS wins,SUM(CASE WHEN s.result='failed' THEN 1 ELSE 0 END) AS losses FROM employees e LEFT JOIN shifts s ON s.employee_id=e.id AND s.started_at >= ? AND s.started_at < " + end + " GROUP BY e.id,e.name ORDER BY e.sort_order,e.id"
-      ).bind(start).all();
-      return json({ period, date: value, rows: result.results });
     }
   }
 
