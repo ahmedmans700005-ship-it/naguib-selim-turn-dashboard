@@ -9,11 +9,11 @@
 </head>
 <body>
 <header><div><h1>نجيب سليم</h1><p>داشبورد توزيع الدور — كل واحد ياخد فرصته 👌</p></div><button id="adminToggle" class="secondary">دخول الأدمن</button></header>
-<div id="notice"></div>
+<div id="notice"></div><section id="notifications" class="wrap hidden"><div class="card"><h2>🔔 التنبيهات</h2><div id="notificationItems"></div><button id="markNotifications" class="secondary">تحديد الكل كمقروء</button></div></section>
 <main class="wrap">
 <section class="grid">
 <div class="card"><h2>🙋‍♂️ الموظف</h2><div class="field"><label for="employee">اختار اسمك</label><select id="employee"><option value="">تحميل الأسماء...</option></select></div><button id="request">اطلب الدخول</button><p class="muted" id="employeeStatus">اختار اسمك واطلب الدور؛ الأدمن هيأكد الطلب.</p><div class="stack"><button id="employeeArchive" class="secondary hidden">أرشيفي</button></div><div id="employeeArchiveResults"></div><div id="mans" class="status hidden"><div class="ghost">👻</div><b>ها يا برنس، العميل خلص الصفقة ولا طلعت بطة بلدي؟</b><div class="stack"><button id="win">أيوه، صفقة ناجحة 🎉</button><button id="loss" class="danger">لأ، طلعت سوسن 😅</button></div></div></div>
-<div class="card"><h2>🎯 الدور الحالي</h2><div id="current" class="big">مفيش دور شغال</div><p class="muted" id="currentTime">في انتظار طلب جديد</p><div id="currentAdmin" class="stack hidden"><button id="countCurrent">اعتماد استلام الدور واحتسابه</button><button id="skipCurrent" class="secondary">تخطي الدور بدون احتسابه</button><button id="advanceCurrent" class="secondary">نقل الدور للتالي</button><select id="assignEmployee"><option value="">تخصيص الدور لموظف</option></select><button id="assignCurrent">تأكيد التخصيص</button><button id="cancelAssignment" class="danger">إلغاء التخصيص</button></div><div id="employeeTurnActions" class="stack hidden"><button id="acceptAssignedTurn">أوافق وأستلم الدور</button><button id="requestInterviewApproval" class="secondary">طلب اعتماد استلام العميل</button></div><div class="status">التحديث تلقائي طول ما الصفحة مفتوحة.</div></div>
+<div class="card"><h2>🎯 الدور الحالي</h2><div id="current" class="big">مفيش دور شغال</div><p class="muted" id="currentTime">في انتظار طلب جديد</p><div id="currentAdmin" class="stack hidden"><button id="countCurrent">اعتماد استلام الدور واحتسابه</button><button id="skipCurrent" class="secondary">تخطي الدور بدون احتسابه</button><button id="advanceCurrent" class="secondary">نقل الدور للتالي</button><button id="notifyCurrent" class="secondary">تنبيه الموظف الحالي</button><select id="assignEmployee"><option value="">تخصيص الدور لموظف</option></select><button id="assignCurrent">تأكيد التخصيص</button><button id="cancelAssignment" class="danger">إلغاء التخصيص</button></div><div id="employeeTurnActions" class="stack hidden"><button id="acceptAssignedTurn">أوافق وأستلم الدور</button><button id="requestInterviewApproval" class="secondary">طلب اعتماد استلام العميل</button><button id="notifyAdmin" class="secondary">نبّه الأدمن</button></div><div class="status">التحديث تلقائي طول ما الصفحة مفتوحة.</div></div>
 </section>
 <section class="card"><h2>📋 ترتيب الموظفين</h2><div id="employees" class="muted">جاري التحميل...</div></section>
 <section id="admin" class="card hidden"><h2>🔐 لوحة الأدمن</h2><div id="loginBox"><div class="field"><label for="password">كلمة مرور الأدمن</label><input id="password" type="password" autocomplete="current-password"></div><button id="login">دخول</button></div><div id="adminPanel" class="hidden"><h2>طلبات الدخول</h2><div id="pending"></div><div class="field"><label for="newName">إضافة موظف</label><input id="newName" maxlength="60" placeholder="اسم الموظف"><button id="addEmployee">إضافة</button></div><h2>إدارة الموظفين والترتيب</h2><p class="muted">استخدم الأسهم لتغيير الدور، ويمكنك تعديل العداد أو تجميد الموظف.</p><div id="employeeAdmin"></div>
@@ -37,6 +37,8 @@ $('cancelAssignment').classList.toggle('hidden',!s.current?.assignment_status||s
 $('assignEmployee').disabled=!!(s.current?.assignment_status==='pending');
 $('assignCurrent').disabled=!!(s.current?.assignment_status==='pending');
 $('employeeTurnActions').classList.toggle('hidden',s.session?.role!=='employee');
+$('notifications').classList.toggle('hidden',!s.session);
+$('notificationItems').innerHTML=(s.notifications||[]).map(n=>'<div class="row"><span>'+escapeHtml(n.message)+'</span><small>'+new Date(n.created_at).toLocaleString('ar-EG')+(n.read_at?'':' • جديد')+'</small></div>').join('')||'<p class="muted">لا توجد تنبيهات</p>';
 $('employeeArchive').classList.toggle('hidden',s.session?.role!=='employee');
 $('acceptAssignedTurn').classList.toggle('hidden',!(s.current?.assignment_status==='pending' && s.current.employee_id===s.session?.employeeId));
 $('requestInterviewApproval').disabled=!!(s.myApproval?.status==='pending');
@@ -68,6 +70,9 @@ $('cancelAssignment').onclick=async()=>{if(!confirm('إلغاء تخصيص ال�
 $('advanceCurrent').onclick=async()=>{if(!confirm('نقل الدور للتالي بدون احتسابه؟'))return;try{await api('/api/admin/advance',{});await refresh()}catch(e){notice(e.message)}};
 $('acceptAssignedTurn').onclick=async()=>{try{await api('/api/employee/accept-turn',{});notice('تم تأكيد استلام الدور');await refresh()}catch(e){notice(e.message)}};
 $('requestInterviewApproval').onclick=async()=>{try{await api('/api/employee/request-approval',{});notice('تم إرسال طلب اعتماد استلام العميل للأدمن');await refresh()}catch(e){notice(e.message)}};
+$('notifyAdmin').onclick=async()=>{try{await api('/api/employee/notify-admin',{message:'الموظف محتاج تنبيه الأدمن'});notice('تم تنبيه الأدمن');await refresh()}catch(e){notice(e.message)}};
+$('notifyCurrent').onclick=async()=>{try{await api('/api/admin/notify-current',{});notice('تم إرسال تنبيه للموظف صاحب الدور');await refresh()}catch(e){notice(e.message)}};
+$('markNotifications').onclick=async()=>{try{await api('/api/notifications/read',{});await refresh()}catch(e){notice(e.message)}};
 $('countCurrent').onclick=async()=>{if(!confirm('تأكيد استلام الموظف للدور واحتسابه في العداد، ثم تمرير الدور للموظف التالي؟'))return;try{await api('/api/admin/resolve',{result:'counted'});notice('تم اعتماد الدور واحتسابه، والدور جاهز للموظف التالي');await refresh()}catch(e){notice(e.message)}};
 $('skipCurrent').onclick=async()=>{if(!confirm('تخطي الدور الحالي بدون احتسابه؟'))return;try{await api('/api/admin/resolve',{result:'skipped'});await refresh()}catch(e){notice(e.message)}};
 $('win').onclick=()=>finish('success');$('loss').onclick=()=>finish('failed');

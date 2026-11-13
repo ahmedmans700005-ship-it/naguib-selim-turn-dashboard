@@ -28,3 +28,13 @@ CREATE TABLE IF NOT EXISTS interview_requests (
 
 CREATE INDEX IF NOT EXISTS idx_shifts_day_key ON shifts(day_key, employee_id);
 CREATE INDEX IF NOT EXISTS idx_interview_requests_status ON interview_requests(status, created_at);
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  recipient_role TEXT NOT NULL CHECK (recipient_role IN ('admin','employee')),
+  recipient_employee_id INTEGER REFERENCES employees(id),
+  message TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  read_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_notifications_recipient ON notifications(recipient_role,recipient_employee_id,read_at,id);

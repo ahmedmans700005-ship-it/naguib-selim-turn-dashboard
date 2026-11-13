@@ -92,10 +92,15 @@ async function state(db, session) {
     : null;
   const myApproval = session?.role === "employee" ? await db.prepare("SELECT id,status,note,created_at FROM interview_requests WHERE employee_id=? ORDER BY id DESC LIMIT 1").bind(session.employeeId).first() : null;
   const approvalPending = session?.role === "admin" ? await db.prepare("SELECT r.id,r.employee_id,e.name,r.shift_id,r.note,r.created_at FROM interview_requests r JOIN employees e ON e.id=r.employee_id WHERE r.status='pending' ORDER BY r.id").all() : null;
+  const notifications = session?.role === "admin"
+    ? await db.prepare("SELECT id,message,created_at,read_at FROM notifications WHERE recipient_role='admin' ORDER BY id DESC LIMIT 20").all()
+    : session?.role === "employee"
+      ? await db.prepare("SELECT id,message,created_at,read_at FROM notifications WHERE recipient_role='employee' AND recipient_employee_id=? ORDER BY id DESC LIMIT 20").bind(session.employeeId).all()
+      : null;
   const stats = await db.prepare(
     "SELECT employee_id, SUM(CASE WHEN day_key=(SELECT day_key FROM active_day WHERE id=1) AND result='success' THEN 1 ELSE 0 END) AS day_wins, SUM(CASE WHEN day_key=(SELECT day_key FROM active_day WHERE id=1) AND result='failed' THEN 1 ELSE 0 END) AS day_losses, SUM(CASE WHEN substr(day_key,1,7)=substr((SELECT day_key FROM active_day WHERE id=1),1,7) AND result='success' THEN 1 ELSE 0 END) AS month_wins, SUM(CASE WHEN substr(day_key,1,7)=substr((SELECT day_key FROM active_day WHERE id=1),1,7) AND result='failed' THEN 1 ELSE 0 END) AS month_losses, SUM(CASE WHEN substr(day_key,1,7)=substr((SELECT day_key FROM active_day WHERE id=1),1,7) THEN 1 ELSE 0 END) AS month_turns FROM shifts GROUP BY employee_id"
   ).all();
-  return { employees: employees.results, current: current || null, pending: pending?.results || [], approvalPending: approvalPending?.results || [], myRequest: myRequest || null, myApproval: myApproval || null, stats: stats.results, session: session ? { role: session.role, employeeId: session.employeeId || null } : null };
+  return { employees: employees.results, current: current || null, pending: pending?.results || [], approvalPending: approvalPending?.results || [], notifications: notifications?.results || [], myRequest: myRequest || null, myApproval: myApproval || null, stats: stats.results, session: session ? { role: session.role, employeeId: session.employeeId || null } : null };
 }
 
 async function handleApi(request, env) {
@@ -196,6 +201,14 @@ async function handleApi(request, env) {
     if (path === "/api/admin/reject") {
       await env.DB.prepare("UPDATE turn_requests SET status='rejected',reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(Number(input.requestId)).run();
       return json({ ok: true });
+    }
+    if (path === "/api/admin/notify-current") {
+      const current=await env.DB.prepare("SELECT COALESCE(assigned_employee_id,employee_id) AS employee_id FROM shifts WHERE resolved_at IS NULL ORDER BY id DESC LIMIT 1").first();
+      if(!current)return json({error:"مفيش موظف صاحب دور حالي"},409);
+      const message=String(input.message||"الأدمن بينبهك إن دورك الحالي عليك").trim().slice(0,300);
+      await env.DB.prepare("INSERT INTO notifications(recipient_role,recipient_employee_id,message) VALUES('employee',?,?)").bind(current.employee_id,message).run();
+      await audit(env.DB,"admin","notify_employee",current.employee_id+":"+message);
+      return json({ok:true});
     }
     if (path === "/api/admin/assign") {
       const employeeId=Number(input.employeeId);
@@ -302,6 +315,21 @@ async function handleApi(request, env) {
       await audit(env.DB, "admin", "reorder", input.ids.join(","));
       return json({ ok: true });
     }
+  }
+
+  if (request.method === "POST" && path === "/api/employee/notify-admin") {
+    if(!employeeOnly())return json({error:"يلزم تسجيل دخول الموظف"},401);
+    const input=await body(request);
+    const message=String(input.message||"الموظف يطلب تنبيه الأدمن").trim().slice(0,300);
+    await env.DB.prepare("INSERT INTO notifications(recipient_role,recipient_employee_id,message) VALUES('admin',NULL,?)").bind(message).run();
+    await audit(env.DB,"employee:"+session.employeeId,"notify_admin",message);
+    return json({ok:true});
+  }
+  if (request.method === "POST" && path === "/api/notifications/read") {
+    if(!session)return json({error:"يلزم تسجيل الدخول"},401);
+    if(session.role==="admin") await env.DB.prepare("UPDATE notifications SET read_at=CURRENT_TIMESTAMP WHERE recipient_role='admin' AND read_at IS NULL").run();
+    else await env.DB.prepare("UPDATE notifications SET read_at=CURRENT_TIMESTAMP WHERE recipient_role='employee' AND recipient_employee_id=? AND read_at IS NULL").bind(session.employeeId).run();
+    return json({ok:true});
   }
 
   if (request.method === "POST" && path === "/api/employee/accept-turn") {
