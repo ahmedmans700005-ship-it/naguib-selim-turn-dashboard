@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#172b2b"><title>نجيب سليم | توزيع الدور</title>
+<style>
+:root{font-family:Tahoma,Arial,sans-serif;color:#182d2c;background:#f4f2ec}*{box-sizing:border-box}body{margin:0}header{background:#172b2b;color:#fff;padding:22px max(18px,calc((100% - 980px)/2));display:flex;justify-content:space-between;align-items:center;gap:12px}h1{font-size:23px;margin:0}header p{margin:5px 0 0;color:#c9d6d0;font-size:13px}.wrap{max-width:980px;margin:24px auto;padding:0 16px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}.card{background:white;border:1px solid #e5e2d8;border-radius:16px;padding:18px;box-shadow:0 6px 22px #1b34340b;margin-bottom:16px}h2{font-size:18px;margin:0 0 14px}.muted{color:#687775;font-size:13px}.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid #eee}.row:last-child{border:0}button,select,input{font:inherit;border-radius:10px;padding:11px 13px;border:1px solid #d8ded9;background:white}button{cursor:pointer;background:#17665b;color:white;border:0;font-weight:bold}button.secondary{background:#e9efec;color:#174d45}button.danger{background:#a63b36}button:disabled{opacity:.5;cursor:not-allowed}.stack{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.stack>*{flex:1}.big{font-size:22px;font-weight:bold}.hidden{display:none!important}.status{padding:10px;border-radius:10px;background:#edf4ef;margin:10px 0}.ghost{font-size:42px}.field{display:grid;gap:7px;margin:10px 0}small{color:#667}#notice{position:sticky;top:0;z-index:5;text-align:center;padding:9px;background:#fff1d7;color:#664400;display:none}@media(max-width:500px){header{align-items:flex-start;flex-direction:column}}
+</style>
+</head>
+<body>
+<header><div><h1>نجيب سليم</h1><p>داشبورد توزيع الدور — كل واحد ياخد فرصته 👌</p></div><button id="adminToggle" class="secondary">دخول الأدمن</button></header>
+<div id="notice"></div>
+<main class="wrap">
+<section class="grid">
+<div class="card"><h2>🙋‍♂️ الموظف</h2><div class="field"><label for="employee">اختار اسمك</label><select id="employee"><option value="">تحميل الأسماء...</option></select></div><button id="request">اطلب الدخول</button><p class="muted" id="employeeStatus">اختار اسمك واطلب الدور؛ الأدمن هيأكد الطلب.</p><div id="mans" class="status hidden"><div class="ghost">👻</div><b>ها يا برنس، العميل خلص الصفقة ولا طلعت بطة بلدي؟</b><div class="stack"><button id="win">أيوه، صفقة ناجحة 🎉</button><button id="loss" class="danger">لأ، طلعت سوسن 😅</button></div></div></div>
+<div class="card"><h2>🎯 الدور الحالي</h2><div id="current" class="big">مفيش دور شغال</div><p class="muted" id="currentTime">في انتظار طلب جديد</p><div class="status">التحديث تلقائي طول ما الصفحة مفتوحة.</div></div>
+</section>
+<section class="card"><h2>📋 ترتيب الموظفين</h2><div id="employees" class="muted">جاري التحميل...</div></section>
+<section id="admin" class="card hidden"><h2>🔐 لوحة الأدمن</h2><div id="loginBox"><div class="field"><label for="password">كلمة مرور الأدمن</label><input id="password" type="password" autocomplete="current-password"></div><button id="login">دخول</button></div><div id="adminPanel" class="hidden"><h2>طلبات الدخول</h2><div id="pending"></div><div class="field"><label for="newName">إضافة موظف</label><input id="newName" maxlength="60" placeholder="اسم الموظف"><button id="addEmployee">إضافة</button></div><div class="stack"><button id="reset" class="secondary">تصفير العدادات</button><button id="logout" class="danger">خروج</button></div></div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);let snapshot=null;let admin=false;let timer=null;
+async function api(path,data){const r=await fetch(path,{method:data?'POST':'GET',headers:data?{'content-type':'application/json'}:{},body:data?JSON.stringify(data):undefined,credentials:'same-origin'});const j=await r.json();if(!r.ok)throw new Error(j.error||'حصل خطأ');return j}
+function notice(s){$('notice').textContent=s;$('notice').style.display='block';setTimeout(()=>$('notice').style.display='none',4500)}
+async function refresh(){try{snapshot=await api('/api/state');admin=snapshot.session?.role==='admin';render()}catch(e){notice(e.message)}}
+function render(){const s=snapshot;if(!s)return;
+$('employee').innerHTML='<option value="">اختار اسمك</option>'+s.employees.filter(e=>e.active&&!e.frozen).map(e=>'<option value="'+e.id+'">'+escapeHtml(e.name)+'</option>').join('');
+$('employees').innerHTML=s.employees.map(e=>'<div class="row"><span>'+escapeHtml(e.name)+(e.frozen?' <small>(مجمد)</small>':'')+'</span><b>'+e.turns+' دور</b></div>').join('')||'مفيش موظفين';
+$('current').textContent=s.current?s.current.name:'مفيش دور شغال';
+$('currentTime').textContent=s.current?'بدأ: '+new Date(s.current.started_at).toLocaleString('ar-EG'):'في انتظار طلب جديد';
+$('adminPanel').classList.toggle('hidden',!admin);$('loginBox').classList.toggle('hidden',admin);
+$('pending').innerHTML=(s.pending||[]).map(p=>'<div class="row"><span>'+escapeHtml(p.name)+'</span><span class="stack"><button data-approve="'+p.id+'">موافقة</button><button class="danger" data-reject="'+p.id+'">رفض</button></span></div>').join('')||'<p class="muted">مفيش طلبات معلقة</p>';
+const mine=s.myRequest;$('employeeStatus').textContent=mine?(mine.status==='pending'?'طلبك عند الأدمن، استنى الموافقة.':s.current?.employee_id===mine.employee_id?'دورك شغال.':'تمت الموافقة؛ تابع الدور.'):'اختار اسمك واطلب الدور.';
+const show=s.current&&s.session?.role==='employee'&&s.current.employee_id===s.session.employeeId&&Date.now()-new Date(s.current.started_at).getTime()>=900000;
+$('mans').classList.toggle('hidden',!show);
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+$('adminToggle').onclick=()=>$('admin').classList.toggle('hidden');
+$('request').onclick=async()=>{try{if(!$('employee').value)throw Error('اختار اسمك الأول');await api('/api/employee/request',{employeeId:Number($('employee').value)});notice('طلبك اتبعت للأدمن');await refresh()}catch(e){notice(e.message)}};
+$('login').onclick=async()=>{try{await api('/api/admin/login',{password:$('password').value});$('password').value='';await refresh()}catch(e){notice(e.message)}};
+$('logout').onclick=async()=>{await api('/api/logout',{});await refresh()};
+$('addEmployee').onclick=async()=>{try{await api('/api/admin/employee',{action:'add',name:$('newName').value});$('newName').value='';await refresh()}catch(e){notice(e.message)}};
+$('reset').onclick=async()=>{if(confirm('متأكد من تصفير عدادات الترنات؟')){try{await api('/api/admin/reset-turns',{});await refresh()}catch(e){notice(e.message)}}};
+$('pending').onclick=async e=>{const a=e.target.closest('[data-approve]'),r=e.target.closest('[data-reject]');try{if(a)await api('/api/admin/approve',{requestId:Number(a.dataset.approve)});if(r)await api('/api/admin/reject',{requestId:Number(r.dataset.reject)});await refresh()}catch(err){notice(err.message)}};
+$('win').onclick=()=>finish('success');$('loss').onclick=()=>finish('failed');
+async function finish(result){try{await api('/api/employee/finish',{result});notice(result==='success'?'عاش يا بطل! 💃':'أخص طلعت سوسن 😅');await refresh()}catch(e){notice(e.message)}}
+refresh();timer=setInterval(refresh,5000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+</script>
+</body></html>
