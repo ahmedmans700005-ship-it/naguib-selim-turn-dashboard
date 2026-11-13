@@ -1,11 +1,11 @@
 const DEFAULT_EMPLOYEES = ["عبدالرحمن", "إبراهيم", "أحمد", "عبدالله", "محمد"];
 const COOKIE = "ns_session";
 const SESSION_SECONDS = 60 * 60 * 24;
-const ADMIN_RECOVERY_EMAIL = "ahmed.mans.700005@gmail.com";
 async function ensureAdminRecoveryTables(db) {
   await db.prepare("CREATE TABLE IF NOT EXISTS admin_recovery_codes (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL, code_hash TEXT NOT NULL, expires_at TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
   await db.prepare("CREATE INDEX IF NOT EXISTS idx_admin_recovery_email ON admin_recovery_codes(email,created_at)").run();
   await db.prepare("CREATE TABLE IF NOT EXISTS admin_credentials (id INTEGER PRIMARY KEY CHECK(id=1), salt TEXT NOT NULL, password_hash TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+  await db.prepare("CREATE TABLE IF NOT EXISTS admin_recovery_key (id INTEGER PRIMARY KEY CHECK(id=1), code_hash TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, used_at TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
 }
 async function passwordDigest(password, salt) {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
@@ -204,40 +204,49 @@ async function handleApi(request, env) {
     return json({ok:true,message:"تم تغيير كلمة المرور. سجل الدخول مرة أخرى بالباسورد الجديد."},200,{"set-cookie":clearCookie});
   }
 
-  if (request.method === "POST" && path === "/api/admin/recovery/request") {
+  if (request.method === "POST" && path === "/api/admin/recovery-key/create") {
+    const currentSession=await readSession(request,env.SESSION_SECRET);
+    if(!currentSession || currentSession.role!=="admin") return json({error:"سجل دخول الأدمن أولًا."},401);
+    const activeDay=await env.DB.prepare("SELECT day_key,started_at FROM active_day WHERE id=1").first();
+    if(!activeDay || currentSession.dayKey!==cairoDay() || currentSession.dayStartedAt!==activeDay.started_at) return json({error:"انتهت الجلسة. سجل الدخول من جديد."},401);
     await ensureAdminRecoveryTables(env.DB);
-    if (!env.RESEND_API_KEY) return json({error:"خدمة إرسال كود الاسترجاع غير مفعلة بعد؛ أضف RESEND_API_KEY في Cloudflare."},503);
-    const recent=await env.DB.prepare("SELECT COUNT(*) AS n FROM admin_recovery_codes WHERE email=? AND created_at >= datetime('now','-15 minutes')").bind(ADMIN_RECOVERY_EMAIL).first();
-    if (recent.n>=3) return json({error:"تم طلب أكواد كثيرة. حاول بعد 15 دقيقة."},429);
-    const random=new Uint32Array(1); crypto.getRandomValues(random);
-    const code=String(random[0]%100000000).padStart(8,"0");
-    const codeHash=await sign(code,env.SESSION_SECRET);
-    const inserted=await env.DB.prepare("INSERT INTO admin_recovery_codes(email,code_hash,expires_at) VALUES(?,?,datetime('now','+10 minutes'))").bind(ADMIN_RECOVERY_EMAIL,codeHash).run();
-    const from=env.RESEND_FROM_EMAIL || "Naguib Selim <onboarding@resend.dev>";
-    const sent=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({from,to:[ADMIN_RECOVERY_EMAIL],subject:"كود استرجاع كلمة مرور الأدمن",html:"<div dir=\"rtl\" style=\"font-family:Arial,sans-serif\"><h2>استرجاع كلمة مرور الأدمن</h2><p>كود التحقق الخاص بك:</p><div style=\"font-size:30px;font-weight:bold;letter-spacing:6px\">"+code+"</div><p>الكود صالح لمدة 10 دقائق ويستخدم مرة واحدة. إذا لم تطلبه، تجاهل الرسالة.</p></div>",text:"كود استرجاع كلمة مرور الأدمن: "+code+" — صالح لمدة 10 دقائق ويستخدم مرة واحدة."})});
-    if(!sent.ok){await env.DB.prepare("DELETE FROM admin_recovery_codes WHERE id=?").bind(inserted.meta.last_row_id).run();return json({error:"تعذر إرسال رسالة الاسترجاع. راجع إعدادات Resend وعنوان الإرسال."},502);}
-    return json({ok:true,message:"تم إرسال كود التحقق إلى بريدك المسجل."});
+    const input=await body(request);
+    const current=String(input.currentPassword||"");
+    const saved=await env.DB.prepare("SELECT salt,password_hash FROM admin_credentials WHERE id=1").first();
+    const valid=saved ? constantEqual(await passwordDigest(current,saved.salt),saved.password_hash) : current===adminPassword;
+    if(!valid) return json({error:"كلمة المرور الحالية غير صحيحة."},401);
+    const recoveryKey=base64url(crypto.getRandomValues(new Uint8Array(32)));
+    const codeHash=await sign(recoveryKey,env.SESSION_SECRET);
+    await env.DB.prepare("INSERT INTO admin_recovery_key(id,code_hash,attempts,used_at,created_at) VALUES(1,?,0,NULL,CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET code_hash=excluded.code_hash,attempts=0,used_at=NULL,created_at=CURRENT_TIMESTAMP").bind(codeHash).run();
+    await audit(env.DB,"admin","recovery_key_created","تم إنشاء/تجديد رمز الاستعادة الاحتياطي");
+    return json({ok:true,recoveryKey,message:"احفظ الرمز في مكان آمن؛ لن يظهر مرة أخرى."});
   }
 
-  if (request.method === "POST" && path === "/api/admin/recovery/verify") {
+  if (request.method === "POST" && path === "/api/admin/recovery-key/verify") {
     await ensureAdminRecoveryTables(env.DB);
     const input=await body(request);
     const code=String(input.code||"").trim();
     const password=String(input.newPassword||"");
-    if(!/^\\d{8}$/.test(code)) return json({error:"اكتب كود التحقق المكون من 8 أرقام."},400);
+    if(code.length<30 || code.length>100) return json({error:"رمز الاستعادة غير صحيح."},400);
     if(password.length<10 || password.length>200) return json({error:"كلمة المرور الجديدة لازم تكون 10 أحرف على الأقل."},400);
-    const row=await env.DB.prepare("SELECT id,code_hash,expires_at,attempts FROM admin_recovery_codes WHERE email=? ORDER BY id DESC LIMIT 1").bind(ADMIN_RECOVERY_EMAIL).first();
-    if(!row || row.attempts>=5 || row.expires_at<=new Date().toISOString().replace("T"," ").slice(0,19)) return json({error:"الكود غير صالح أو انتهت صلاحيته. اطلب كودًا جديدًا."},400);
+    const row=await env.DB.prepare("SELECT code_hash,attempts,used_at FROM admin_recovery_key WHERE id=1").first();
+    if(!row || row.used_at || row.attempts>=5) return json({error:"رمز الاستعادة غير صالح أو تم استخدامه. اطلب من الأدمن إنشاء رمز جديد أثناء تسجيل الدخول."},400);
     const supplied=await sign(code,env.SESSION_SECRET);
-    if(!constantEqual(supplied,row.code_hash)){await env.DB.prepare("UPDATE admin_recovery_codes SET attempts=attempts+1 WHERE id=?").bind(row.id).run();return json({error:"كود التحقق غير صحيح."},400);}
+    if(!constantEqual(supplied,row.code_hash)){
+      await env.DB.prepare("UPDATE admin_recovery_key SET attempts=attempts+1 WHERE id=1 AND used_at IS NULL AND attempts<5").run();
+      return json({error:"رمز الاستعادة غير صحيح."},400);
+    }
+    const consumed=await env.DB.prepare("UPDATE admin_recovery_key SET used_at=CURRENT_TIMESTAMP WHERE id=1 AND used_at IS NULL AND attempts<5").run();
+    if(!consumed.meta.changes) return json({error:"رمز الاستعادة تم استخدامه بالفعل."},409);
     const salt=base64url(crypto.getRandomValues(new Uint8Array(16)));
     const hash=await passwordDigest(password,salt);
     await env.DB.batch([
       env.DB.prepare("INSERT INTO admin_credentials(id,salt,password_hash,updated_at) VALUES(1,?,?,CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET salt=excluded.salt,password_hash=excluded.password_hash,updated_at=CURRENT_TIMESTAMP").bind(salt,hash),
-      env.DB.prepare("DELETE FROM admin_recovery_codes"),
-      env.DB.prepare("UPDATE active_day SET started_at=CURRENT_TIMESTAMP,started_by='admin_password_recovery' WHERE id=1")
+      env.DB.prepare("UPDATE active_day SET started_at=CURRENT_TIMESTAMP,started_by='admin_recovery_key' WHERE id=1"),
+      env.DB.prepare("DELETE FROM login_attempts")
     ]);
-    return json({ok:true,message:"تم تغيير كلمة المرور. سجل دخولك بالباسورد الجديد."});
+    await audit(env.DB,"admin","password_recovered","تم تغيير كلمة المرور باستخدام رمز الاستعادة الاحتياطي");
+    return json({ok:true,message:"تم تغيير كلمة المرور. سجل الدخول بالباسورد الجديد."});
   }
 
   if (request.method === "POST" && path === "/api/admin/login") {
