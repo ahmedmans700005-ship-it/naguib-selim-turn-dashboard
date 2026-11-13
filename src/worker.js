@@ -355,6 +355,8 @@ async function handleApi(request, env) {
       if (!employee || !employee.active || employee.frozen) return json({error:"الموظف غير متاح للتخصيص"},409);
       if (pendingClient) return json({error:"الموظف عنده عميل سابق لازم يسجل نتيجته الأول"},409);
       if (!current) return json({error:"مفيش دور مفتوح لتخصيصه"},409);
+      const otherQueued=await env.DB.prepare("SELECT id FROM shifts WHERE COALESCE(assigned_employee_id,employee_id)=? AND resolved_at IS NULL AND received_at IS NULL AND id<>? LIMIT 1").bind(employeeId,current.id).first();
+      if (otherQueued) return json({error:"الموظف عنده دور منتظر بالفعل؛ اختار موظفًا آخر أو انتظر دوره"},409);
       const assigned=await env.DB.prepare("UPDATE shifts SET assigned_employee_id=?,assignment_status='pending',assigned_at=CURRENT_TIMESTAMP,accepted_at=NULL WHERE id=? AND resolved_at IS NULL AND received_at IS NULL AND assignment_status='none'").bind(employeeId,current.id).run();
       if(!assigned.meta.changes)return json({error:"الدور اتغير أو اتخصص بالفعل؛ حدّث الصفحة"},409);
       await audit(env.DB,"admin","assign_turn",employeeId+":"+current.id);
