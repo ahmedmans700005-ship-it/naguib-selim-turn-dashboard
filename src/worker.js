@@ -101,6 +101,7 @@ async function ensureSeed(db) {
 }
 
 async function state(db, session) {
+  await ensureEmployeeProfiles(db);
   const employees = await db.prepare(
     "SELECT e.id,e.name,e.sort_order,e.turns,e.active,e.frozen,CASE WHEN e.id=? THEN ep.photo_data ELSE NULL END AS photo_data,(SELECT s.id FROM shifts s WHERE COALESCE(s.assigned_employee_id,s.employee_id)=e.id AND s.received_at IS NOT NULL AND s.resolved_at IS NULL ORDER BY s.received_at DESC,s.id DESC LIMIT 1) AS pending_client_shift_id FROM employees e LEFT JOIN employee_profiles ep ON ep.employee_id=e.id ORDER BY CASE WHEN EXISTS(SELECT 1 FROM shifts q WHERE q.employee_id=e.id AND q.resolved_at IS NULL AND q.received_at IS NULL) THEN 0 ELSE 1 END,(SELECT MIN(q.started_at) FROM shifts q WHERE q.employee_id=e.id AND q.resolved_at IS NULL AND q.received_at IS NULL),e.sort_order,e.id"
   ).bind(session?.role === "employee" ? session.employeeId : -1).all();
