@@ -1,6 +1,6 @@
 const DEFAULT_EMPLOYEES = ["عبدالرحمن", "إبراهيم", "أحمد", "عبدالله", "محمد"];
 const COOKIE = "ns_session";
-const SESSION_SECONDS = 60 * 60 * 12;
+const SESSION_SECONDS = 60 * 60 * 24;
 
 const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), {
@@ -115,7 +115,11 @@ async function handleApi(request, env) {
   await ensureActiveDay(env.DB);
   const url = new URL(request.url);
   const path = url.pathname;
-  const session = await readSession(request, env.SESSION_SECRET);
+  let session = await readSession(request, env.SESSION_SECRET);
+  if (session?.role === "admin") {
+    const activeDay = await env.DB.prepare("SELECT day_key,started_at FROM active_day WHERE id=1").first();
+    if (!activeDay || session.dayKey !== activeDay.day_key || session.dayStartedAt !== activeDay.started_at) session = null;
+  }
   const adminOnly = () => session?.role === "admin";
   const employeeOnly = () => session?.role === "employee";
   if (request.method === "GET" && path === "/api/state") return json(await state(env.DB, session));
@@ -167,7 +171,8 @@ async function handleApi(request, env) {
     }
     await env.DB.prepare("DELETE FROM login_attempts WHERE attempted_at < datetime('now','-1 day')").run();
     await env.DB.prepare("DELETE FROM login_attempts WHERE ip_hash=?").bind(ipHash).run();
-    const token = await makeSession({ role: "admin" }, env.SESSION_SECRET);
+    const activeDay = await env.DB.prepare("SELECT day_key,started_at FROM active_day WHERE id=1").first();
+    const token = await makeSession({ role: "admin", dayKey: activeDay.day_key, dayStartedAt: activeDay.started_at }, env.SESSION_SECRET);
     return json({ ok: true }, 200, { "set-cookie": setCookie(token) });
   }
 
@@ -359,7 +364,7 @@ async function handleApi(request, env) {
     if (!employeeOnly()) return json({error:"يلزم تسجيل دخول الموظف"},401);
     const current=await env.DB.prepare("SELECT id,employee_id,assigned_employee_id,assignment_status FROM shifts WHERE resolved_at IS NULL AND received_at IS NULL ORDER BY started_at ASC,id ASC LIMIT 1").first();
     if (!current || (current.assigned_employee_id && current.assignment_status==="pending") || (current.assigned_employee_id||current.employee_id)!==session.employeeId) return json({error:"مش دورك الحالي أو لم تؤكد التخصيص بعد"},403);
-    const updated=await env.DB.prepare("UPDATE shifts SET received_at=CURRENT_TIMESTAMP WHERE id=? AND received_at IS NULL AND resolved_at IS NULL").bind(current.id).run();
+    const updated=await env.DB.prepare("UPDATE shifts SET received_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND received_at IS NULL AND resolved_at IS NULL").bind(current.id).run();
     if (!updated.meta.changes) return json({error:"تم استلام العميل بالفعل"},409);
     await audit(env.DB,"employee:"+session.employeeId,"receive_client",current.id);
     return json({ok:true});
