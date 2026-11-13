@@ -170,10 +170,10 @@ async function handleApi(request, env) {
     }
     if (path === "/api/admin/resolve") {
       const result = input.result;
-      if (!["success", "failed", "skipped"].includes(result)) return json({ error: "نتيجة غير صحيحة" }, 400);
+      if (!["success", "failed", "skipped", "counted"].includes(result)) return json({ error: "نتيجة غير صحيحة" }, 400);
       const current = await env.DB.prepare("SELECT id,employee_id FROM shifts WHERE resolved_at IS NULL ORDER BY id DESC LIMIT 1").first();
       if (!current) return json({ error: "مفيش دور مفتوح" }, 409);
-      await env.DB.prepare("UPDATE shifts SET result=?,resolved_at=CURRENT_TIMESTAMP WHERE id=?").bind(result, current.id).run();
+      await env.DB.prepare("UPDATE shifts SET result=?,resolved_at=CURRENT_TIMESTAMP WHERE id=?").bind(result === "counted" ? null : result, current.id).run();
       if (result !== "skipped") {
         await env.DB.prepare("UPDATE employees SET turns=turns+1 WHERE id=?").bind(current.employee_id).run();
       }
