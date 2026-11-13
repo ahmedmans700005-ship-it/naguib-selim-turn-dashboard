@@ -406,9 +406,11 @@ async function handleApi(request, env) {
     }
     if (path === "/api/admin/reset-day") {
       const day=cairoDay();
-      await env.DB.prepare("UPDATE shifts SET result='skipped',resolved_at=CURRENT_TIMESTAMP WHERE resolved_at IS NULL AND received_at IS NULL").run();
-      await env.DB.prepare("UPDATE turn_requests SET status='cancelled',reviewed_at=CURRENT_TIMESTAMP WHERE status IN ('pending','approved')").run();
-      await env.DB.prepare("UPDATE active_day SET day_key=?,started_at=CURRENT_TIMESTAMP,started_by='admin' WHERE id=1").bind(day).run();
+      await env.DB.batch([
+        env.DB.prepare("UPDATE shifts SET result='skipped',resolved_at=CURRENT_TIMESTAMP WHERE resolved_at IS NULL AND received_at IS NULL"),
+        env.DB.prepare("UPDATE turn_requests SET status='cancelled',reviewed_at=CURRENT_TIMESTAMP WHERE status IN ('pending','approved')"),
+        env.DB.prepare("UPDATE active_day SET day_key=?,started_at=CURRENT_TIMESTAMP,started_by='admin' WHERE id=1").bind(day)
+      ]);
       await audit(env.DB,"admin","day_started",day);
       return json({ok:true,day});
     }
