@@ -525,11 +525,15 @@ async function handleApi(request, env) {
 
   if (request.method === "POST" && path === "/api/employee/accept-turn") {
     if (!employeeOnly()) return json({error:"يلزم تسجيل دخول الموظف"},401);
-    const current=await env.DB.prepare("SELECT id,assigned_employee_id,assignment_status FROM shifts WHERE resolved_at IS NULL AND received_at IS NULL ORDER BY started_at ASC,id ASC LIMIT 1").first();
+    const current=await env.DB.prepare("SELECT id,employee_id,request_id,assigned_employee_id,assignment_status FROM shifts WHERE resolved_at IS NULL AND received_at IS NULL ORDER BY started_at ASC,id ASC LIMIT 1").first();
     if (!current || current.assignment_status!=="pending" || current.assigned_employee_id!==session.employeeId) return json({error:"مفيش دور مخصص ليك حاليًا"},403);
-    const accepted=await env.DB.prepare("UPDATE shifts SET employee_id=assigned_employee_id,request_id=(SELECT id FROM turn_requests WHERE employee_id=assigned_employee_id AND status='approved' ORDER BY id DESC LIMIT 1),assigned_employee_id=NULL,assignment_status='none',accepted_at=CURRENT_TIMESTAMP WHERE id=? AND assignment_status='pending' AND assigned_employee_id=? AND resolved_at IS NULL AND received_at IS NULL").bind(current.id,session.employeeId).run();
+    const reassigned=current.employee_id!==current.assigned_employee_id;
+    const accepted=await env.DB.prepare("UPDATE shifts SET employee_id=assigned_employee_id,request_id=CASE WHEN employee_id<>assigned_employee_id THEN NULL ELSE request_id END,assigned_employee_id=NULL,assignment_status='none',accepted_at=CURRENT_TIMESTAMP WHERE id=? AND assignment_status='pending' AND assigned_employee_id=? AND resolved_at IS NULL AND received_at IS NULL").bind(current.id,session.employeeId).run();
     if(!accepted.meta.changes)return json({error:"التخصيص اتغير أو اتأكد بالفعل؛ حدّث الصفحة"},409);
-    await audit(env.DB,"employee:"+session.employeeId,"accept_assigned_turn",current.id);
+    if(reassigned && current.request_id) {
+      await env.DB.prepare("UPDATE turn_requests SET status='cancelled',reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='approved'").bind(current.request_id).run();
+    }
+    await audit(env.DB,"employee:"+session.employeeId,"accept_assigned_turn",current.id+(reassigned?":reassigned":""));
     return json({ok:true});
   }
   if (request.method === "POST" && path === "/api/employee/request-approval") {
