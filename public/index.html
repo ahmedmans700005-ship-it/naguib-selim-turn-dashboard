@@ -12,7 +12,7 @@
 <div id="notice"></div><section id="notifications" class="wrap hidden"><div class="card"><h2>🔔 التنبيهات</h2><div id="notificationItems"></div><button id="markNotifications" class="secondary">تحديد الكل كمقروء</button></div></section>
 <main class="wrap">
 <section class="grid">
-<div class="card"><h2>🙋‍♂️ الموظف</h2><div class="field"><label for="employee">اختار اسمك</label><select id="employee"><option value="">تحميل الأسماء...</option></select></div><button id="request">اطلب الدخول</button><p class="muted" id="employeeStatus">اختار اسمك واطلب الدور؛ الأدمن هيأكد الطلب.</p><div class="stack"><button id="employeeArchive" class="secondary hidden">أرشيفي</button></div><div id="employeeArchiveResults"></div><div id="mans" class="status hidden"><div class="ghost">👻</div><b>ها يا برنس، العميل خلص الصفقة ولا طلعت بطة بلدي؟</b><div class="stack"><button id="win">أيوه، صفقة ناجحة 🎉</button><button id="loss" class="danger">لأ، طلعت سوسن 😅</button></div></div></div>
+<div class="card"><h2>🙋‍♂️ الموظف</h2><div class="field"><label for="employee">اختار اسمك</label><select id="employee"><option value="">تحميل الأسماء...</option></select></div><button id="request">اطلب الدخول</button><p class="muted" id="employeeStatus">اختار اسمك واطلب الدور؛ الأدمن هيأكد الطلب.</p><div class="stack"><button id="employeeArchive" class="secondary hidden">أرشيفي</button></div><div id="employeeArchiveResults"></div><div id="receiveClient" class="stack hidden"><button id="receiveTurn">استلمت العميل</button></div><div id="clientWaiting" class="status hidden">العميل معاك حاليًا. كمل باقي الموظفين أدوارهم، وسجّل نتيجة العميل بعد 15 دقيقة.</div><div id="mans" class="status hidden"><div class="ghost">👻</div><b>ها يا برنس، العميل خلص الصفقة ولا طلعت بطة بلدي؟</b><div class="stack"><button id="win">أيوه، صفقة ناجحة 🎉</button><button id="loss" class="danger">لأ، طلعت سوسن 😅</button></div></div></div>
 <div class="card"><h2>🎯 الدور الحالي</h2><div id="current" class="big">مفيش دور شغال</div><p class="muted" id="currentTime">في انتظار طلب جديد</p><div id="currentAdmin" class="stack hidden"><button id="countCurrent">اعتماد استلام الدور واحتسابه</button><button id="skipCurrent" class="secondary">تخطي الدور بدون احتسابه</button><button id="advanceCurrent" class="secondary">نقل الدور للتالي</button><button id="notifyCurrent" class="secondary">تنبيه الموظف الحالي</button><select id="assignEmployee"><option value="">تخصيص الدور لموظف</option></select><button id="assignCurrent">تأكيد التخصيص</button><button id="cancelAssignment" class="danger">إلغاء التخصيص</button></div><div id="employeeTurnActions" class="stack hidden"><button id="acceptAssignedTurn">أوافق وأستلم الدور</button><button id="requestInterviewApproval" class="secondary">طلب اعتماد استلام العميل</button><button id="notifyAdmin" class="secondary">نبّه الأدمن</button></div><div class="status">التحديث تلقائي طول ما الصفحة مفتوحة.</div></div>
 </section>
 <section class="card"><h2>📋 ترتيب الموظفين</h2><div id="employees" class="muted">جاري التحميل...</div></section>
@@ -37,6 +37,9 @@ $('cancelAssignment').classList.toggle('hidden',!s.current?.assignment_status||s
 $('assignEmployee').disabled=!!(s.current?.assignment_status==='pending');
 $('assignCurrent').disabled=!!(s.current?.assignment_status==='pending');
 $('employeeTurnActions').classList.toggle('hidden',s.session?.role!=='employee');
+$('receiveClient').classList.toggle('hidden',!(s.session?.role==='employee' && s.current?.employee_id===s.session.employeeId && s.current?.assignment_status!=='pending' && !s.myClient));
+$('clientWaiting').classList.toggle('hidden',!(s.session?.role==='employee' && !!s.myClient));
+$('receiveTurn').disabled=!!s.myClient;
 $('notifications').classList.toggle('hidden',!s.session);
 $('notificationItems').innerHTML=(s.notifications||[]).map(n=>'<div class="row"><span>'+escapeHtml(n.message)+'</span><small>'+new Date(n.created_at).toLocaleString('ar-EG')+(n.read_at?'':' • جديد')+'</small></div>').join('')||'<p class="muted">لا توجد تنبيهات</p>';
 $('employeeArchive').classList.toggle('hidden',s.session?.role!=='employee');
@@ -47,7 +50,7 @@ $('approvalPending').innerHTML=(s.approvalPending||[]).map(p=>'<div class="row">
 $('adminPanel').classList.toggle('hidden',!admin);$('loginBox').classList.toggle('hidden',admin);
 $('pending').innerHTML=(s.pending||[]).map(p=>'<div class="row"><span>'+escapeHtml(p.name)+'</span><span class="stack"><button data-approve="'+p.id+'">موافقة</button><button class="danger" data-reject="'+p.id+'">رفض</button></span></div>').join('')||'<p class="muted">مفيش طلبات معلقة</p>';
 const mine=s.myRequest;$('employeeStatus').textContent=mine?(mine.status==='pending'?'طلبك عند الأدمن، استنى الموافقة.':s.current?.employee_id===mine.employee_id?'دورك شغال.':'تمت الموافقة؛ تابع الدور.'):'اختار اسمك واطلب الدور.';
-const show=s.current&&s.session?.role==='employee'&&s.current.employee_id===s.session.employeeId&&Date.now()-new Date(s.current.started_at).getTime()>=900000;
+const show=s.myClient&&s.session?.role==='employee'&&Date.now()-new Date(s.myClient.received_at).getTime()>=900000;
 $('mans').classList.toggle('hidden',!show);
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -69,7 +72,8 @@ $('startNewDay').onclick=async()=>{if(!confirm('بدء يوم جديد؟ سيت�
 $('assignCurrent').onclick=async()=>{if(!$('assignEmployee').value){notice('اختار الموظف الأول');return}try{await api('/api/admin/assign',{employeeId:Number($('assignEmployee').value)});notice('تم تخصيص الدور، في انتظار موافقة الموظف');await refresh()}catch(e){notice(e.message)}};
 $('cancelAssignment').onclick=async()=>{if(!confirm('إلغاء تخصيص الدور؟'))return;try{await api('/api/admin/cancel-assignment',{});await refresh()}catch(e){notice(e.message)}};
 $('advanceCurrent').onclick=async()=>{if(!confirm('نقل الدور للتالي بدون احتسابه؟'))return;try{await api('/api/admin/advance',{});await refresh()}catch(e){notice(e.message)}};
-$('acceptAssignedTurn').onclick=async()=>{try{await api('/api/employee/accept-turn',{});notice('تم تأكيد استلام الدور');await refresh()}catch(e){notice(e.message)}};
+$('acceptAssignedTurn').onclick=async()=>{try{await api('/api/employee/accept-turn',{});notice('تم تأكيد التخصيص؛ اضغط استلمت العميل عند بدء التعامل معه');await refresh()}catch(e){notice(e.message)}};
+$('receiveTurn').onclick=async()=>{try{await api('/api/employee/receive-turn',{});notice('تم تسجيل استلام العميل، والدور انتقل للموظف التالي');await refresh()}catch(e){notice(e.message)}};
 $('requestInterviewApproval').onclick=async()=>{try{await api('/api/employee/request-approval',{});notice('تم إرسال طلب اعتماد استلام العميل للأدمن');await refresh()}catch(e){notice(e.message)}};
 $('notifyAdmin').onclick=async()=>{try{await api('/api/employee/notify-admin',{message:'الموظف محتاج تنبيه الأدمن'});notice('تم تنبيه الأدمن');await refresh()}catch(e){notice(e.message)}};
 $('notifyCurrent').onclick=async()=>{try{await api('/api/admin/notify-current',{});notice('تم إرسال تنبيه للموظف صاحب الدور');await refresh()}catch(e){notice(e.message)}};
