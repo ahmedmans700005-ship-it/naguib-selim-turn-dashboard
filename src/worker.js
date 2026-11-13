@@ -114,6 +114,25 @@ async function handleApi(request, env) {
   const employeeOnly = () => session?.role === "employee";
   if (request.method === "GET" && path === "/api/state") return json(await state(env.DB, session));
 
+  if (request.method === "GET" && path === "/api/employee/archive") {
+    if (!employeeOnly()) return json({error:"يلزم تسجيل دخول الموظف"},401);
+    const period=url.searchParams.get("period")==="month"?"month":"day";
+    const value=url.searchParams.get("date")||cairoDay();
+    const valid=period==="month"?/^\d{4}-\d{2}$/.test(value):/^\d{4}-\d{2}-\d{2}$/.test(value);
+    if(!valid)return json({error:"تاريخ الأرشيف غير صحيح"},400);
+    const sql=period==="month"
+      ?"SELECT id,started_at,resolved_at,result,notes FROM shifts WHERE employee_id=? AND substr(day_key,1,7)=? ORDER BY id DESC"
+      :"SELECT id,started_at,resolved_at,result,notes FROM shifts WHERE employee_id=? AND day_key=? ORDER BY id DESC";
+    const rows=await env.DB.prepare(sql).bind(session.employeeId,value).all();
+    return json({period,date:value,rows:rows.results});
+  }
+
+  if (request.method === "GET" && path === "/api/admin/audit") {
+    if(!adminOnly())return json({error:"يلزم دخول الأدمن"},401);
+    const rows=await env.DB.prepare("SELECT id,actor,action,details,created_at FROM audit_log ORDER BY id DESC LIMIT 250").all();
+    return json({rows:rows.results});
+  }
+
   if (request.method === "GET" && path === "/api/admin/archive") {
     if (!adminOnly()) return json({ error: "يلزم دخول الأدمن" }, 401);
     const period = url.searchParams.get("period") === "month" ? "month" : "day";
@@ -196,9 +215,11 @@ async function handleApi(request, env) {
       return json({ok:true});
     }
     if (path === "/api/admin/advance") {
-      const current=await env.DB.prepare("SELECT id FROM shifts WHERE resolved_at IS NULL ORDER BY id DESC LIMIT 1").first();
+      const current=await env.DB.prepare("SELECT id,COALESCE(assigned_employee_id,employee_id) AS employee_id FROM shifts WHERE resolved_at IS NULL ORDER BY id DESC LIMIT 1").first();
       if (!current) return json({error:"مفيش دور مفتوح"},409);
       await env.DB.prepare("UPDATE shifts SET result='skipped',resolved_at=CURRENT_TIMESTAMP WHERE id=?").bind(current.id).run();
+      const max=await env.DB.prepare("SELECT COALESCE(MAX(sort_order),0)+1 AS n FROM employees").first();
+      await env.DB.prepare("UPDATE employees SET sort_order=? WHERE id=?").bind(max.n,current.employee_id).run();
       await audit(env.DB,"admin","advance_turn",current.id);
       return json({ok:true});
     }
@@ -221,7 +242,7 @@ async function handleApi(request, env) {
     if (path === "/api/admin/resolve") {
       const result = input.result;
       if (!["success", "failed", "skipped", "counted"].includes(result)) return json({ error: "نتيجة غير صحيحة" }, 400);
-      const current = await env.DB.prepare("SELECT id,employee_id FROM shifts WHERE resolved_at IS NULL ORDER BY id DESC LIMIT 1").first();
+      const current = await env.DB.prepare("SELECT id,COALESCE(assigned_employee_id,employee_id) AS employee_id FROM shifts WHERE resolved_at IS NULL ORDER BY id DESC LIMIT 1").first();
       if (!current) return json({ error: "مفيش دور مفتوح" }, 409);
       await env.DB.prepare("UPDATE shifts SET result=?,resolved_at=CURRENT_TIMESTAMP WHERE id=?").bind(result === "counted" ? "success" : result, current.id).run();
       if (result !== "skipped") {
