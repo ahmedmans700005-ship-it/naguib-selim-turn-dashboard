@@ -84,7 +84,7 @@ async function state(db, session) {
     ? await db.prepare("SELECT id,status FROM turn_requests WHERE employee_id=? AND status IN ('pending','approved') ORDER BY id DESC LIMIT 1").bind(session.employeeId).first()
     : null;
   const stats = await db.prepare(
-    "SELECT employee_id, SUM(CASE WHEN started_at >= datetime('now','start of day') AND result='success' THEN 1 ELSE 0 END) AS day_wins, SUM(CASE WHEN started_at >= datetime('now','start of day') AND result='failed' THEN 1 ELSE 0 END) AS day_losses, SUM(CASE WHEN started_at >= datetime('now','start of month') AND result='success' THEN 1 ELSE 0 END) AS month_wins, SUM(CASE WHEN started_at >= datetime('now','start of month') AND result='failed' THEN 1 ELSE 0 END) AS month_losses, SUM(CASE WHEN started_at >= datetime('now','start of month') THEN 1 ELSE 0 END) AS month_turns FROM shifts GROUP BY employee_id"
+    "SELECT employee_id, SUM(CASE WHEN day_key=(SELECT day_key FROM active_day WHERE id=1) AND result='success' THEN 1 ELSE 0 END) AS day_wins, SUM(CASE WHEN day_key=(SELECT day_key FROM active_day WHERE id=1) AND result='failed' THEN 1 ELSE 0 END) AS day_losses, SUM(CASE WHEN substr(day_key,1,7)=substr((SELECT day_key FROM active_day WHERE id=1),1,7) AND result='success' THEN 1 ELSE 0 END) AS month_wins, SUM(CASE WHEN substr(day_key,1,7)=substr((SELECT day_key FROM active_day WHERE id=1),1,7) AND result='failed' THEN 1 ELSE 0 END) AS month_losses, SUM(CASE WHEN substr(day_key,1,7)=substr((SELECT day_key FROM active_day WHERE id=1),1,7) THEN 1 ELSE 0 END) AS month_turns FROM shifts GROUP BY employee_id"
   ).all();
   return { employees: employees.results, current: current || null, pending: pending?.results || [], myRequest: myRequest || null, stats: stats.results, session: session ? { role: session.role, employeeId: session.employeeId || null } : null };
 }
@@ -108,7 +108,7 @@ async function handleApi(request, env) {
     if (!adminOnly()) return json({ error: "يلزم دخول الأدمن" }, 401);
     const period = url.searchParams.get("period") === "month" ? "month" : "day";
     const value = url.searchParams.get("date") || "";
-    const valid = period === "month" ? /^\\d{4}-\\d{2}$/.test(value) : /^\\d{4}-\\d{2}-\\d{2}$/.test(value);
+    const valid = period === "month" ? /^\d{4}-\d{2}$/.test(value) : /^\d{4}-\d{2}-\d{2}$/.test(value);
     if (!valid) return json({ error: "تاريخ الأرشيف غير صحيح" }, 400);
     const start = period === "month" ? value + "-01" : value;
     const modifier = period === "month" ? "+1 month" : "+1 day";

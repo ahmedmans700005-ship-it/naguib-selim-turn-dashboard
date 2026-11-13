@@ -2,19 +2,21 @@
 
 Private Arabic RTL turn-management application for Naguib Selim.
 
-## Implemented
-- Employee turn requests with administrator approval.
-- One active shift at a time; Mans asks the employee for the result after 15 minutes.
-- Success/failure counts, per-employee turn counters, employee activation and freezing.
-- Administrator controls for manual counter adjustment, per-employee reset, and manual ordering.
-- Daily and monthly archive summaries derived from immutable shift history.
-- D1-backed audit log and login attempt throttling (5 failed attempts per IP hash per 15 minutes).
-- Five-second refresh only while the browser tab is visible; no background push.
+## Included controls
+- Employee access requests with administrator approval.
+- Current-turn assignment to an employee, employee acceptance, cancellation, and manual advance.
+- Separate employee requests for approval of client receipt, with administrator approve/reject decisions.
+- Employee management: add, rename, deactivate/reactivate, freeze/unfreeze, delete when safe, reorder, edit counters, and reset one or all counters.
+- Daily and monthly archives backed by shift records; starting a new day closes any open shift as skipped and preserves history.
+- D1-backed audit log and administrator login attempt throttling.
+- Five-second refresh while the browser tab is visible.
 
 ## Cloudflare setup
 1. D1 database: `naguib-selim-turns` (ID is configured in `wrangler.toml`).
-2. Worker secrets: `ADMIN_PASSWORD` (new strong unique password) and `SESSION_SECRET` (random value of at least 32 characters).
-3. Apply migrations with `npx wrangler d1 migrations apply naguib-selim-turns --remote`.
-4. Deploy with `npx wrangler deploy`.
+2. Worker secrets: `ADMIN_PASSWORD` (strong unique password) and `SESSION_SECRET` (random value of at least 32 characters).
+3. Apply all migrations, including the new operational tables and assignment fields:
+   `npx wrangler d1 migrations apply naguib-selim-turns --remote`
+4. Deploy:
+   `npx wrangler deploy`
 
-Never commit secrets or use the old admin password if it has been shared in chat. This repository has not been live-tested against the user's Cloudflare account; verify migration and deployment logs before real use.
+The current code change requires migration `0002_turn_workflows.sql` to be applied before the updated Worker is used. Verify the migration and deployment logs in Cloudflare before testing. Never commit secrets.
