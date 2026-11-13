@@ -147,6 +147,74 @@ async function state(db, session) {
   return { employees: employees.results, employeeProfile: session?.role === "employee" ? (employees.results.find(e=>e.id===session.employeeId)||null) : null, current: current || null, myClient: myClient || null, myLastClientDecision: myLastClientDecision || null, pending: pending?.results || [], approvalPending: approvalPending?.results || [], clientDecisionsPending: clientDecisionsPending?.results || [], notifications: notifications?.results || [], myRequest: myRequest || null, myApproval: myApproval || null, stats: stats.results, session: session ? { role: session.role, employeeId: session.employeeId || null } : null };
 }
 
+
+const TARGETS_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRBMW7PuAbngO76gc_GX33CRdqzLtsE-xDd4ry162raT34RNWfm5BBFn7t6cGCmkg/pub?output=csv";
+let targetsCache = { at: 0, value: null };
+function parseCsvRows(text) {
+  const rows=[]; let row=[], cell="", quoted=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(quoted){ if(c==='"'&&text[i+1]==='"'){cell+='"';i++;} else if(c==='"') quoted=false; else cell+=c; }
+    else if(c==='"') quoted=true;
+    else if(c===","){row.push(cell);cell="";}
+    else if(c==="\n"){row.push(cell.replace(/\r$/,""));rows.push(row);row=[];cell="";}
+    else cell+=c;
+  }
+  if(cell.length||row.length){row.push(cell.replace(/\r$/,""));rows.push(row);}
+  return rows;
+}
+function targetNumber(value) {
+  const s=String(value??"").replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[٬،]/g,",").replace(/,/g,"").replace(/[^0-9.%-]/g,"");
+  const n=Number(s.replace("%",""));
+  return Number.isFinite(n)?n:0;
+}
+function targetName(value) {
+  return String(value||"").normalize("NFKC").replace(/[\u064B-\u065F\u0670\u0640]/g,"").replace(/\s+/g," ").trim();
+}
+async function readTargets() {
+  if(targetsCache.value && Date.now()-targetsCache.at<30000) return targetsCache.value;
+  const response=await fetch(TARGETS_CSV_URL,{headers:{accept:"text/csv"}});
+  if(!response.ok) throw new Error("تعذر قراءة شيت التارجت من Google Sheets");
+  const csv=await response.text();
+  if(!csv || csv.length<30) throw new Error("ملف التارجت المنشور فارغ");
+  const rows=parseCsvRows(csv);
+  const meta=rows[3]||[];
+  const employees=[];
+  for(const r of rows.slice(6)){
+    const name=targetName(r[0]);
+    if(!name || /الإجمالي|الاجمالي|total/i.test(name)) continue;
+    const pct=v=>targetNumber(v);
+    employees.push({
+      name,
+      target:{consumer:targetNumber(r[1]),commercial:targetNumber(r[2]),total:targetNumber(r[3])},
+      commitment:{consumer:targetNumber(r[4]),commercial:targetNumber(r[5]),total:targetNumber(r[6])},
+      sales:{consumer:targetNumber(r[7]),commercial:targetNumber(r[8]),total:targetNumber(r[9])},
+      gap:{consumer:targetNumber(r[10]),commercial:targetNumber(r[11]),total:targetNumber(r[12])},
+      daily:{consumer:targetNumber(r[13]),commercial:targetNumber(r[14]),total:targetNumber(r[15])},
+      pendingInvoices:{consumer:targetNumber(r[16]),commercial:targetNumber(r[17]),total:targetNumber(r[18])},
+      targetPercent:pct(r[19]),commitmentPercent:pct(r[20])
+    });
+  }
+  const value={periodDays:targetNumber(meta[1]),commitmentIncrease:targetNumber(meta[3]),currentDay:targetNumber(meta[5]),remainingDays:targetNumber(meta[7]),employees};
+  if(!employees.length) throw new Error("لم أجد صفوف موظفين في الشيت المنشور؛ راجع ترتيب الأعمدة");
+  targetsCache={at:Date.now(),value};
+  return value;
+}
+async function authorizedTargets(db, session) {
+  if(!session || !["admin","employee"].includes(session.role)) return json({error:"سجل الدخول أولًا"},401);
+  try {
+    const data=await readTargets();
+    if(session.role==="admin") return json({...data,employees:data.employees});
+    const employee=await db.prepare("SELECT name FROM employees WHERE id=?").bind(session.employeeId).first();
+    if(!employee) return json({error:"الموظف غير موجود"},404);
+    const own=data.employees.find(x=>targetName(x.name)===targetName(employee.name));
+    if(!own) return json({error:"لا توجد بيانات تارجت مطابقة لاسمك في الشيت"},404);
+    return json({...data,employees:[own]});
+  } catch(error) {
+    return json({error:error?.message||"تعذر تحميل بيانات التارجت"},502);
+  }
+}
+
 async function handleApi(request, env) {
   // Accept the previously created misspelled secret as a compatibility fallback.
   const adminPassword = env.ADMIN_PASSWORD || env.DMIN_PASSWORD;
@@ -166,6 +234,7 @@ async function handleApi(request, env) {
   const adminOnly = () => session?.role === "admin";
   const employeeOnly = () => session?.role === "employee";
   if (request.method === "GET" && path === "/api/state") return json(await state(env.DB, session));
+  if (request.method === "GET" && path === "/api/targets") return await authorizedTargets(env.DB, session);
   if (request.method === "GET" && path === "/api/employee/profile-photo") {
     if (!employeeOnly()) return json({error:"سجل دخول الموظف أولًا"},401);
     await ensureEmployeeProfiles(env.DB);
