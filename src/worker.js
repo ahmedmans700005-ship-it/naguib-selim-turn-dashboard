@@ -319,7 +319,8 @@ async function handleApi(request, env) {
       const id = Number(input.requestId);
       const req = await env.DB.prepare("SELECT r.id,r.employee_id,e.active,e.frozen FROM turn_requests r JOIN employees e ON e.id=r.employee_id WHERE r.id=? AND r.status='pending'").bind(id).first();
       if (!req || !req.active || req.frozen) return json({ error: "الطلب لم يعد متاحًا" }, 409);
-      await env.DB.prepare("UPDATE turn_requests SET status='approved',reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(id).run();
+      const approved=await env.DB.prepare("UPDATE turn_requests SET status='approved',reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(id).run();
+      if(!approved.meta.changes)return json({error:"الطلب اتراجع بالفعل؛ حدّث الصفحة"},409);
       await env.DB.prepare("INSERT INTO shifts(employee_id,request_id,started_at,day_key) VALUES(?,?,(SELECT created_at FROM turn_requests WHERE id=?),(SELECT day_key FROM active_day WHERE id=1))").bind(req.employee_id,id,id).run();
       await audit(env.DB, "admin", "approve", id);
       return json({ ok: true });
@@ -344,7 +345,8 @@ async function handleApi(request, env) {
       if (!employee || !employee.active || employee.frozen) return json({error:"الموظف غير متاح للتخصيص"},409);
       if (pendingClient) return json({error:"الموظف عنده عميل سابق لازم يسجل نتيجته الأول"},409);
       if (!current) return json({error:"مفيش دور مفتوح لتخصيصه"},409);
-      await env.DB.prepare("UPDATE shifts SET assigned_employee_id=?,assignment_status='pending',assigned_at=CURRENT_TIMESTAMP,accepted_at=NULL WHERE id=?").bind(employeeId,current.id).run();
+      const assigned=await env.DB.prepare("UPDATE shifts SET assigned_employee_id=?,assignment_status='pending',assigned_at=CURRENT_TIMESTAMP,accepted_at=NULL WHERE id=? AND resolved_at IS NULL AND received_at IS NULL AND assignment_status='none'").bind(employeeId,current.id).run();
+      if(!assigned.meta.changes)return json({error:"الدور اتغير أو اتخصص بالفعل؛ حدّث الصفحة"},409);
       await audit(env.DB,"admin","assign_turn",employeeId+":"+current.id);
       return json({ok:true});
     }
@@ -495,7 +497,8 @@ async function handleApi(request, env) {
     if (!employeeOnly()) return json({error:"يلزم تسجيل دخول الموظف"},401);
     const current=await env.DB.prepare("SELECT id,assigned_employee_id,assignment_status FROM shifts WHERE resolved_at IS NULL AND received_at IS NULL ORDER BY started_at ASC,id ASC LIMIT 1").first();
     if (!current || current.assignment_status!=="pending" || current.assigned_employee_id!==session.employeeId) return json({error:"مفيش دور مخصص ليك حاليًا"},403);
-    await env.DB.prepare("UPDATE shifts SET employee_id=assigned_employee_id,request_id=(SELECT id FROM turn_requests WHERE employee_id=assigned_employee_id AND status='approved' ORDER BY id DESC LIMIT 1),assigned_employee_id=NULL,assignment_status='none',accepted_at=CURRENT_TIMESTAMP WHERE id=?").bind(current.id).run();
+    const accepted=await env.DB.prepare("UPDATE shifts SET employee_id=assigned_employee_id,request_id=(SELECT id FROM turn_requests WHERE employee_id=assigned_employee_id AND status='approved' ORDER BY id DESC LIMIT 1),assigned_employee_id=NULL,assignment_status='none',accepted_at=CURRENT_TIMESTAMP WHERE id=? AND assignment_status='pending' AND assigned_employee_id=? AND resolved_at IS NULL AND received_at IS NULL").bind(current.id,session.employeeId).run();
+    if(!accepted.meta.changes)return json({error:"التخصيص اتغير أو اتأكد بالفعل؛ حدّث الصفحة"},409);
     await audit(env.DB,"employee:"+session.employeeId,"accept_assigned_turn",current.id);
     return json({ok:true});
   }
