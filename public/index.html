@@ -24,7 +24,7 @@
 <script>
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));}
 
-const $=id=>document.getElementById(id);let snapshot=null;let admin=false;let timer=null;
+const $=id=>document.getElementById(id);let snapshot=null;let admin=false;let adminOpen=false;let timer=null;
 async function api(path,data){const r=await fetch(path,{method:data?'POST':'GET',headers:data?{'content-type':'application/json'}:{},body:data?JSON.stringify(data):undefined,credentials:'same-origin'});const j=await r.json();if(!r.ok)throw new Error(j.error||'حصل خطأ');return j}
 function notice(s){$('notice').textContent=s;$('notice').style.display='block';setTimeout(()=>$('notice').style.display='none',4500)}
 async function refresh(){try{snapshot=await api('/api/state');admin=snapshot.session?.role==='admin';render()}catch(e){notice(e.message)}}
@@ -50,16 +50,16 @@ $('acceptAssignedTurn').classList.toggle('hidden',!(s.current?.assignment_status
 $('requestInterviewApproval').disabled=!!(s.myApproval?.status==='pending');
 $('requestInterviewApproval').textContent=s.myApproval?.status==='pending'?'طلب الاعتماد قيد المراجعة':s.myApproval?.status==='approved'?'تم اعتماد الاستلام':'طلب اعتماد استلام العميل';
 $('approvalPending').innerHTML=(s.approvalPending||[]).map(p=>'<div class="row"><span>'+escapeHtml(p.name)+' — '+escapeHtml(p.note||'طلب اعتماد استلام العميل')+'</span><span class="stack"><button data-approval-yes="'+p.id+'">اعتماد</button><button class="danger" data-approval-no="'+p.id+'">رفض</button></span></div>').join('')||'<p class="muted">لا توجد طلبات اعتماد معلقة</p>';
-$('adminPanel').classList.toggle('hidden',!admin);$('loginBox').classList.toggle('hidden',admin);$('admin').classList.toggle('hidden',!admin);$('adminToggle').textContent=admin?'لوحة الأدمن':'دخول الأدمن';
+$('adminPanel').classList.toggle('hidden',!admin);$('loginBox').classList.toggle('hidden',admin);$('admin').classList.toggle('hidden',!admin&&!adminOpen);$('adminToggle').textContent=admin?'لوحة الأدمن':adminOpen?'إخفاء الدخول':'دخول الأدمن';
 $('pending').innerHTML=(s.pending||[]).map(p=>'<div class="row"><span>'+escapeHtml(p.name)+'</span><span class="stack"><button data-approve="'+p.id+'">موافقة</button><button class="danger" data-reject="'+p.id+'">رفض</button></span></div>').join('')||'<p class="muted">مفيش طلبات معلقة</p>';
 const mine=s.myRequest;$('employeeStatus').textContent=mine?(mine.status==='pending'?'طلبك عند الأدمن، استنى الموافقة.':s.current?.employee_id===mine.employee_id?'دورك شغال.':'تمت الموافقة؛ تابع الدور.'):'اختار اسمك واطلب الدور.';
 const waitingForDecision=!!(s.myClient&&Date.now()-utcDate(s.myClient.received_at).getTime()>=900000);const decided=!s.myClient?s.myLastClientDecision:null;const showGhost=s.session?.role==='employee'&&(waitingForDecision||!!decided);$('mans').classList.toggle('hidden',!showGhost);$('ghostActions').classList.toggle('hidden',!waitingForDecision);if(decided&&!s.myClient)$('clientGhostMessage').textContent=decided.result==='success'?'الصفقة تمت.. عاش يا بطل! 🥳':'لسه مفيش نصيب.. نكمل بقوة 💪';else $('clientGhostMessage').textContent='يا بطل، نطمن على نتيجة العميل؟ كل محاولة بتقربنا من الصفقة! ✨';
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function utcDate(value){const raw=String(value||'');return new Date(/(?:Z|[+-]\\d{2}:?\\d{2})$/.test(raw)?raw:raw.replace(' ','T')+'Z')}
-$('adminToggle').onclick=()=>{if(admin){$('admin').classList.remove('hidden')}else{$('admin').classList.toggle('hidden')}};
+$('adminToggle').onclick=()=>{if(admin){$('admin').classList.remove('hidden');$('adminPanel').scrollIntoView({behavior:'smooth',block:'start'})}else{adminOpen=!adminOpen;$('admin').classList.toggle('hidden',!adminOpen);$('adminToggle').textContent=adminOpen?'إخفاء الدخول':'دخول الأدمن';if(adminOpen)$('password').focus()}};
 $('request').onclick=async()=>{try{if(!$('employee').value)throw Error('اختار اسمك الأول');await api('/api/employee/request',{employeeId:Number($('employee').value)});notice('طلبك اتبعت للأدمن');await refresh()}catch(e){notice(e.message)}};
-$('login').onclick=async()=>{try{await api('/api/admin/login',{password:$('password').value});$('password').value='';await refresh()}catch(e){notice(e.message)}};
+$('login').onclick=async()=>{try{await api('/api/admin/login',{password:$('password').value});$('password').value='';adminOpen=true;await refresh()}catch(e){notice(e.message)}};$('password').addEventListener('keydown',e=>{if(e.key==='Enter')$('login').click()});
 $('showChangePassword').onclick=()=>{$('changePasswordBox').classList.remove('hidden')};
 $('cancelPasswordChange').onclick=()=>{$('changePasswordBox').classList.add('hidden');$('currentAdminPassword').value='';$('changeNewPassword').value='';$('changeConfirmPassword').value=''};
 $('submitPasswordChange').onclick=async()=>{try{const r=await api('/api/admin/change-password',{currentPassword:$('currentAdminPassword').value,newPassword:$('changeNewPassword').value,confirmPassword:$('changeConfirmPassword').value});$('currentAdminPassword').value='';$('changeNewPassword').value='';$('changeConfirmPassword').value='';$('changePasswordBox').classList.add('hidden');notice(r.message||'تم تغيير كلمة المرور');await refresh()}catch(e){notice(e.message)}};
@@ -68,7 +68,7 @@ $('cancelRecovery').onclick=()=>{$('recoveryBox').classList.add('hidden');$('rec
 $('resetAdminPassword').onclick=async()=>{try{const r=await api('/api/admin/recovery-key/verify',{code:$('recoveryCode').value.trim(),newPassword:$('newAdminPassword').value});$('password').value='';$('recoveryCode').value='';$('newAdminPassword').value='';$('recoveryBox').classList.add('hidden');notice(r.message||'تم تغيير كلمة المرور')}catch(e){notice(e.message)}};
 $('createBackupKey').onclick=async()=>{try{const r=await api('/api/admin/recovery-key/create',{currentPassword:$('backupKeyPassword').value});$('backupKeyPassword').value='';$('backupKeyValue').value=r.recoveryKey;$('backupKeyResult').classList.remove('hidden');notice(r.message||'تم إنشاء رمز الاستعادة')}catch(e){notice(e.message)}};
 $('copyBackupKey').onclick=async()=>{try{await navigator.clipboard.writeText($('backupKeyValue').value);notice('تم نسخ رمز الاستعادة')}catch(e){$('backupKeyValue').select();notice('حدد الرمز وانسخه يدويًا')}};
-$('logout').onclick=async()=>{await api('/api/logout',{});await refresh()};
+$('logout').onclick=async()=>{await api('/api/logout',{});adminOpen=false;await refresh()};
 $('addEmployee').onclick=async()=>{try{await api('/api/admin/employee',{action:'add',name:$('newName').value});$('newName').value='';await refresh()}catch(e){notice(e.message)}};
 $('reset').textContent='مسح أرشيف التجارب وتصفير الكل';$('reset').onclick=async()=>{if(!confirm('تحذير: سيتم حذف كل أرشيف التجارب وطلبات الدخول وطلبات الاعتماد وسجل العمليات، وتصفير جميع العدادات. الموظفون وإعداداتهم سيظلون كما هم. هل تريد المتابعة؟'))return;if(!confirm('تأكيد أخير: لا يمكن استعادة البيانات بعد المسح. ابدأ من الصفر؟'))return;try{await api('/api/admin/clear-test-data',{confirm:'START-FRESH'});notice('تم تنظيف بيانات التجارب وتصفير العدادات');await refresh()}catch(e){notice(e.message)}};
 $('pending').onclick=async e=>{const a=e.target.closest('[data-approve]'),r=e.target.closest('[data-reject]');try{if(a)await api('/api/admin/approve',{requestId:Number(a.dataset.approve)});if(r)await api('/api/admin/reject',{requestId:Number(r.dataset.reject)});await refresh()}catch(err){notice(err.message)}};
