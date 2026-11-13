@@ -178,8 +178,8 @@ async function handleApi(request, env) {
     const valid=period==="month"?/^\d{4}-\d{2}$/.test(value):/^\d{4}-\d{2}-\d{2}$/.test(value);
     if(!valid)return json({error:"تاريخ الأرشيف غير صحيح"},400);
     const sql=period==="month"
-      ?"SELECT id,started_at,resolved_at,result,notes FROM shifts WHERE employee_id=? AND substr(day_key,1,7)=? ORDER BY id DESC"
-      :"SELECT id,started_at,resolved_at,result,notes FROM shifts WHERE employee_id=? AND day_key=? ORDER BY id DESC";
+      ?"SELECT id,started_at,resolved_at,result,notes FROM shifts WHERE COALESCE(assigned_employee_id,employee_id)=? AND substr(day_key,1,7)=? ORDER BY id DESC"
+      :"SELECT id,started_at,resolved_at,result,notes FROM shifts WHERE COALESCE(assigned_employee_id,employee_id)=? AND day_key=? ORDER BY id DESC";
     const rows=await env.DB.prepare(sql).bind(session.employeeId,value).all();
     return json({period,date:value,rows:rows.results});
   }
@@ -198,10 +198,10 @@ async function handleApi(request, env) {
     if (!valid) return json({ error: "تاريخ الأرشيف غير صحيح" }, 400);
     const result = await env.DB.prepare(
       period === "month"
-        ? "SELECT e.id AS employee_id,e.name,COUNT(s.id) AS turns,SUM(CASE WHEN s.result='success' THEN 1 ELSE 0 END) AS wins,SUM(CASE WHEN s.result='failed' THEN 1 ELSE 0 END) AS losses FROM employees e LEFT JOIN shifts s ON s.employee_id=e.id AND substr(s.day_key,1,7)=? GROUP BY e.id,e.name ORDER BY e.sort_order,e.id"
-        : "SELECT e.id AS employee_id,e.name,COUNT(s.id) AS turns,SUM(CASE WHEN s.result='success' THEN 1 ELSE 0 END) AS wins,SUM(CASE WHEN s.result='failed' THEN 1 ELSE 0 END) AS losses FROM employees e LEFT JOIN shifts s ON s.employee_id=e.id AND s.day_key=? GROUP BY e.id,e.name ORDER BY e.sort_order,e.id"
+        ? "SELECT e.id AS employee_id,e.name,COUNT(s.id) AS turns,SUM(CASE WHEN s.result='success' THEN 1 ELSE 0 END) AS wins,SUM(CASE WHEN s.result='failed' THEN 1 ELSE 0 END) AS losses FROM employees e LEFT JOIN shifts s ON COALESCE(s.assigned_employee_id,s.employee_id)=e.id AND substr(s.day_key,1,7)=? GROUP BY e.id,e.name ORDER BY e.sort_order,e.id"
+        : "SELECT e.id AS employee_id,e.name,COUNT(s.id) AS turns,SUM(CASE WHEN s.result='success' THEN 1 ELSE 0 END) AS wins,SUM(CASE WHEN s.result='failed' THEN 1 ELSE 0 END) AS losses FROM employees e LEFT JOIN shifts s ON COALESCE(s.assigned_employee_id,s.employee_id)=e.id AND s.day_key=? GROUP BY e.id,e.name ORDER BY e.sort_order,e.id"
     ).bind(value).all();
-    const details=await env.DB.prepare(period==="month"?"SELECT s.id,e.name,s.started_at,s.resolved_at,s.result,s.notes FROM shifts s JOIN employees e ON e.id=s.employee_id WHERE substr(s.day_key,1,7)=? ORDER BY s.started_at DESC LIMIT 500":"SELECT s.id,e.name,s.started_at,s.resolved_at,s.result,s.notes FROM shifts s JOIN employees e ON e.id=s.employee_id WHERE s.day_key=? ORDER BY s.started_at DESC LIMIT 500").bind(value).all();
+    const details=await env.DB.prepare(period==="month"?"SELECT s.id,e.name,s.started_at,s.resolved_at,s.result,s.notes FROM shifts s JOIN employees e ON e.id=COALESCE(s.assigned_employee_id,s.employee_id) WHERE substr(s.day_key,1,7)=? ORDER BY s.started_at DESC LIMIT 500":"SELECT s.id,e.name,s.started_at,s.resolved_at,s.result,s.notes FROM shifts s JOIN employees e ON e.id=COALESCE(s.assigned_employee_id,s.employee_id) WHERE s.day_key=? ORDER BY s.started_at DESC LIMIT 500").bind(value).all();
     return json({period,date:value,rows:result.results,details:details.results});
   }
 
@@ -358,7 +358,8 @@ async function handleApi(request, env) {
     if (path === "/api/admin/advance") {
       const current=await env.DB.prepare("SELECT id,request_id,COALESCE(assigned_employee_id,employee_id) AS employee_id FROM shifts WHERE resolved_at IS NULL AND received_at IS NULL ORDER BY started_at ASC,id ASC LIMIT 1").first();
       if (!current) return json({error:"مفيش دور مفتوح"},409);
-      await env.DB.prepare("UPDATE shifts SET result='skipped',resolved_at=CURRENT_TIMESTAMP WHERE id=?").bind(current.id).run();
+      const advanced=await env.DB.prepare("UPDATE shifts SET result='skipped',resolved_at=CURRENT_TIMESTAMP WHERE id=? AND received_at IS NULL AND resolved_at IS NULL").bind(current.id).run();
+      if(!advanced.meta.changes)return json({error:"الدور اتغير بالفعل؛ حدّث الصفحة"},409);
       if(current.request_id) await env.DB.prepare("INSERT INTO shifts(employee_id,request_id,started_at,day_key) SELECT ?,?,CURRENT_TIMESTAMP,day_key FROM active_day WHERE id=1 AND EXISTS(SELECT 1 FROM turn_requests WHERE id=? AND status='approved') AND NOT EXISTS(SELECT 1 FROM shifts p WHERE p.employee_id=? AND p.received_at IS NOT NULL AND p.resolved_at IS NULL)").bind(current.employee_id,current.request_id,current.request_id,current.employee_id).run();
       const max=await env.DB.prepare("SELECT COALESCE(MAX(sort_order),0)+1 AS n FROM employees").first();
       await env.DB.prepare("UPDATE employees SET sort_order=? WHERE id=?").bind(max.n,current.employee_id).run();
@@ -399,7 +400,8 @@ async function handleApi(request, env) {
       if (!["success", "failed", "skipped", "counted"].includes(result)) return json({ error: "نتيجة غير صحيحة" }, 400);
       const current = await env.DB.prepare("SELECT id,request_id,COALESCE(assigned_employee_id,employee_id) AS employee_id FROM shifts WHERE resolved_at IS NULL AND received_at IS NULL ORDER BY started_at ASC,id ASC LIMIT 1").first();
       if (!current) return json({ error: "مفيش دور مفتوح" }, 409);
-      await env.DB.prepare("UPDATE shifts SET result=?,resolved_at=CURRENT_TIMESTAMP WHERE id=?").bind(result === "counted" ? "success" : result, current.id).run();
+      const finalized=await env.DB.prepare("UPDATE shifts SET result=?,resolved_at=CURRENT_TIMESTAMP WHERE id=? AND received_at IS NULL AND resolved_at IS NULL").bind(result === "counted" ? "success" : result,current.id).run();
+      if(!finalized.meta.changes)return json({error:"الدور اتسجلت نتيجته بالفعل؛ حدّث الصفحة"},409);
       if (result !== "skipped") {
         await env.DB.prepare("UPDATE employees SET turns=turns+1 WHERE id=?").bind(current.employee_id).run();
       }
@@ -526,7 +528,8 @@ async function handleApi(request, env) {
     if (!current) return json({ error: "مفيش عميل مستلم محتاج قرار منك" }, 403);
     const age = Date.now() - new Date(current.received_at).getTime();
     if (age < 15 * 60 * 1000) return json({ error: "لسه بدري؛ اختيار نتيجة العميل هيظهر بعد 15 دقيقة من الاستلام" }, 409);
-    await env.DB.prepare("UPDATE shifts SET result=?,resolved_at=CURRENT_TIMESTAMP WHERE id=?").bind(input.result, current.id).run();
+    const finalized=await env.DB.prepare("UPDATE shifts SET result=?,resolved_at=CURRENT_TIMESTAMP WHERE id=? AND received_at IS NOT NULL AND resolved_at IS NULL").bind(input.result,current.id).run();
+    if(!finalized.meta.changes)return json({error:"تم تسجيل نتيجة العميل بالفعل؛ حدّث الصفحة"},409);
     await env.DB.prepare("UPDATE employees SET turns=turns+1,sort_order=(SELECT COALESCE(MAX(sort_order),0)+1 FROM employees) WHERE id=?").bind(current.employee_id).run();
     if(current.request_id) await env.DB.prepare("INSERT INTO shifts(employee_id,request_id,started_at,day_key) SELECT ?,?,CURRENT_TIMESTAMP,day_key FROM active_day WHERE id=1 AND EXISTS(SELECT 1 FROM turn_requests WHERE id=? AND status='approved') AND NOT EXISTS(SELECT 1 FROM shifts p WHERE p.employee_id=? AND p.received_at IS NOT NULL AND p.resolved_at IS NULL)").bind(current.employee_id,current.request_id,current.request_id,current.employee_id).run();
     await audit(env.DB,"employee:"+session.employeeId,"finish_turn",input.result+":"+current.id);
