@@ -87,8 +87,11 @@ async function ensureActiveDay(db) {
   const day=cairoDay();
   await db.prepare("INSERT OR IGNORE INTO active_day(id,day_key,started_by) VALUES(1,?,'system')").bind(day).run();
 }
+let employeeProfilesReady = false;
 async function ensureEmployeeProfiles(db) {
+  if (employeeProfilesReady) return;
   await db.prepare("CREATE TABLE IF NOT EXISTS employee_profiles (employee_id INTEGER PRIMARY KEY REFERENCES employees(id) ON DELETE CASCADE, photo_data TEXT, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+  employeeProfilesReady = true;
 }
 
 async function ensureSeed(db) {
@@ -103,8 +106,8 @@ async function ensureSeed(db) {
 async function state(db, session) {
   await ensureEmployeeProfiles(db);
   const employees = await db.prepare(
-    "SELECT e.id,e.name,e.sort_order,e.turns,e.active,e.frozen,CASE WHEN e.id=? THEN ep.photo_data ELSE NULL END AS photo_data,(SELECT s.id FROM shifts s WHERE COALESCE(s.assigned_employee_id,s.employee_id)=e.id AND s.received_at IS NOT NULL AND s.resolved_at IS NULL ORDER BY s.received_at DESC,s.id DESC LIMIT 1) AS pending_client_shift_id FROM employees e LEFT JOIN employee_profiles ep ON ep.employee_id=e.id ORDER BY CASE WHEN EXISTS(SELECT 1 FROM shifts q WHERE q.employee_id=e.id AND q.resolved_at IS NULL AND q.received_at IS NULL) THEN 0 ELSE 1 END,(SELECT MIN(q.started_at) FROM shifts q WHERE q.employee_id=e.id AND q.resolved_at IS NULL AND q.received_at IS NULL),e.sort_order,e.id"
-  ).bind(session?.role === "employee" ? session.employeeId : -1).all();
+    "SELECT e.id,e.name,e.sort_order,e.turns,e.active,e.frozen,(SELECT s.id FROM shifts s WHERE COALESCE(s.assigned_employee_id,s.employee_id)=e.id AND s.received_at IS NOT NULL AND s.resolved_at IS NULL ORDER BY s.received_at DESC,s.id DESC LIMIT 1) AS pending_client_shift_id FROM employees e ORDER BY CASE WHEN EXISTS(SELECT 1 FROM shifts q WHERE q.employee_id=e.id AND q.resolved_at IS NULL AND q.received_at IS NULL) THEN 0 ELSE 1 END,(SELECT MIN(q.started_at) FROM shifts q WHERE q.employee_id=e.id AND q.resolved_at IS NULL AND q.received_at IS NULL),e.sort_order,e.id"
+  ).all();
   const current = await db.prepare(
     "SELECT s.id,COALESCE(s.assigned_employee_id,s.employee_id) AS employee_id,e.name,s.started_at,s.assignment_status,s.assigned_at FROM shifts s JOIN employees e ON e.id=COALESCE(s.assigned_employee_id,s.employee_id) WHERE s.resolved_at IS NULL AND s.received_at IS NULL ORDER BY s.started_at ASC,s.id ASC LIMIT 1"
   ).first();
@@ -149,6 +152,12 @@ async function handleApi(request, env) {
   const adminOnly = () => session?.role === "admin";
   const employeeOnly = () => session?.role === "employee";
   if (request.method === "GET" && path === "/api/state") return json(await state(env.DB, session));
+  if (request.method === "GET" && path === "/api/employee/profile-photo") {
+    if (!employeeOnly()) return json({error:"سجل دخول الموظف أولًا"},401);
+    await ensureEmployeeProfiles(env.DB);
+    const row=await env.DB.prepare("SELECT photo_data FROM employee_profiles WHERE employee_id=?").bind(session.employeeId).first();
+    return json({photoData:row?.photo_data||null});
+  }
   if (request.method === "POST" && path === "/api/employee/profile-photo") {
     if (!employeeOnly()) return json({error:"سجل دخول الموظف أولًا"},401);
     await ensureEmployeeProfiles(env.DB);
