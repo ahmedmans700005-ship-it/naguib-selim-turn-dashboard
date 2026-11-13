@@ -87,6 +87,10 @@ async function ensureActiveDay(db) {
   const day=cairoDay();
   await db.prepare("INSERT OR IGNORE INTO active_day(id,day_key,started_by) VALUES(1,?,'system')").bind(day).run();
 }
+async function ensureEmployeeProfiles(db) {
+  await db.prepare("CREATE TABLE IF NOT EXISTS employee_profiles (employee_id INTEGER PRIMARY KEY REFERENCES employees(id) ON DELETE CASCADE, photo_data TEXT, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+}
+
 async function ensureSeed(db) {
   const count = await db.prepare("SELECT COUNT(*) AS n FROM employees").first();
   if (count.n === 0) {
@@ -98,8 +102,8 @@ async function ensureSeed(db) {
 
 async function state(db, session) {
   const employees = await db.prepare(
-    "SELECT e.id,e.name,e.sort_order,e.turns,e.active,e.frozen,(SELECT s.id FROM shifts s WHERE COALESCE(s.assigned_employee_id,s.employee_id)=e.id AND s.received_at IS NOT NULL AND s.resolved_at IS NULL ORDER BY s.received_at DESC,s.id DESC LIMIT 1) AS pending_client_shift_id FROM employees e ORDER BY CASE WHEN EXISTS(SELECT 1 FROM shifts q WHERE q.employee_id=e.id AND q.resolved_at IS NULL AND q.received_at IS NULL) THEN 0 ELSE 1 END,(SELECT MIN(q.started_at) FROM shifts q WHERE q.employee_id=e.id AND q.resolved_at IS NULL AND q.received_at IS NULL),e.sort_order,e.id"
-  ).all();
+    "SELECT e.id,e.name,e.sort_order,e.turns,e.active,e.frozen,CASE WHEN e.id=? THEN ep.photo_data ELSE NULL END AS photo_data,(SELECT s.id FROM shifts s WHERE COALESCE(s.assigned_employee_id,s.employee_id)=e.id AND s.received_at IS NOT NULL AND s.resolved_at IS NULL ORDER BY s.received_at DESC,s.id DESC LIMIT 1) AS pending_client_shift_id FROM employees e LEFT JOIN employee_profiles ep ON ep.employee_id=e.id ORDER BY CASE WHEN EXISTS(SELECT 1 FROM shifts q WHERE q.employee_id=e.id AND q.resolved_at IS NULL AND q.received_at IS NULL) THEN 0 ELSE 1 END,(SELECT MIN(q.started_at) FROM shifts q WHERE q.employee_id=e.id AND q.resolved_at IS NULL AND q.received_at IS NULL),e.sort_order,e.id"
+  ).bind(session?.role === "employee" ? session.employeeId : -1).all();
   const current = await db.prepare(
     "SELECT s.id,COALESCE(s.assigned_employee_id,s.employee_id) AS employee_id,e.name,s.started_at,s.assignment_status,s.assigned_at FROM shifts s JOIN employees e ON e.id=COALESCE(s.assigned_employee_id,s.employee_id) WHERE s.resolved_at IS NULL AND s.received_at IS NULL ORDER BY s.started_at ASC,s.id ASC LIMIT 1"
   ).first();
@@ -122,7 +126,7 @@ async function state(db, session) {
   const stats = await db.prepare(
     "SELECT employee_id, SUM(CASE WHEN day_key=(SELECT day_key FROM active_day WHERE id=1) AND result='success' THEN 1 ELSE 0 END) AS day_wins, SUM(CASE WHEN day_key=(SELECT day_key FROM active_day WHERE id=1) AND result='failed' THEN 1 ELSE 0 END) AS day_losses, SUM(CASE WHEN substr(day_key,1,7)=substr((SELECT day_key FROM active_day WHERE id=1),1,7) AND result='success' THEN 1 ELSE 0 END) AS month_wins, SUM(CASE WHEN substr(day_key,1,7)=substr((SELECT day_key FROM active_day WHERE id=1),1,7) AND result='failed' THEN 1 ELSE 0 END) AS month_losses, SUM(CASE WHEN substr(day_key,1,7)=substr((SELECT day_key FROM active_day WHERE id=1),1,7) THEN 1 ELSE 0 END) AS month_turns FROM shifts GROUP BY employee_id"
   ).all();
-  return { employees: employees.results, current: current || null, myClient: myClient || null, myLastClientDecision: myLastClientDecision || null, pending: pending?.results || [], approvalPending: approvalPending?.results || [], clientDecisionsPending: clientDecisionsPending?.results || [], notifications: notifications?.results || [], myRequest: myRequest || null, myApproval: myApproval || null, stats: stats.results, session: session ? { role: session.role, employeeId: session.employeeId || null } : null };
+  return { employees: employees.results, employeeProfile: session?.role === "employee" ? (employees.results.find(e=>e.id===session.employeeId)||null) : null, current: current || null, myClient: myClient || null, myLastClientDecision: myLastClientDecision || null, pending: pending?.results || [], approvalPending: approvalPending?.results || [], clientDecisionsPending: clientDecisionsPending?.results || [], notifications: notifications?.results || [], myRequest: myRequest || null, myApproval: myApproval || null, stats: stats.results, session: session ? { role: session.role, employeeId: session.employeeId || null } : null };
 }
 
 async function handleApi(request, env) {
@@ -144,6 +148,18 @@ async function handleApi(request, env) {
   const adminOnly = () => session?.role === "admin";
   const employeeOnly = () => session?.role === "employee";
   if (request.method === "GET" && path === "/api/state") return json(await state(env.DB, session));
+  if (request.method === "POST" && path === "/api/employee/profile-photo") {
+    if (!employeeOnly()) return json({error:"سجل دخول الموظف أولًا"},401);
+    await ensureEmployeeProfiles(env.DB);
+    const input=await body(request);
+    const photo=String(input.photoData||"");
+    if (photo && (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(photo) || photo.length>180000)) return json({error:"الصورة غير صالحة أو حجمها كبير. اختار صورة أصغر."},400);
+    if (photo) await env.DB.prepare("INSERT INTO employee_profiles(employee_id,photo_data,updated_at) VALUES(?,?,CURRENT_TIMESTAMP) ON CONFLICT(employee_id) DO UPDATE SET photo_data=excluded.photo_data,updated_at=CURRENT_TIMESTAMP").bind(session.employeeId,photo).run();
+    else await env.DB.prepare("DELETE FROM employee_profiles WHERE employee_id=?").bind(session.employeeId).run();
+    await audit(env.DB,"employee:"+session.employeeId,photo?"update_profile_photo":"remove_profile_photo");
+    return json({ok:true});
+  }
+
 
   if (request.method === "GET" && path === "/api/employee/archive") {
     if (!employeeOnly()) return json({error:"يلزم تسجيل دخول الموظف"},401);

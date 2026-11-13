@@ -5,49 +5,40 @@
 <meta name="theme-color" content="#172b2b">
 <link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/app-icon.svg" type="image/svg+xml"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="نجيب سليم"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><title>نجيب سليم | توزيع الدور</title>
 <style>
-:root{font-family:Tahoma,Arial,sans-serif;color:#19312e;background:#f2f5f1}*{box-sizing:border-box}body{margin:0}header{background:#172b2b;color:#fff;padding:22px max(18px,calc((100% - 980px)/2));display:flex;justify-content:space-between;align-items:center;gap:12px}h1{font-size:23px;margin:0}header p{margin:5px 0 0;color:#c9d6d0;font-size:13px}.wrap{max-width:980px;margin:24px auto;padding:0 16px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}.card{background:white;border:1px solid #e5e2d8;border-radius:16px;padding:18px;box-shadow:0 6px 22px #1b34340b;margin-bottom:16px}h2{font-size:18px;margin:0 0 14px}.muted{color:#687775;font-size:13px}.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid #eee}.row:last-child{border:0}button,select,input{font:inherit;border-radius:10px;padding:11px 13px;border:1px solid #d8ded9;background:white}button{cursor:pointer;background:#1b6556;color:white;border:0;font-weight:700}.icon-btn{width:auto;min-width:48px;height:32px;padding:0;border-radius:9px;display:inline-grid;place-items:center;font-size:16px;line-height:1;flex:0 0 auto}.icon-btn.secondary{background:#edf3ef;color:#245447}.icon-btn.danger{background:#a84a42;color:#fff}.icon-actions{display:flex;gap:5px;align-items:center;justify-content:flex-end;flex-wrap:wrap}.icon-actions button{flex:0 0 auto}button.secondary{background:#e9efec;color:#174d45}button.danger{background:#a63b36}button:disabled{opacity:.5;cursor:not-allowed}.stack{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.stack>*{flex:1}.big{font-size:22px;font-weight:bold}.hidden{display:none!important}.status{padding:10px;border-radius:10px;background:#edf4ef;margin:10px 0}.ghost{font-size:42px}.field{display:grid;gap:7px;margin:10px 0}small{color:#667}#notice{position:sticky;top:0;z-index:5;text-align:center;padding:9px;background:#fff1d7;color:#664400;display:none}@media(max-width:500px){header{align-items:flex-start;flex-direction:column}}
-
-/* Mobile layout refinement */
-@media(max-width:640px){
-  html{font-size:15px}
-  body{overflow-x:hidden}
-  header{padding:16px;gap:12px}
-  header h1{font-size:21px}
-  header p{font-size:12px;line-height:1.6}
-  header #adminToggle{width:100%;min-height:44px}
-  .wrap{width:100%;max-width:100%;margin:14px auto;padding:0 12px}
-  .grid{grid-template-columns:minmax(0,1fr);gap:12px}
-  .card{padding:14px;border-radius:14px;margin-bottom:12px;min-width:0}
-  h2{font-size:17px;line-height:1.5;margin-bottom:12px}
-  .big{font-size:20px;line-height:1.6;overflow-wrap:anywhere}
-  .muted{line-height:1.7}
-  .row{align-items:flex-start;flex-wrap:wrap;gap:8px;padding:12px 0}
-  .row>span:first-child{min-width:0;flex:1 1 150px;overflow-wrap:anywhere}
-  .row>b{white-space:nowrap}
-  button,select,input{font-size:16px;min-height:44px;max-width:100%}
-  button{padding:11px 12px}
-  .field{min-width:0}
-  .field>*{width:100%;min-width:0}
-  .stack{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:10px}
-  .stack>*{width:100%;min-width:0}
-  #currentAdmin.stack,#employeeTurnActions.stack,#receiveClient.stack,#ghostActions.stack{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #currentAdmin select,#currentAdmin button:nth-last-child(-n+2){grid-column:span 2}
-  #employeeAdmin .row{display:block}
-  #employeeAdmin .row>span:first-child{display:block;margin-bottom:9px}
-  .icon-actions{width:100%;justify-content:flex-start;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
-  .icon-actions button{width:100%;min-width:0;height:42px;min-height:42px;padding:0;font-size:15px}
-  #pending .row,#approvalPending .row{align-items:center}
-  #pending .row .stack,#approvalPending .row .stack{width:100%;grid-template-columns:repeat(2,minmax(0,1fr))}
-  #notice{font-size:14px;line-height:1.6;padding:10px 12px}
-  #notifications .card{margin-bottom:0}
-  #archiveResults .row,#employeeArchiveResults .row{gap:6px}
-}
-@media(max-width:380px){
-  #currentAdmin.stack,#employeeTurnActions.stack,#receiveClient.stack,#ghostActions.stack{grid-template-columns:minmax(0,1fr)}
-  #currentAdmin select,#currentAdmin button:nth-last-child(-n+2){grid-column:auto}
-  .icon-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
-}
-
+:root{font-family:Tahoma,Arial,sans-serif;color:#172b4d;background:#f3f6fc;--navy:#092b63;--blue:#1769e8;--blue2:#2e86ff;--line:#e3eaf5;--muted:#6b7890;--shadow:0 10px 28px rgba(17,54,112,.08)}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 90% 0%,#e5efff 0,transparent 36%),#f3f6fc;min-height:100vh}
+header{background:linear-gradient(112deg,#071f4d,#0b3b83 72%,#1769e8);color:#fff;padding:22px max(20px,calc((100% - 1180px)/2));display:flex;justify-content:space-between;align-items:center;gap:16px;box-shadow:0 8px 24px #082b6325}
+header h1{font-size:24px;margin:0;letter-spacing:-.3px}header p{margin:6px 0 0;color:#d6e5ff;font-size:13px}
+header #adminToggle{background:#fff;color:#124b9d;border:1px solid #ffffff80;min-height:42px;padding:10px 18px}
+.wrap{max-width:1180px;margin:24px auto;padding:0 18px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+.card{background:#fff;border:1px solid var(--line);border-radius:19px;padding:21px;box-shadow:var(--shadow);margin-bottom:18px;min-width:0}
+h2{font-size:18px;margin:0 0 16px;color:#102f61;display:flex;align-items:center;gap:9px}
+h3{color:#163d79}.muted{color:var(--muted);font-size:13px;line-height:1.7}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 0;border-bottom:1px solid #edf1f7}.row:last-child{border:0}
+button,select,input{font:inherit;border-radius:11px;padding:11px 14px;border:1px solid #d8e2f0;background:#fff;color:#18345f;min-height:42px}
+button{cursor:pointer;background:linear-gradient(110deg,#1769e8,#2785ff);color:white;border:0;font-weight:700;box-shadow:0 5px 13px #1769e82b;transition:transform .16s,filter .16s}
+button:hover{filter:brightness(1.04);transform:translateY(-1px)}button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+button.secondary{background:#edf4ff;color:#1756a8;border:1px solid #dce9ff;box-shadow:none}
+button.danger{background:#e84d5b;color:white;box-shadow:0 5px 13px #e84d5b24}
+.icon-btn{width:auto;min-width:42px;height:38px;padding:0 8px;border-radius:10px;display:inline-grid;place-items:center;font-size:15px;line-height:1;flex:0 0 auto}
+.icon-btn.secondary{background:#edf4ff;color:#245da8}.icon-btn.danger{background:#e84d5b;color:#fff}
+.icon-actions{display:flex;gap:6px;align-items:center;justify-content:flex-end;flex-wrap:wrap}.icon-actions button{flex:0 0 auto}
+.stack{display:flex;gap:9px;flex-wrap:wrap;margin-top:13px}.stack>*{flex:1}
+.big{font-size:27px;font-weight:800;color:#1457b4;line-height:1.45}
+.hidden{display:none!important}.status{padding:13px 15px;border-radius:13px;background:#eff5ff;border:1px solid #dce9ff;margin:12px 0;color:#234a80}
+.ghost{font-size:42px}.field{display:grid;gap:7px;margin:12px 0}small{color:#71809a}
+#notice{position:sticky;top:0;z-index:5;text-align:center;padding:10px;background:#fff3d8;color:#795300;display:none}
+#employees .row{padding:12px 8px}#employees .row:nth-child(odd){background:#f8faff;border-radius:10px}
+#employeeProfile{display:flex;align-items:center;gap:14px;background:linear-gradient(110deg,#eff5ff,#f8fbff);border:1px solid #dfebff;border-radius:15px;padding:13px;margin:0 0 15px}
+.profile-avatar{width:68px;height:68px;flex:0 0 68px;border-radius:50%;object-fit:cover;border:3px solid #fff;box-shadow:0 0 0 2px #bcd5ff;background:#dceaff}
+.profile-initial{display:grid;place-items:center;font-size:23px;font-weight:800;color:#1457b4}
+.profile-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}.profile-actions button{min-height:36px;padding:7px 11px;font-size:12px}
+#admin{border-top:4px solid #1769e8}#adminPanel h2{margin-top:20px;padding-top:14px;border-top:1px solid var(--line)}
+#currentAdmin,#employeeTurnActions{gap:8px}#currentAdmin button,#employeeTurnActions button{min-width:140px}
+#pending .row,#approvalPending .row{align-items:center}
+#notifications .card{border-color:#dce9ff}
+@media(max-width:760px){header{padding:17px 16px;align-items:flex-start;flex-direction:column}header #adminToggle{width:100%}.wrap{margin:15px auto;padding:0 12px}.grid{grid-template-columns:minmax(0,1fr);gap:12px}.card{padding:15px;border-radius:15px;margin-bottom:13px}h2{font-size:17px}.big{font-size:23px}.row{align-items:flex-start;flex-wrap:wrap;gap:8px;padding:12px 0}.row>span:first-child{min-width:0;flex:1 1 145px;overflow-wrap:anywhere}.row>b{white-space:nowrap}button,select,input{font-size:16px;min-height:44px;max-width:100%}.field>*{width:100%;min-width:0}.stack{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}.stack>*{width:100%;min-width:0}#currentAdmin.stack,#employeeTurnActions.stack,#receiveClient.stack,#ghostActions.stack{grid-template-columns:repeat(2,minmax(0,1fr))}#currentAdmin select,#currentAdmin button:nth-last-child(-n+2){grid-column:span 2}#employeeAdmin .row{display:block}#employeeAdmin .row>span:first-child{display:block;margin-bottom:9px}.icon-actions{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.icon-actions button{width:100%;min-width:0;height:42px;min-height:42px;padding:0;font-size:14px}#pending .row .stack,#approvalPending .row .stack{width:100%;grid-template-columns:repeat(2,minmax(0,1fr))}#notice{font-size:14px;line-height:1.6;padding:10px 12px}#employeeProfile{align-items:center}.profile-avatar{width:60px;height:60px;flex-basis:60px}}
+@media(max-width:380px){#currentAdmin.stack,#employeeTurnActions.stack,#receiveClient.stack,#ghostActions.stack{grid-template-columns:minmax(0,1fr)}#currentAdmin select,#currentAdmin button:nth-last-child(-n+2){grid-column:auto}.icon-actions{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -55,7 +46,7 @@
 <div id="notice"></div><section id="notifications" class="wrap hidden"><div class="card"><h2>🔔 التنبيهات</h2><div id="notificationItems"></div><button id="markNotifications" class="secondary">تحديد الكل كمقروء</button></div></section>
 <main class="wrap">
 <section class="grid">
-<div class="card"><h2>🙋‍♂️ الموظف</h2><div class="field"><label for="employee">اختار اسمك</label><select id="employee"><option value="">تحميل الأسماء...</option></select></div><button id="request">اطلب الدخول</button><p class="muted" id="employeeStatus">اختار اسمك واطلب الدور؛ الأدمن هيأكد الطلب.</p><div class="stack"><button id="employeeArchive" class="secondary hidden">أرشيفي</button></div><div id="employeeArchiveResults"></div><div id="receiveClient" class="stack hidden"><button id="receiveTurn">استلمت العميل</button></div><div id="clientWaiting" class="status hidden">العميل معاك حاليًا. كمل باقي الموظفين أدوارهم، وسجّل نتيجة العميل بعد 15 دقيقة.</div><div id="mans" class="status hidden"><div class="ghost">👻</div><b id="clientGhostMessage">يا بطل، نطمن على نتيجة العميل؟ كل محاولة بتقربنا من الصفقة! ✨</b><div id="ghostActions" class="stack"><button id="win">الصفقة تمت.. عاش يا بطل! 🥳</button><button id="loss" class="secondary">لسه مفيش نصيب.. نكمل بقوة 💪</button></div></div></div>
+<div class="card"><h2>🙋‍♂️ مساحة الموظف</h2><div id="employeeProfile" class="hidden"></div><input id="profilePhotoInput" class="hidden" type="file" accept="image/jpeg,image/png,image/webp"><div class="field"><label for="employee">اختار اسمك</label><select id="employee"><option value="">تحميل الأسماء...</option></select></div><button id="request">اطلب الدخول</button><p class="muted" id="employeeStatus">اختار اسمك واطلب الدور؛ الأدمن هيأكد الطلب.</p><div class="stack"><button id="employeeArchive" class="secondary hidden">أرشيفي</button></div><div id="employeeArchiveResults"></div><div id="receiveClient" class="stack hidden"><button id="receiveTurn">استلمت العميل</button></div><div id="clientWaiting" class="status hidden">العميل معاك حاليًا. كمل باقي الموظفين أدوارهم، وسجّل نتيجة العميل بعد 15 دقيقة.</div><div id="mans" class="status hidden"><div class="ghost">👻</div><b id="clientGhostMessage">يا بطل، نطمن على نتيجة العميل؟ كل محاولة بتقربنا من الصفقة! ✨</b><div id="ghostActions" class="stack"><button id="win">الصفقة تمت.. عاش يا بطل! 🥳</button><button id="loss" class="secondary">لسه مفيش نصيب.. نكمل بقوة 💪</button></div></div></div>
 <div class="card"><h2>🎯 الدور الحالي</h2><div id="current" class="big">مفيش دور شغال</div><p class="muted" id="currentTime">في انتظار طلب جديد</p><div id="currentAdmin" class="stack hidden"><button id="countCurrent">اعتماد استلام الدور واحتسابه</button><button id="skipCurrent" class="secondary">تخطي الدور بدون احتسابه</button><button id="advanceCurrent" class="secondary">نقل الدور للتالي</button><button id="notifyCurrent" class="secondary">تنبيه الموظف الحالي</button><select id="assignEmployee"><option value="">تخصيص الدور لموظف</option></select><button id="assignCurrent">تأكيد التخصيص</button><button id="cancelAssignment" class="danger">إلغاء التخصيص</button></div><div id="employeeTurnActions" class="stack hidden"><button id="acceptAssignedTurn">أوافق وأستلم الدور</button><button id="requestInterviewApproval" class="secondary">طلب اعتماد استلام العميل</button><button id="notifyAdmin" class="secondary">نبّه الأدمن</button></div><div class="status">التحديث تلقائي طول ما الصفحة مفتوحة.</div></div>
 </section>
 <section class="card"><h2>📋 ترتيب الموظفين</h2><div id="employees" class="muted">جاري التحميل...</div></section>
@@ -71,6 +62,9 @@ async function api(path,data){const r=await fetch(path,{method:data?'POST':'GET'
 function notice(s){$('notice').textContent=s;$('notice').style.display='block';setTimeout(()=>$('notice').style.display='none',4500)}
 async function refresh(){try{snapshot=await api('/api/state');admin=snapshot.session?.role==='admin';render()}catch(e){notice(e.message)}}
 function render(){const s=snapshot;if(!s)return;
+const profile=s.employeeProfile;
+$('employeeProfile').classList.toggle('hidden',!profile);
+if(profile){const initials=escapeHtml(String(profile.name||'').trim().split(/\\s+/).slice(0,2).map(x=>x[0]||'').join(''));$('employeeProfile').innerHTML=(profile.photo_data?'<img class="profile-avatar" alt="الصورة الشخصية" src="'+profile.photo_data+'">':'<div class="profile-avatar profile-initial">'+initials+'</div>')+'<div style="min-width:0;flex:1"><b>'+escapeHtml(profile.name)+'</b><div class="muted">ملفك الشخصي</div><div class="profile-actions"><button type="button" id="changeProfilePhoto">تغيير الصورة</button>'+(profile.photo_data?'<button type="button" class="secondary" id="removeProfilePhoto">حذف الصورة</button>':'')+'</div></div>';$('changeProfilePhoto').onclick=()=>$('profilePhotoInput').click();const remove=$('removeProfilePhoto');if(remove)remove.onclick=async()=>{try{await api('/api/employee/profile-photo',{photoData:''});notice('تم حذف الصورة الشخصية');await refresh()}catch(e){notice(e.message)}}}
 $('employee').innerHTML='<option value="">اختار اسمك</option>'+s.employees.filter(e=>e.active&&!e.frozen).map(e=>'<option value="'+e.id+'">'+escapeHtml(e.name)+'</option>').join('');
 $('assignEmployee').innerHTML='<option value="">تخصيص الدور لموظف</option>'+s.employees.filter(e=>e.active&&!e.frozen).map(e=>'<option value="'+e.id+'">'+escapeHtml(e.name)+'</option>').join('');
 $('employees').innerHTML=s.employees.map((e,i)=>'<div class="row"><span>'+escapeHtml(e.name)+(e.frozen?' <small>(مجمد)</small>':'')+'</span><b>'+e.turns+' دور</b></div>').join('')||'مفيش موظفين';
@@ -100,6 +94,7 @@ const waitingForDecision=!!(s.myClient&&Date.now()-utcDate(s.myClient.received_a
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function utcDate(value){const raw=String(value||'');return new Date(/(?:Z|[+-]\\d{2}:?\\d{2})$/.test(raw)?raw:raw.replace(' ','T')+'Z')}
 $('adminToggle').onclick=()=>{if(admin){$('admin').classList.remove('hidden');$('adminPanel').scrollIntoView({behavior:'smooth',block:'start'})}else{adminOpen=!adminOpen;$('admin').classList.toggle('hidden',!adminOpen);$('adminToggle').textContent=adminOpen?'إخفاء الدخول':'دخول الأدمن';if(adminOpen)$('password').focus()}};
+$('profilePhotoInput').onchange=async()=>{const file=$('profilePhotoInput').files?.[0];if(!file)return;if(!/^image\\/(jpeg|png|webp)$/.test(file.type)){notice('اختار صورة JPG أو PNG أو WEBP');$('profilePhotoInput').value='';return}try{const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error('تعذر قراءة الصورة'));reader.onload=()=>{const img=new Image();img.onerror=()=>reject(new Error('الصورة غير صالحة'));img.onload=()=>{const canvas=document.createElement('canvas');canvas.width=256;canvas.height=256;const side=Math.min(img.width,img.height),sx=(img.width-side)/2,sy=(img.height-side)/2;canvas.getContext('2d').drawImage(img,sx,sy,side,side,0,0,256,256);resolve(canvas.toDataURL('image/jpeg',0.76))};img.src=reader.result};reader.readAsDataURL(file)});if(data.length>180000)throw new Error('الصورة حجمها كبير؛ اختار صورة أبسط');await api('/api/employee/profile-photo',{photoData:data});notice('تم تحديث صورتك الشخصية');await refresh()}catch(e){notice(e.message)}finally{$('profilePhotoInput').value=''}};
 $('request').onclick=async()=>{try{if(!$('employee').value)throw Error('اختار اسمك الأول');await api('/api/employee/request',{employeeId:Number($('employee').value)});notice('طلبك اتبعت للأدمن');await refresh()}catch(e){notice(e.message)}};
 $('login').onclick=async()=>{try{await api('/api/admin/login',{password:$('password').value});$('password').value='';adminOpen=true;await refresh()}catch(e){notice(e.message)}};$('password').addEventListener('keydown',e=>{if(e.key==='Enter')$('login').click()});
 $('showChangePassword').onclick=()=>{$('changePasswordBox').classList.remove('hidden')};
