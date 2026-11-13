@@ -85,7 +85,17 @@ function cairoDay() {
 }
 async function ensureActiveDay(db) {
   const day=cairoDay();
-  await db.prepare("INSERT OR IGNORE INTO active_day(id,day_key,started_by) VALUES(1,?,'system')").bind(day).run();
+  const active=await db.prepare("SELECT day_key FROM active_day WHERE id=1").first();
+  if (!active) {
+    await db.prepare("INSERT OR IGNORE INTO active_day(id,day_key,started_by) VALUES(1,?,'system')").bind(day).run();
+    return;
+  }
+  if (active.day_key === day) return;
+  await db.batch([
+    db.prepare("UPDATE shifts SET result='skipped',resolved_at=CURRENT_TIMESTAMP WHERE resolved_at IS NULL AND received_at IS NULL"),
+    db.prepare("UPDATE turn_requests SET status='cancelled',reviewed_at=CURRENT_TIMESTAMP WHERE status IN ('pending','approved')"),
+    db.prepare("UPDATE active_day SET day_key=?,started_at=CURRENT_TIMESTAMP,started_by='system' WHERE id=1 AND day_key<>?").bind(day,day)
+  ]);
 }
 let employeeProfilesReady = false;
 async function ensureEmployeeProfiles(db) {
@@ -303,6 +313,8 @@ async function handleApi(request, env) {
     if (!Number.isSafeInteger(employeeId)) return json({ error: "اختار اسمك من القائمة" }, 400);
     const employee = await env.DB.prepare("SELECT id,active,frozen FROM employees WHERE id=?").bind(employeeId).first();
     if (!employee || !employee.active || employee.frozen) return json({ error: "الموظف غير متاح حاليًا" }, 403);
+    const pendingClient=await env.DB.prepare("SELECT id FROM shifts WHERE COALESCE(assigned_employee_id,employee_id)=? AND received_at IS NOT NULL AND resolved_at IS NULL LIMIT 1").bind(employeeId).first();
+    if (pendingClient) return json({error:"لازم تسجل نتيجة العميل الحالي قبل طلب دور جديد"},409);
     const existing = await env.DB.prepare("SELECT r.id,r.status FROM turn_requests r WHERE r.employee_id=? AND (r.status='pending' OR (r.status='approved' AND EXISTS(SELECT 1 FROM shifts s WHERE s.request_id=r.id AND s.resolved_at IS NULL))) ORDER BY r.id DESC LIMIT 1").bind(employeeId).first();
     if (existing) { const token=await makeSession({role:"employee",employeeId},env.SESSION_SECRET); return json({ok:true,pending:existing.status==="pending",alreadyQueued:existing.status==="approved"},200,{"set-cookie":setCookie(token)}); }
     const result = await env.DB.prepare("INSERT INTO turn_requests(employee_id) VALUES(?)").bind(employeeId).run();
