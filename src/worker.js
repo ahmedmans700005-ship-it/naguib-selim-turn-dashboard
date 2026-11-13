@@ -310,7 +310,17 @@ async function handleApi(request, env) {
     return json({ ok: true, requestId: result.meta.last_row_id }, 200, { "set-cookie": setCookie(token) });
   }
 
-  if (request.method === "POST" && path === "/api/logout") { if(employeeOnly()){ await env.DB.prepare("UPDATE turn_requests SET status='cancelled',reviewed_at=CURRENT_TIMESTAMP WHERE employee_id=? AND status IN ('pending','approved')").bind(session.employeeId).run(); await env.DB.prepare("UPDATE shifts SET result='skipped',resolved_at=CURRENT_TIMESTAMP WHERE COALESCE(assigned_employee_id,employee_id)=? AND resolved_at IS NULL").bind(session.employeeId).run(); } return json({ok:true},200,{"set-cookie":clearCookie}); }
+  if (request.method === "POST" && path === "/api/logout") {
+    if (employeeOnly()) {
+      const activeClient = await env.DB.prepare("SELECT id FROM shifts WHERE COALESCE(assigned_employee_id,employee_id)=? AND received_at IS NOT NULL AND resolved_at IS NULL LIMIT 1").bind(session.employeeId).first();
+      if (activeClient) return json({error:"لا يمكن تسجيل الخروج قبل تسجيل نتيجة العميل المستلم."},409);
+      await env.DB.batch([
+        env.DB.prepare("UPDATE turn_requests SET status='cancelled',reviewed_at=CURRENT_TIMESTAMP WHERE employee_id=? AND status IN ('pending','approved')").bind(session.employeeId),
+        env.DB.prepare("UPDATE shifts SET result='skipped',resolved_at=CURRENT_TIMESTAMP WHERE COALESCE(assigned_employee_id,employee_id)=? AND received_at IS NULL AND resolved_at IS NULL").bind(session.employeeId)
+      ]);
+    }
+    return json({ok:true},200,{"set-cookie":clearCookie});
+  }
 
   if (request.method === "POST" && path.startsWith("/api/admin/")) {
     if (!adminOnly()) return json({ error: "يلزم دخول الأدمن" }, 401);
