@@ -6,6 +6,48 @@
 <link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/app-icon.svg" type="image/svg+xml"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="نجيب سليم"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><title>نجيب سليم | توزيع الدور</title>
 <style>
 :root{font-family:Tahoma,Arial,sans-serif;color:#19312e;background:#f2f5f1}*{box-sizing:border-box}body{margin:0}header{background:#172b2b;color:#fff;padding:22px max(18px,calc((100% - 980px)/2));display:flex;justify-content:space-between;align-items:center;gap:12px}h1{font-size:23px;margin:0}header p{margin:5px 0 0;color:#c9d6d0;font-size:13px}.wrap{max-width:980px;margin:24px auto;padding:0 16px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}.card{background:white;border:1px solid #e5e2d8;border-radius:16px;padding:18px;box-shadow:0 6px 22px #1b34340b;margin-bottom:16px}h2{font-size:18px;margin:0 0 14px}.muted{color:#687775;font-size:13px}.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid #eee}.row:last-child{border:0}button,select,input{font:inherit;border-radius:10px;padding:11px 13px;border:1px solid #d8ded9;background:white}button{cursor:pointer;background:#1b6556;color:white;border:0;font-weight:700}.icon-btn{width:auto;min-width:48px;height:32px;padding:0;border-radius:9px;display:inline-grid;place-items:center;font-size:16px;line-height:1;flex:0 0 auto}.icon-btn.secondary{background:#edf3ef;color:#245447}.icon-btn.danger{background:#a84a42;color:#fff}.icon-actions{display:flex;gap:5px;align-items:center;justify-content:flex-end;flex-wrap:wrap}.icon-actions button{flex:0 0 auto}button.secondary{background:#e9efec;color:#174d45}button.danger{background:#a63b36}button:disabled{opacity:.5;cursor:not-allowed}.stack{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.stack>*{flex:1}.big{font-size:22px;font-weight:bold}.hidden{display:none!important}.status{padding:10px;border-radius:10px;background:#edf4ef;margin:10px 0}.ghost{font-size:42px}.field{display:grid;gap:7px;margin:10px 0}small{color:#667}#notice{position:sticky;top:0;z-index:5;text-align:center;padding:9px;background:#fff1d7;color:#664400;display:none}@media(max-width:500px){header{align-items:flex-start;flex-direction:column}}
+
+/* Mobile layout refinement */
+@media(max-width:640px){
+  html{font-size:15px}
+  body{overflow-x:hidden}
+  header{padding:16px;gap:12px}
+  header h1{font-size:21px}
+  header p{font-size:12px;line-height:1.6}
+  header #adminToggle{width:100%;min-height:44px}
+  .wrap{width:100%;max-width:100%;margin:14px auto;padding:0 12px}
+  .grid{grid-template-columns:minmax(0,1fr);gap:12px}
+  .card{padding:14px;border-radius:14px;margin-bottom:12px;min-width:0}
+  h2{font-size:17px;line-height:1.5;margin-bottom:12px}
+  .big{font-size:20px;line-height:1.6;overflow-wrap:anywhere}
+  .muted{line-height:1.7}
+  .row{align-items:flex-start;flex-wrap:wrap;gap:8px;padding:12px 0}
+  .row>span:first-child{min-width:0;flex:1 1 150px;overflow-wrap:anywhere}
+  .row>b{white-space:nowrap}
+  button,select,input{font-size:16px;min-height:44px;max-width:100%}
+  button{padding:11px 12px}
+  .field{min-width:0}
+  .field>*{width:100%;min-width:0}
+  .stack{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:10px}
+  .stack>*{width:100%;min-width:0}
+  #currentAdmin.stack,#employeeTurnActions.stack,#receiveClient.stack,#ghostActions.stack{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #currentAdmin select,#currentAdmin button:nth-last-child(-n+2){grid-column:span 2}
+  #employeeAdmin .row{display:block}
+  #employeeAdmin .row>span:first-child{display:block;margin-bottom:9px}
+  .icon-actions{width:100%;justify-content:flex-start;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+  .icon-actions button{width:100%;min-width:0;height:42px;min-height:42px;padding:0;font-size:15px}
+  #pending .row,#approvalPending .row{align-items:center}
+  #pending .row .stack,#approvalPending .row .stack{width:100%;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #notice{font-size:14px;line-height:1.6;padding:10px 12px}
+  #notifications .card{margin-bottom:0}
+  #archiveResults .row,#employeeArchiveResults .row{gap:6px}
+}
+@media(max-width:380px){
+  #currentAdmin.stack,#employeeTurnActions.stack,#receiveClient.stack,#ghostActions.stack{grid-template-columns:minmax(0,1fr)}
+  #currentAdmin select,#currentAdmin button:nth-last-child(-n+2){grid-column:auto}
+  .icon-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+
 </style>
 </head>
 <body>
