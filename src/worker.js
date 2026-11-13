@@ -61,6 +61,13 @@ async function audit(db, actor, action, details = "") {
     .bind(actor, action, String(details).slice(0, 500)).run();
 }
 
+function cairoDay() {
+  return new Intl.DateTimeFormat("en-CA", {timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+}
+async function ensureActiveDay(db) {
+  const day=cairoDay();
+  await db.prepare("INSERT OR IGNORE INTO active_day(id,day_key,started_by) VALUES(1,?,'system')").bind(day).run();
+}
 async function ensureSeed(db) {
   const count = await db.prepare("SELECT COUNT(*) AS n FROM employees").first();
   if (count.n === 0) {
@@ -75,7 +82,7 @@ async function state(db, session) {
     "SELECT id,name,sort_order,turns,active,frozen FROM employees ORDER BY sort_order,id"
   ).all();
   const current = await db.prepare(
-    "SELECT s.id,s.employee_id,e.name,s.started_at FROM shifts s JOIN employees e ON e.id=s.employee_id WHERE s.resolved_at IS NULL ORDER BY s.id DESC LIMIT 1"
+    "SELECT s.id,COALESCE(s.assigned_employee_id,s.employee_id) AS employee_id,e.name,s.started_at,s.assignment_status,s.assigned_at FROM shifts s JOIN employees e ON e.id=COALESCE(s.assigned_employee_id,s.employee_id) WHERE s.resolved_at IS NULL ORDER BY s.id DESC LIMIT 1"
   ).first();
   const pending = session?.role === "admin"
     ? await db.prepare("SELECT r.id,r.employee_id,e.name,r.created_at FROM turn_requests r JOIN employees e ON e.id=r.employee_id WHERE r.status='pending' ORDER BY r.id").all()
@@ -83,10 +90,12 @@ async function state(db, session) {
   const myRequest = session?.role === "employee"
     ? await db.prepare("SELECT id,status FROM turn_requests WHERE employee_id=? AND status IN ('pending','approved') ORDER BY id DESC LIMIT 1").bind(session.employeeId).first()
     : null;
+  const myApproval = session?.role === "employee" ? await db.prepare("SELECT id,status,note,created_at FROM interview_requests WHERE employee_id=? ORDER BY id DESC LIMIT 1").bind(session.employeeId).first() : null;
+  const approvalPending = session?.role === "admin" ? await db.prepare("SELECT r.id,r.employee_id,e.name,r.shift_id,r.note,r.created_at FROM interview_requests r JOIN employees e ON e.id=r.employee_id WHERE r.status='pending' ORDER BY r.id").all() : null;
   const stats = await db.prepare(
     "SELECT employee_id, SUM(CASE WHEN day_key=(SELECT day_key FROM active_day WHERE id=1) AND result='success' THEN 1 ELSE 0 END) AS day_wins, SUM(CASE WHEN day_key=(SELECT day_key FROM active_day WHERE id=1) AND result='failed' THEN 1 ELSE 0 END) AS day_losses, SUM(CASE WHEN substr(day_key,1,7)=substr((SELECT day_key FROM active_day WHERE id=1),1,7) AND result='success' THEN 1 ELSE 0 END) AS month_wins, SUM(CASE WHEN substr(day_key,1,7)=substr((SELECT day_key FROM active_day WHERE id=1),1,7) AND result='failed' THEN 1 ELSE 0 END) AS month_losses, SUM(CASE WHEN substr(day_key,1,7)=substr((SELECT day_key FROM active_day WHERE id=1),1,7) THEN 1 ELSE 0 END) AS month_turns FROM shifts GROUP BY employee_id"
   ).all();
-  return { employees: employees.results, current: current || null, pending: pending?.results || [], myRequest: myRequest || null, stats: stats.results, session: session ? { role: session.role, employeeId: session.employeeId || null } : null };
+  return { employees: employees.results, current: current || null, pending: pending?.results || [], approvalPending: approvalPending?.results || [], myRequest: myRequest || null, myApproval: myApproval || null, stats: stats.results, session: session ? { role: session.role, employeeId: session.employeeId || null } : null };
 }
 
 async function handleApi(request, env) {
@@ -97,6 +106,7 @@ async function handleApi(request, env) {
   }
   if (!sameOrigin(request)) return json({ error: "طلب غير مسموح" }, 403);
   await ensureSeed(env.DB);
+  await ensureActiveDay(env.DB);
   const url = new URL(request.url);
   const path = url.pathname;
   const session = await readSession(request, env.SESSION_SECRET);
@@ -110,11 +120,11 @@ async function handleApi(request, env) {
     const value = url.searchParams.get("date") || "";
     const valid = period === "month" ? /^\d{4}-\d{2}$/.test(value) : /^\d{4}-\d{2}-\d{2}$/.test(value);
     if (!valid) return json({ error: "تاريخ الأرشيف غير صحيح" }, 400);
-    const start = period === "month" ? value + "-01" : value;
-    const modifier = period === "month" ? "+1 month" : "+1 day";
     const result = await env.DB.prepare(
-      "SELECT e.id AS employee_id,e.name,COUNT(s.id) AS turns,SUM(CASE WHEN s.result='success' THEN 1 ELSE 0 END) AS wins,SUM(CASE WHEN s.result='failed' THEN 1 ELSE 0 END) AS losses FROM employees e LEFT JOIN shifts s ON s.employee_id=e.id AND s.started_at >= ? AND s.started_at < date(?, ?) GROUP BY e.id,e.name ORDER BY e.sort_order,e.id"
-    ).bind(start,start,modifier).all();
+      period === "month"
+        ? "SELECT e.id AS employee_id,e.name,COUNT(s.id) AS turns,SUM(CASE WHEN s.result='success' THEN 1 ELSE 0 END) AS wins,SUM(CASE WHEN s.result='failed' THEN 1 ELSE 0 END) AS losses FROM employees e LEFT JOIN shifts s ON s.employee_id=e.id AND substr(s.day_key,1,7)=? GROUP BY e.id,e.name ORDER BY e.sort_order,e.id"
+        : "SELECT e.id AS employee_id,e.name,COUNT(s.id) AS turns,SUM(CASE WHEN s.result='success' THEN 1 ELSE 0 END) AS wins,SUM(CASE WHEN s.result='failed' THEN 1 ELSE 0 END) AS losses FROM employees e LEFT JOIN shifts s ON s.employee_id=e.id AND s.day_key=? GROUP BY e.id,e.name ORDER BY e.sort_order,e.id"
+    ).bind(value).all();
     return json({ period, date: value, rows: result.results });
   }
 
@@ -160,7 +170,7 @@ async function handleApi(request, env) {
       const open = await env.DB.prepare("SELECT id FROM shifts WHERE resolved_at IS NULL LIMIT 1").first();
       if (open) return json({ error: "فيه دور شغال بالفعل؛ اقفل الدور الحالي الأول" }, 409);
       await env.DB.prepare("UPDATE turn_requests SET status='approved',reviewed_at=CURRENT_TIMESTAMP WHERE id=?").bind(id).run();
-      await env.DB.prepare("INSERT INTO shifts(employee_id,request_id) VALUES(?,?)").bind(req.employee_id, id).run();
+      await env.DB.prepare("INSERT INTO shifts(employee_id,request_id,day_key) VALUES(?,?,(SELECT day_key FROM active_day WHERE id=1))").bind(req.employee_id, id).run();
       await audit(env.DB, "admin", "approve", id);
       return json({ ok: true });
     }
@@ -168,12 +178,52 @@ async function handleApi(request, env) {
       await env.DB.prepare("UPDATE turn_requests SET status='rejected',reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(Number(input.requestId)).run();
       return json({ ok: true });
     }
+    if (path === "/api/admin/assign") {
+      const employeeId=Number(input.employeeId);
+      const employee=await env.DB.prepare("SELECT id,active,frozen FROM employees WHERE id=?").bind(employeeId).first();
+      const current=await env.DB.prepare("SELECT id FROM shifts WHERE resolved_at IS NULL ORDER BY id DESC LIMIT 1").first();
+      if (!employee || !employee.active || employee.frozen) return json({error:"الموظف غير متاح للتخصيص"},409);
+      if (!current) return json({error:"مفيش دور مفتوح لتخصيصه"},409);
+      await env.DB.prepare("UPDATE shifts SET assigned_employee_id=?,assignment_status='pending',assigned_at=CURRENT_TIMESTAMP,accepted_at=NULL WHERE id=?").bind(employeeId,current.id).run();
+      await audit(env.DB,"admin","assign_turn",employeeId+":"+current.id);
+      return json({ok:true});
+    }
+    if (path === "/api/admin/cancel-assignment") {
+      const current=await env.DB.prepare("SELECT id FROM shifts WHERE resolved_at IS NULL AND assignment_status='pending' ORDER BY id DESC LIMIT 1").first();
+      if (!current) return json({error:"مفيش تخصيص معلق"},409);
+      await env.DB.prepare("UPDATE shifts SET assigned_employee_id=NULL,assignment_status='none',assigned_at=NULL,accepted_at=NULL WHERE id=?").bind(current.id).run();
+      await audit(env.DB,"admin","cancel_assignment",current.id);
+      return json({ok:true});
+    }
+    if (path === "/api/admin/advance") {
+      const current=await env.DB.prepare("SELECT id FROM shifts WHERE resolved_at IS NULL ORDER BY id DESC LIMIT 1").first();
+      if (!current) return json({error:"مفيش دور مفتوح"},409);
+      await env.DB.prepare("UPDATE shifts SET result='skipped',resolved_at=CURRENT_TIMESTAMP WHERE id=?").bind(current.id).run();
+      await audit(env.DB,"admin","advance_turn",current.id);
+      return json({ok:true});
+    }
+    if (path === "/api/admin/review-approval") {
+      const id=Number(input.requestId);
+      if (!["approved","rejected"].includes(input.decision)) return json({error:"قرار غير صحيح"},400);
+      const result=await env.DB.prepare("UPDATE interview_requests SET status=?,reviewed_at=CURRENT_TIMESTAMP,reviewed_by='admin' WHERE id=? AND status='pending'").bind(input.decision,id).run();
+      if (!result.meta.changes) return json({error:"الطلب اتراجع قبل كده أو غير موجود"},409);
+      await audit(env.DB,"admin","interview_"+input.decision,id);
+      return json({ok:true});
+    }
+    if (path === "/api/admin/reset-day") {
+      const day=cairoDay();
+      const open=await env.DB.prepare("SELECT id FROM shifts WHERE resolved_at IS NULL ORDER BY id DESC LIMIT 1").first();
+      if (open) await env.DB.prepare("UPDATE shifts SET result='skipped',resolved_at=CURRENT_TIMESTAMP WHERE id=?").bind(open.id).run();
+      await env.DB.prepare("UPDATE active_day SET day_key=?,started_at=CURRENT_TIMESTAMP,started_by='admin' WHERE id=1").bind(day).run();
+      await audit(env.DB,"admin","day_started",day);
+      return json({ok:true,day});
+    }
     if (path === "/api/admin/resolve") {
       const result = input.result;
       if (!["success", "failed", "skipped", "counted"].includes(result)) return json({ error: "نتيجة غير صحيحة" }, 400);
       const current = await env.DB.prepare("SELECT id,employee_id FROM shifts WHERE resolved_at IS NULL ORDER BY id DESC LIMIT 1").first();
       if (!current) return json({ error: "مفيش دور مفتوح" }, 409);
-      await env.DB.prepare("UPDATE shifts SET result=?,resolved_at=CURRENT_TIMESTAMP WHERE id=?").bind(result === "counted" ? null : result, current.id).run();
+      await env.DB.prepare("UPDATE shifts SET result=?,resolved_at=CURRENT_TIMESTAMP WHERE id=?").bind(result === "counted" ? "success" : result, current.id).run();
       if (result !== "skipped") {
         await env.DB.prepare("UPDATE employees SET turns=turns+1 WHERE id=?").bind(current.employee_id).run();
       }
@@ -231,6 +281,25 @@ async function handleApi(request, env) {
       await audit(env.DB, "admin", "reorder", input.ids.join(","));
       return json({ ok: true });
     }
+  }
+
+  if (request.method === "POST" && path === "/api/employee/accept-turn") {
+    if (!employeeOnly()) return json({error:"يلزم تسجيل دخول الموظف"},401);
+    const current=await env.DB.prepare("SELECT id,assigned_employee_id,assignment_status FROM shifts WHERE resolved_at IS NULL ORDER BY id DESC LIMIT 1").first();
+    if (!current || current.assignment_status!=="pending" || current.assigned_employee_id!==session.employeeId) return json({error:"مفيش دور مخصص ليك حاليًا"},403);
+    await env.DB.prepare("UPDATE shifts SET employee_id=assigned_employee_id,assigned_employee_id=NULL,assignment_status='none',accepted_at=CURRENT_TIMESTAMP WHERE id=?").bind(current.id).run();
+    await audit(env.DB,"employee:"+session.employeeId,"accept_assigned_turn",current.id);
+    return json({ok:true});
+  }
+  if (request.method === "POST" && path === "/api/employee/request-approval") {
+    if (!employeeOnly()) return json({error:"يلزم تسجيل دخول الموظف"},401);
+    const input=await body(request);
+    const current=await env.DB.prepare("SELECT id,employee_id FROM shifts WHERE resolved_at IS NULL ORDER BY id DESC LIMIT 1").first();
+    const pending=await env.DB.prepare("SELECT id FROM interview_requests WHERE employee_id=? AND status='pending'").bind(session.employeeId).first();
+    if (pending) return json({ok:true,requestId:pending.id});
+    const result=await env.DB.prepare("INSERT INTO interview_requests(employee_id,shift_id,note) VALUES(?,?,?)").bind(session.employeeId,current?.employee_id===session.employeeId?current.id:null,String(input.note||"").slice(0,300)).run();
+    await audit(env.DB,"employee:"+session.employeeId,"request_interview_approval",result.meta.last_row_id);
+    return json({ok:true,requestId:result.meta.last_row_id});
   }
 
   if (request.method === "POST" && path === "/api/employee/finish") {
