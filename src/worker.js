@@ -127,6 +127,12 @@ async function ensureSeed(db) {
     db.prepare("INSERT INTO employees(name,sort_order,active,frozen) VALUES('إبراهيم',1,1,0) ON CONFLICT(name) DO UPDATE SET active=1,frozen=0"),
     db.prepare("INSERT INTO employees(name,sort_order,active,frozen) VALUES('محمد',4,1,0) ON CONFLICT(name) DO UPDATE SET active=1,frozen=0")
   ]);
+  // Tarek is a target-report-only person and must never enter employee login or turn rotation.
+  const roster=await db.prepare("SELECT id,name FROM employees").all();
+  const targetOnly=(roster.results||[]).filter(row=>targetName(row.name)==="طارق");
+  if(targetOnly.length) await db.batch(targetOnly.map(row=>
+    db.prepare("UPDATE employees SET active=0,frozen=1 WHERE id=?").bind(row.id)
+  ));
 }
 
 async function ensureEmployeePresence(db) {
@@ -275,6 +281,7 @@ async function authorizedTargets(db, session, env, force = false) {
     if(session.role==="admin") return json({...data,employees:data.employees});
     const employee=await db.prepare("SELECT name FROM employees WHERE id=?").bind(session.employeeId).first();
     if(!employee) return json({error:"الموظف غير موجود"},404);
+    if(targetName(employee.name)==="طارق") return json({error:"بيانات طارق متاحة للأدمن فقط"},403);
     const own=data.employees.find(x=>targetName(x.name)===targetName(employee.name));
     if(!own) return json({error:"لا توجد بيانات تارجت مطابقة لاسمك في الشيت"},404);
     return json({...data,employees:[own]});
@@ -766,9 +773,14 @@ async function handleApi(request, env) {
     }
     if (path === "/api/admin/employee") {
       const id = Number(input.id);
+      if(input.action!=="add" && Number.isSafeInteger(id) && id>0) {
+        const existing=await env.DB.prepare("SELECT name FROM employees WHERE id=?").bind(id).first();
+        if(existing && targetName(existing.name)==="طارق") return json({error:"طارق مخصص للتارجت فقط ولا يمكن إضافته لترتيب الأدوار"},403);
+      }
       if (input.action === "add") {
         const name = String(input.name || "").trim().slice(0, 60);
         if (!name) return json({ error: "اكتب اسم الموظف" }, 400);
+        if(targetName(name)==="طارق") return json({error:"طارق موجود في التارجت فقط ولا يُضاف كموظف أدوار"},403);
         const max = await env.DB.prepare("SELECT COALESCE(MAX(sort_order),-1)+1 AS n FROM employees").first();
         try { await env.DB.prepare("INSERT INTO employees(name,sort_order) VALUES(?,?)").bind(name, max.n).run(); }
         catch { return json({ error: "الاسم موجود بالفعل أو غير صالح" }, 409); }
@@ -787,6 +799,7 @@ async function handleApi(request, env) {
       } else if (input.action === "rename") {
         const name = String(input.name || "").trim().slice(0, 60);
         if (!name) return json({ error: "اكتب الاسم الجديد" }, 400);
+        if(targetName(name)==="طارق") return json({error:"طارق مخصص للتارجت فقط ولا يمكن إضافته لترتيب الأدوار"},403);
         try { await env.DB.prepare("UPDATE employees SET name=? WHERE id=?").bind(name, id).run(); }
         catch { return json({ error: "الاسم مستخدم بالفعل" }, 409); }
       } else if (input.action === "delete") {
