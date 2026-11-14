@@ -125,6 +125,7 @@ async function ensureSeed(db) {
 async function ensureEmployeePresence(db) {
   await db.prepare("CREATE TABLE IF NOT EXISTS employee_presence (employee_id INTEGER PRIMARY KEY, last_seen INTEGER NOT NULL)").run();
   await db.prepare("CREATE TABLE IF NOT EXISTS employee_day_sessions (employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE, day_key TEXT NOT NULL, login_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(employee_id,day_key))").run();
+  await db.prepare("INSERT OR IGNORE INTO employee_day_sessions(employee_id,day_key) SELECT employee_id,? FROM employee_presence WHERE last_seen>?").bind(cairoDay(),Date.now()-SESSION_SECONDS*1000).run();
 }
 async function markEmployeeDaySession(db, employeeId) {
   await ensureEmployeePresence(db);
