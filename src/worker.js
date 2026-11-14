@@ -696,8 +696,8 @@ async function handleApi(request, env) {
       return json({ok:true,employeeId,shiftId:current.id});
     }
     if (path === "/api/admin/cancel-assignment") {
-      const current=await env.DB.prepare("SELECT s.id FROM shifts s JOIN employees e ON e.id=COALESCE(s.assigned_employee_id,s.employee_id) LEFT JOIN employee_access_state x ON x.employee_id=e.id AND x.day_key=(SELECT day_key FROM active_day WHERE id=1) WHERE s.resolved_at IS NULL AND s.received_at IS NULL AND s.assignment_status='pending' AND e.active=1 AND e.frozen=0 AND (x.status IS NULL OR x.status='active') ORDER BY e.sort_order ASC,e.id ASC,s.id ASC LIMIT 1").first();
-      if (!current) return json({error:"مفيش تخصيص معلق"},409);
+      const current=await env.DB.prepare("SELECT s.id,s.assignment_status FROM shifts s JOIN employees e ON e.id=COALESCE(s.assigned_employee_id,s.employee_id) LEFT JOIN employee_access_state x ON x.employee_id=e.id AND x.day_key=(SELECT day_key FROM active_day WHERE id=1) WHERE s.resolved_at IS NULL AND s.received_at IS NULL AND e.active=1 AND e.frozen=0 AND (x.status IS NULL OR x.status='active') ORDER BY e.sort_order ASC,e.id ASC,s.id ASC LIMIT 1").first();
+      if (!current || current.assignment_status!=="pending") return json({error:"الدور الحالي مش عليه تخصيص معلق"},409);
       await env.DB.prepare("UPDATE shifts SET assigned_employee_id=NULL,assignment_status='none',assigned_at=NULL,accepted_at=NULL WHERE id=?").bind(current.id).run();
       await audit(env.DB,"admin","cancel_assignment",current.id);
       return json({ok:true});
