@@ -319,7 +319,7 @@ async function pushToRecipient(db, env, role, employeeId, title, message, tag) {
 
 async function ensureCurrentTurn(db) {
   await ensureEmployeePresence(db);
-  const eligible = "NOT EXISTS(SELECT 1 FROM employee_access_state x JOIN active_day a ON a.id=1 WHERE x.employee_id=e.id AND x.day_key=a.day_key AND x.status IN ('forced_out','pending'))";
+  const eligible = "EXISTS(SELECT 1 FROM turn_requests r WHERE r.employee_id=e.id AND r.status='approved') AND NOT EXISTS(SELECT 1 FROM employee_access_state x JOIN active_day a ON a.id=1 WHERE x.employee_id=e.id AND x.day_key=a.day_key AND x.status IN ('forced_out','pending'))";
   let current=await db.prepare("SELECT s.id,COALESCE(s.assigned_employee_id,s.employee_id) AS employee_id FROM shifts s JOIN employees e ON e.id=COALESCE(s.assigned_employee_id,s.employee_id) WHERE s.resolved_at IS NULL AND s.received_at IS NULL AND e.active=1 AND e.frozen=0 AND NOT EXISTS(SELECT 1 FROM employee_access_state x JOIN active_day a ON a.id=1 WHERE x.employee_id=e.id AND x.day_key=a.day_key AND x.status IN ('forced_out','pending')) ORDER BY julianday(s.started_at) ASC,s.id ASC LIMIT 1").first();
   if(current) return current;
   await db.prepare("INSERT INTO shifts(employee_id,started_at,day_key) SELECT e.id,strftime('%Y-%m-%dT%H:%M:%fZ','now'),a.day_key FROM employees e JOIN active_day a ON a.id=1 JOIN employee_day_sessions d ON d.employee_id=e.id AND d.day_key=a.day_key WHERE e.active=1 AND e.frozen=0 AND "+eligible+" AND NOT EXISTS(SELECT 1 FROM shifts q WHERE COALESCE(q.assigned_employee_id,q.employee_id)=e.id AND q.resolved_at IS NULL) ORDER BY e.sort_order ASC,e.id ASC LIMIT 1").run();
@@ -929,3 +929,4 @@ export default {
     return withSecurityHeaders(new Response("Naguib Selim Turn Dashboard", { status: 200 }));
   }
 };
+
