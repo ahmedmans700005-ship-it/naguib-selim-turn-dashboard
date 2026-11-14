@@ -658,9 +658,10 @@ async function handleApi(request, env) {
       let current=await env.DB.prepare("SELECT id,employee_id,request_id FROM shifts WHERE resolved_at IS NULL AND received_at IS NULL ORDER BY julianday(started_at) ASC,id ASC LIMIT 1").first();
       if (!employee || !employee.active || employee.frozen) return json({error:"الموظف غير متاح للتخصيص"},409);
       if (pendingClient) return json({error:"الموظف عنده عميل سابق لازم يسجل نتيجته الأول"},409);
+      const attendance=await env.DB.prepare("SELECT employee_id FROM employee_day_sessions WHERE employee_id=? AND day_key=(SELECT day_key FROM active_day WHERE id=1)").bind(employeeId).first();
+      const access=await env.DB.prepare("SELECT status FROM employee_access_state WHERE employee_id=? AND day_key=(SELECT day_key FROM active_day WHERE id=1)").bind(employeeId).first();
+      if(!attendance || (access && access.status!=="active")) return json({error:"الموظف لازم يكون مسجل حضور ومتاحًا اليوم قبل تخصيص دور له"},409);
       if (!current) {
-        const attendance=await env.DB.prepare("SELECT employee_id FROM employee_day_sessions WHERE employee_id=? AND day_key=(SELECT day_key FROM active_day WHERE id=1)").bind(employeeId).first();
-        if(!attendance) return json({error:"الموظف لازم يسجل دخول اليوم قبل تخصيص دور له"},409);
         await env.DB.prepare("INSERT INTO shifts(employee_id,started_at,day_key) VALUES(?,strftime('%Y-%m-%dT%H:%M:%fZ','now'),(SELECT day_key FROM active_day WHERE id=1))").bind(employeeId).run();
         current=await env.DB.prepare("SELECT id,employee_id,request_id FROM shifts WHERE resolved_at IS NULL AND received_at IS NULL ORDER BY julianday(started_at) ASC,id ASC LIMIT 1").first();
       }
