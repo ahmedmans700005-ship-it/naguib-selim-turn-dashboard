@@ -119,7 +119,14 @@ async function ensureSeed(db) {
     for (let i = 0; i < DEFAULT_EMPLOYEES.length; i++) {
       await db.prepare("INSERT INTO employees(name, sort_order) VALUES(?,?)").bind(DEFAULT_EMPLOYEES[i], i).run();
     }
+    return;
   }
+  // Restore the two core staff entries if they were removed or accidentally disabled.
+  // Existing turn counters, IDs, shifts, and request history are preserved on conflict.
+  await db.batch([
+    db.prepare("INSERT INTO employees(name,sort_order,active,frozen) VALUES('إبراهيم',1,1,0) ON CONFLICT(name) DO UPDATE SET active=1,frozen=0"),
+    db.prepare("INSERT INTO employees(name,sort_order,active,frozen) VALUES('محمد',4,1,0) ON CONFLICT(name) DO UPDATE SET active=1,frozen=0")
+  ]);
 }
 
 async function ensureEmployeePresence(db) {
