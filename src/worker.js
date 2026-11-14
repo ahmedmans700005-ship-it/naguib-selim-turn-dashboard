@@ -171,8 +171,8 @@ function targetNumber(value) {
 function targetName(value) {
   return String(value||"").normalize("NFKC").replace(/[\u064B-\u065F\u0670\u0640]/g,"").replace(/\s+/g," ").trim();
 }
-async function readTargets(env) {
-  if(targetsCache.value && Date.now()-targetsCache.at<30000) return targetsCache.value;
+async function readTargets(env, force = false) {
+  if(!force && targetsCache.value && Date.now()-targetsCache.at<60*60*1000) return targetsCache.value;
   let rows;
   if(env.TARGETS_API_URL && env.TARGETS_API_TOKEN) {
     const response=await fetch(env.TARGETS_API_URL,{
@@ -214,10 +214,10 @@ async function readTargets(env) {
   targetsCache={at:Date.now(),value};
   return value;
 }
-async function authorizedTargets(db, session, env) {
+async function authorizedTargets(db, session, env, force = false) {
   if(!session || !["admin","employee"].includes(session.role)) return json({error:"سجل الدخول أولًا"},401);
   try {
-    const data=await readTargets(env);
+    const data=await readTargets(env, force);
     if(session.role==="admin") return json({...data,employees:data.employees});
     const employee=await db.prepare("SELECT name FROM employees WHERE id=?").bind(session.employeeId).first();
     if(!employee) return json({error:"الموظف غير موجود"},404);
@@ -248,7 +248,7 @@ async function handleApi(request, env) {
   const adminOnly = () => session?.role === "admin";
   const employeeOnly = () => session?.role === "employee";
   if (request.method === "GET" && path === "/api/state") return json(await state(env.DB, session));
-  if (request.method === "GET" && path === "/api/targets") return await authorizedTargets(env.DB, session, env);
+  if (request.method === "GET" && path === "/api/targets") return await authorizedTargets(env.DB, session, env, url.searchParams.get("refresh")==="1");
   if (request.method === "GET" && path === "/api/employee/profile-photo") {
     if (!employeeOnly()) return json({error:"سجل دخول الموظف أولًا"},401);
     await ensureEmployeeProfiles(env.DB);
