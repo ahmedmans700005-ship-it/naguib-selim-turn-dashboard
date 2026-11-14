@@ -114,7 +114,12 @@ async function ensureSeed(db) {
   }
 }
 
+async function touchEmployeePresence(db, employeeId) {
+  await db.prepare("INSERT INTO employee_presence(employee_id,last_seen) VALUES(?,?) ON CONFLICT(employee_id) DO UPDATE SET last_seen=excluded.last_seen").bind(employeeId,Date.now()).run();
+}
+
 async function state(db, session) {
+  if (session?.role === "employee") await touchEmployeePresence(db, session.employeeId);
   await ensureEmployeeProfiles(db);
   const employeeSql = session?.role === "admin"
     ? "SELECT e.id,e.name,e.sort_order,e.turns,e.active,e.frozen,(SELECT s.id FROM shifts s WHERE COALESCE(s.assigned_employee_id,s.employee_id)=e.id AND s.received_at IS NOT NULL AND s.resolved_at IS NULL ORDER BY s.received_at DESC,s.id DESC LIMIT 1) AS pending_client_shift_id FROM employees e ORDER BY CASE WHEN EXISTS(SELECT 1 FROM shifts q WHERE COALESCE(q.assigned_employee_id,q.employee_id)=e.id AND q.resolved_at IS NULL AND q.received_at IS NULL) THEN 0 ELSE 1 END,(SELECT MIN(q.started_at) FROM shifts q WHERE COALESCE(q.assigned_employee_id,q.employee_id)=e.id AND q.resolved_at IS NULL AND q.received_at IS NULL),e.sort_order,e.id"
@@ -141,10 +146,13 @@ async function state(db, session) {
   const notifications = session?.role === "admin"
     ? await db.prepare("SELECT id,message,created_at,read_at FROM notifications WHERE recipient_role='admin' ORDER BY id DESC LIMIT 20").all()
     : null;
+  const presence = session?.role === "admin"
+    ? await db.prepare("SELECT e.id,e.name,r.status AS request_status,p.last_seen FROM employee_presence p JOIN employees e ON e.id=p.employee_id LEFT JOIN turn_requests r ON r.id=(SELECT MAX(x.id) FROM turn_requests x WHERE x.employee_id=e.id) WHERE p.last_seen>? AND e.active=1 AND e.frozen=0 AND r.status IN ('pending','approved') ORDER BY p.last_seen DESC").bind(Date.now()-45000).all()
+    : null;
   const stats = session?.role === "admin" ? await db.prepare(
     "SELECT COALESCE(assigned_employee_id,employee_id) AS employee_id, SUM(CASE WHEN day_key=(SELECT day_key FROM active_day WHERE id=1) AND result='success' THEN 1 ELSE 0 END) AS day_wins, SUM(CASE WHEN day_key=(SELECT day_key FROM active_day WHERE id=1) AND result='failed' THEN 1 ELSE 0 END) AS day_losses, SUM(CASE WHEN substr(day_key,1,7)=substr((SELECT day_key FROM active_day WHERE id=1),1,7) AND result='success' THEN 1 ELSE 0 END) AS month_wins, SUM(CASE WHEN substr(day_key,1,7)=substr((SELECT day_key FROM active_day WHERE id=1),1,7) AND result='failed' THEN 1 ELSE 0 END) AS month_losses, SUM(CASE WHEN substr(day_key,1,7)=substr((SELECT day_key FROM active_day WHERE id=1),1,7) THEN 1 ELSE 0 END) AS month_turns FROM shifts GROUP BY COALESCE(assigned_employee_id,employee_id)"
   ).all() : {results:[]};
-  return { employees: employees.results, employeeProfile: session?.role === "employee" ? (employees.results.find(e=>e.id===session.employeeId)||null) : null, current: current || null, myClient: myClient || null, myLastClientDecision: myLastClientDecision || null, pending: pending?.results || [], approvalPending: approvalPending?.results || [], clientDecisionsPending: clientDecisionsPending?.results || [], notifications: notifications?.results || [], myRequest: myRequest || null, myApproval: myApproval || null, stats: stats.results, session: session ? { role: session.role, employeeId: session.employeeId || null } : null };
+  return { employees: employees.results, employeeProfile: session?.role === "employee" ? (employees.results.find(e=>e.id===session.employeeId)||null) : null, current: current || null, myClient: myClient || null, myLastClientDecision: myLastClientDecision || null, pending: pending?.results || [], approvalPending: approvalPending?.results || [], clientDecisionsPending: clientDecisionsPending?.results || [], notifications: notifications?.results || [], myRequest: myRequest || null, myApproval: myApproval || null, stats: stats.results, presence: presence?.results || [], onlineCount: presence?.results?.length || 0, session: session ? { role: session.role, employeeId: session.employeeId || null } : null };
 }
 
 
@@ -403,9 +411,10 @@ async function handleApi(request, env) {
     const pendingClient=await env.DB.prepare("SELECT id FROM shifts WHERE COALESCE(assigned_employee_id,employee_id)=? AND received_at IS NOT NULL AND resolved_at IS NULL LIMIT 1").bind(employeeId).first();
     if (pendingClient) return json({error:"لازم تسجل نتيجة العميل الحالي قبل طلب دور جديد"},409);
     const existing = await env.DB.prepare("SELECT r.id,r.status FROM turn_requests r WHERE r.employee_id=? AND (r.status='pending' OR (r.status='approved' AND EXISTS(SELECT 1 FROM shifts s WHERE s.request_id=r.id AND s.resolved_at IS NULL))) ORDER BY r.id DESC LIMIT 1").bind(employeeId).first();
-    if (existing) { const token=await makeSession({role:"employee",employeeId},env.SESSION_SECRET); return json({ok:true,pending:existing.status==="pending",alreadyQueued:existing.status==="approved"},200,{"set-cookie":setCookie(token)}); }
+    if (existing) { const token=await makeSession({role:"employee",employeeId},env.SESSION_SECRET); await touchEmployeePresence(env.DB,employeeId); return json({ok:true,pending:existing.status==="pending",alreadyQueued:existing.status==="approved"},200,{"set-cookie":setCookie(token)}); }
     const result = await env.DB.prepare("INSERT INTO turn_requests(employee_id) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM turn_requests r WHERE r.employee_id=? AND (r.status='pending' OR (r.status='approved' AND EXISTS(SELECT 1 FROM shifts s WHERE s.request_id=r.id AND s.resolved_at IS NULL))))").bind(employeeId,employeeId).run();
     const token = await makeSession({ role: "employee", employeeId }, env.SESSION_SECRET);
+    await touchEmployeePresence(env.DB,employeeId);
     if (!result.meta.changes) {
       const duplicate = await env.DB.prepare("SELECT id,status FROM turn_requests WHERE employee_id=? AND (status='pending' OR (status='approved' AND EXISTS(SELECT 1 FROM shifts s WHERE s.request_id=turn_requests.id AND s.resolved_at IS NULL))) ORDER BY id DESC LIMIT 1").bind(employeeId).first();
       return json({ok:true,pending:duplicate?.status==="pending",alreadyQueued:duplicate?.status==="approved"},200,{"set-cookie":setCookie(token)});
