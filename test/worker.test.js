@@ -172,6 +172,33 @@ test("targets fail closed until a private target bridge is configured", async ()
   assert.match(result.data.error, /ربط خاص وآمن/);
 });
 
+test("employee target access is limited to their row and Tarek remains target-only", async () => {
+  const { db, env, call } = await setup();
+  const originalFetch = globalThis.fetch;
+  const makeRow = name => { const row = Array(21).fill(0); row[0] = name; return row; };
+  const targetRows = [[], [], [], Array(8).fill(0), [], [], makeRow("عبدالرحمن"), makeRow("طارق")];
+  globalThis.fetch = async () => new Response(JSON.stringify({ data: targetRows }), { headers: { "content-type": "application/json" } });
+  try {
+    env.TARGETS_API_URL = "https://private.test/targets";
+    env.TARGETS_API_TOKEN = "local-test-token";
+    await call("/api/state");
+    const employeeId = db.raw.prepare("SELECT id FROM employees ORDER BY id LIMIT 1").get().id;
+    const employee = await call("/api/employee/request", { method: "POST", body: { employeeId } });
+    const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+    const own = await call("/api/targets?refresh=1", { cookie: employee.cookie });
+    assert.equal(own.response.status, 200);
+    assert.deepEqual(own.data.employees.map(row => row.name), ["عبدالرحمن"]);
+    const all = await call("/api/targets?refresh=1", { cookie: admin.cookie });
+    assert.equal(all.response.status, 200);
+    assert.ok(all.data.employees.some(row => row.name === "طارق"));
+    db.raw.prepare("INSERT INTO employees(name,sort_order) VALUES('طارق',99)").run();
+    await call("/api/state", { cookie: admin.cookie }); // Seed routine forces Tarek out of the employee roster.
+    const tarekId = db.raw.prepare("SELECT id FROM employees WHERE name='طارق'").get().id;
+    const request = await call("/api/employee/request", { method: "POST", body: { employeeId: tarekId } });
+    assert.equal(request.response.status, 403);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
 test("manual assignment requires today's attendance and counts the assigned turn", async () => {
   const { db, call } = await setup();
   const employees = (await call("/api/state")).data.employees;
