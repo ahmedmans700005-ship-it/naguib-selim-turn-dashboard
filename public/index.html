@@ -437,7 +437,7 @@ $('skipCurrent').onclick=async()=>{if(!confirm('تخطي الدور الحالي
 $('win').onclick=()=>finish('success');$('loss').onclick=()=>finish('failed');
 async function finish(result){try{await api('/api/employee/finish',{result});notice(result==='success'?'مبروك الصفقة! شغل ممتاز يا بطل 🥳':'ولا يهمك، كل عميل فرصة جديدة.. شد حيلك 💪');await refresh()}catch(e){notice(e.message)}}
 // Use native click bubbling so direct button handlers and delegated admin actions run exactly once.
-async function bootApp(){try{const current=await api('/api/state');if(!current.session){let saved='';try{saved=localStorage.getItem('naguib_employee_id')||''}catch{}if(saved){try{await api('/api/employee/restore',{employeeId:Number(saved)})}catch{try{localStorage.removeItem('naguib_employee_id')}catch{}}}}}catch{}await refresh();timer=setInterval(()=>{if(!document.hidden)refresh()},5000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})}
+async function bootApp(){try{const current=await api('/api/state');if(!current.session){let saved='';try{saved=localStorage.getItem('naguib_employee_id')||''}catch{}if(saved){try{await api('/api/employee/restore',{employeeId:Number(saved)})}catch{/* Keep the saved employee ID while waiting for admin reapproval. */}}}}catch{}await refresh();timer=setInterval(()=>{if(!document.hidden)refresh()},5000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})}
 setupProLayout();bootApp();
 </script>
 </body></html>
