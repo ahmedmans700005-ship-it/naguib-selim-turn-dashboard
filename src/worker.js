@@ -666,6 +666,8 @@ async function handleApi(request, env) {
 
   if (request.method === "POST" && path === "/api/employee/receive-turn") {
     if (!employeeOnly()) return json({error:"يلزم تسجيل دخول الموظف"},401);
+    const eligibility=await env.DB.prepare("SELECT active,frozen FROM employees WHERE id=?").bind(session.employeeId).first();
+    if (!eligibility || !eligibility.active || eligibility.frozen) return json({error:"حسابك متوقف أو مجمد حاليًا؛ راجع الأدمن"},403);
     const current=await env.DB.prepare("SELECT id,employee_id,assigned_employee_id,assignment_status FROM shifts WHERE resolved_at IS NULL AND received_at IS NULL ORDER BY started_at ASC,id ASC LIMIT 1").first();
     if (!current || (current.assigned_employee_id && current.assignment_status==="pending") || (current.assigned_employee_id||current.employee_id)!==session.employeeId) return json({error:"مش دورك الحالي أو لم تؤكد التخصيص بعد"},403);
     const updated=await env.DB.prepare("UPDATE shifts SET received_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND received_at IS NULL AND resolved_at IS NULL").bind(current.id).run();
