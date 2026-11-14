@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "db:init": "wrangler d1 execute naguib-selim-turns --remote --file=schema.sql"
+    "test": "node --test",
+    "db:migrate:local": "wrangler d1 migrations apply naguib-selim-turns --local",
+    "db:migrate:remote": "wrangler d1 migrations apply naguib-selim-turns --remote"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"
@@ -15,3 +17,4 @@
     "@mmmike/web-push": "^1.5.0"
   }
 }
+
