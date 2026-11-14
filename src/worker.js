@@ -157,7 +157,7 @@ async function state(db, session) {
     ? await db.prepare(employeeSql).bind(session.employeeId).all()
     : await db.prepare(employeeSql).all();
   const current = await db.prepare(
-    "SELECT s.id,COALESCE(s.assigned_employee_id,s.employee_id) AS employee_id,e.name,s.started_at,s.assignment_status,s.assigned_at FROM shifts s JOIN employees e ON e.id=COALESCE(s.assigned_employee_id,s.employee_id) WHERE s.resolved_at IS NULL AND s.received_at IS NULL ORDER BY s.started_at ASC,s.id ASC LIMIT 1"
+    "SELECT s.id,COALESCE(s.assigned_employee_id,s.employee_id) AS employee_id,e.name,s.started_at,s.assignment_status,s.assigned_at FROM shifts s JOIN employees e ON e.id=COALESCE(s.assigned_employee_id,s.employee_id) WHERE s.resolved_at IS NULL AND s.received_at IS NULL ORDER BY julianday(s.started_at) ASC,s.id ASC LIMIT 1"
   ).first();
   const pending = session?.role === "admin"
     ? await db.prepare("SELECT r.id,r.employee_id,e.name,r.created_at FROM turn_requests r JOIN employees e ON e.id=r.employee_id WHERE r.status='pending' ORDER BY r.id").all()
@@ -586,7 +586,7 @@ async function handleApi(request, env) {
       return json({ ok: true });
     }
     if (path === "/api/admin/notify-current") {
-      const current=await env.DB.prepare("SELECT COALESCE(assigned_employee_id,employee_id) AS employee_id FROM shifts WHERE resolved_at IS NULL AND received_at IS NULL ORDER BY started_at ASC,id ASC LIMIT 1").first();
+      const current=await env.DB.prepare("SELECT COALESCE(assigned_employee_id,employee_id) AS employee_id FROM shifts WHERE resolved_at IS NULL AND received_at IS NULL ORDER BY julianday(started_at) ASC,id ASC LIMIT 1").first();
       if(!current)return json({error:"مفيش موظف صاحب دور حالي"},409);
       const message=String(input.message||"الأدمن بينبهك إن دورك الحالي عليك").trim().slice(0,300);
       await env.DB.prepare("INSERT INTO notifications(recipient_role,recipient_employee_id,message) VALUES('employee',?,?)").bind(current.employee_id,message).run();
@@ -619,14 +619,14 @@ async function handleApi(request, env) {
       return json({ok:true,employeeId,shiftId:current.id});
     }
     if (path === "/api/admin/cancel-assignment") {
-      const current=await env.DB.prepare("SELECT id FROM shifts WHERE resolved_at IS NULL AND received_at IS NULL AND assignment_status='pending' ORDER BY started_at ASC,id ASC LIMIT 1").first();
+      const current=await env.DB.prepare("SELECT id FROM shifts WHERE resolved_at IS NULL AND received_at IS NULL AND assignment_status='pending' ORDER BY julianday(started_at) ASC,id ASC LIMIT 1").first();
       if (!current) return json({error:"مفيش تخصيص معلق"},409);
       await env.DB.prepare("UPDATE shifts SET assigned_employee_id=NULL,assignment_status='none',assigned_at=NULL,accepted_at=NULL WHERE id=?").bind(current.id).run();
       await audit(env.DB,"admin","cancel_assignment",current.id);
       return json({ok:true});
     }
     if (path === "/api/admin/advance") {
-      const current=await env.DB.prepare("SELECT id,request_id,COALESCE(assigned_employee_id,employee_id) AS employee_id FROM shifts WHERE resolved_at IS NULL AND received_at IS NULL ORDER BY started_at ASC,id ASC LIMIT 1").first();
+      const current=await env.DB.prepare("SELECT id,request_id,COALESCE(assigned_employee_id,employee_id) AS employee_id FROM shifts WHERE resolved_at IS NULL AND received_at IS NULL ORDER BY julianday(started_at) ASC,id ASC LIMIT 1").first();
       if (!current) return json({error:"مفيش دور مفتوح"},409);
       const advanced=await env.DB.prepare("UPDATE shifts SET result='skipped',resolved_at=CURRENT_TIMESTAMP WHERE id=? AND received_at IS NULL AND resolved_at IS NULL").bind(current.id).run();
       if(!advanced.meta.changes)return json({error:"الدور اتغير بالفعل؛ حدّث الصفحة"},409);
@@ -672,7 +672,7 @@ async function handleApi(request, env) {
     if (path === "/api/admin/resolve") {
       const result = input.result;
       if (!["success", "failed", "skipped", "counted"].includes(result)) return json({ error: "نتيجة غير صحيحة" }, 400);
-      const current = await env.DB.prepare("SELECT id,request_id,COALESCE(assigned_employee_id,employee_id) AS employee_id FROM shifts WHERE resolved_at IS NULL AND received_at IS NULL ORDER BY started_at ASC,id ASC LIMIT 1").first();
+      const current = await env.DB.prepare("SELECT id,request_id,COALESCE(assigned_employee_id,employee_id) AS employee_id FROM shifts WHERE resolved_at IS NULL AND received_at IS NULL ORDER BY julianday(started_at) ASC,id ASC LIMIT 1").first();
       if (!current) return json({ error: "مفيش دور مفتوح" }, 409);
       const finalized=await env.DB.prepare("UPDATE shifts SET result=?,resolved_at=CURRENT_TIMESTAMP WHERE id=? AND received_at IS NULL AND resolved_at IS NULL").bind(result === "counted" ? "success" : result,current.id).run();
       if(!finalized.meta.changes)return json({error:"الدور اتسجلت نتيجته بالفعل؛ حدّث الصفحة"},409);
@@ -778,7 +778,7 @@ async function handleApi(request, env) {
 
   if (request.method === "POST" && path === "/api/employee/accept-turn") {
     if (!employeeOnly()) return json({error:"يلزم تسجيل دخول الموظف"},401);
-    const current=await env.DB.prepare("SELECT id,employee_id,request_id,assigned_employee_id,assignment_status FROM shifts WHERE resolved_at IS NULL AND received_at IS NULL ORDER BY started_at ASC,id ASC LIMIT 1").first();
+    const current=await env.DB.prepare("SELECT id,employee_id,request_id,assigned_employee_id,assignment_status FROM shifts WHERE resolved_at IS NULL AND received_at IS NULL ORDER BY julianday(started_at) ASC,id ASC LIMIT 1").first();
     if (!current || current.assignment_status!=="pending" || current.assigned_employee_id!==session.employeeId) return json({error:"مفيش دور مخصص ليك حاليًا"},403);
     const reassigned=current.employee_id!==current.assigned_employee_id;
     const accepted=await env.DB.prepare("UPDATE shifts SET employee_id=assigned_employee_id,request_id=CASE WHEN employee_id<>assigned_employee_id THEN NULL ELSE request_id END,assigned_employee_id=NULL,assignment_status='none',accepted_at=CURRENT_TIMESTAMP WHERE id=? AND assignment_status='pending' AND assigned_employee_id=? AND resolved_at IS NULL AND received_at IS NULL").bind(current.id,session.employeeId).run();
@@ -804,7 +804,7 @@ async function handleApi(request, env) {
     if (!employeeOnly()) return json({error:"يلزم تسجيل دخول الموظف"},401);
     const eligibility=await env.DB.prepare("SELECT active,frozen FROM employees WHERE id=?").bind(session.employeeId).first();
     if (!eligibility || !eligibility.active || eligibility.frozen) return json({error:"حسابك متوقف أو مجمد حاليًا؛ راجع الأدمن"},403);
-    const current=await env.DB.prepare("SELECT id,employee_id,assigned_employee_id,assignment_status FROM shifts WHERE resolved_at IS NULL AND received_at IS NULL ORDER BY started_at ASC,id ASC LIMIT 1").first();
+    const current=await env.DB.prepare("SELECT id,employee_id,assigned_employee_id,assignment_status FROM shifts WHERE resolved_at IS NULL AND received_at IS NULL ORDER BY julianday(started_at) ASC,id ASC LIMIT 1").first();
     if (!current || (current.assigned_employee_id && current.assignment_status==="pending") || (current.assigned_employee_id||current.employee_id)!==session.employeeId) return json({error:"مش دورك الحالي أو لم تؤكد التخصيص بعد"},403);
     const updated=await env.DB.prepare("UPDATE shifts SET received_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND received_at IS NULL AND resolved_at IS NULL").bind(current.id).run();
     if (!updated.meta.changes) return json({error:"تم استلام العميل بالفعل"},409);
