@@ -93,8 +93,9 @@ async function ensureActiveDay(db) {
   }
   if (active.day_key === day) return;
   await db.batch([
-    db.prepare("UPDATE shifts SET result='skipped',resolved_at=CURRENT_TIMESTAMP WHERE resolved_at IS NULL AND received_at IS NULL"),
+    db.prepare("UPDATE shifts SET result='skipped',resolved_at=CURRENT_TIMESTAMP WHERE resolved_at IS NULL"),
     db.prepare("UPDATE turn_requests SET status='cancelled',reviewed_at=CURRENT_TIMESTAMP WHERE status IN ('pending','approved')"),
+    db.prepare("DELETE FROM employee_presence"),
     db.prepare("UPDATE active_day SET day_key=?,started_at=CURRENT_TIMESTAMP,started_by='system' WHERE id=1 AND day_key<>?").bind(day,day)
   ]);
 }
@@ -269,6 +270,9 @@ async function handleApi(request, env) {
   if (session?.role === "admin") {
     const activeDay = await env.DB.prepare("SELECT day_key,started_at FROM active_day WHERE id=1").first();
     if (!activeDay || session.dayKey !== cairoDay() || session.dayStartedAt !== activeDay.started_at) session = null;
+  } else if (session?.role === "employee" && session.dayKey !== cairoDay()) {
+    // Employee sessions are valid for one Cairo business day only.
+    session = null;
   }
   const adminOnly = () => session?.role === "admin";
   const employeeOnly = () => session?.role === "employee";
@@ -428,9 +432,9 @@ async function handleApi(request, env) {
     const pendingClient=await env.DB.prepare("SELECT id FROM shifts WHERE COALESCE(assigned_employee_id,employee_id)=? AND received_at IS NOT NULL AND resolved_at IS NULL LIMIT 1").bind(employeeId).first();
     if (pendingClient) return json({error:"لازم تسجل نتيجة العميل الحالي قبل طلب دور جديد"},409);
     const existing = await env.DB.prepare("SELECT r.id,r.status FROM turn_requests r WHERE r.employee_id=? AND (r.status='pending' OR (r.status='approved' AND EXISTS(SELECT 1 FROM shifts s WHERE s.request_id=r.id AND s.resolved_at IS NULL))) ORDER BY r.id DESC LIMIT 1").bind(employeeId).first();
-    if (existing) { const token=await makeSession({role:"employee",employeeId},env.SESSION_SECRET); await touchEmployeePresence(env.DB,employeeId); return json({ok:true,pending:existing.status==="pending",alreadyQueued:existing.status==="approved"},200,{"set-cookie":setCookie(token)}); }
+    if (existing) { const token=await makeSession({role:"employee",employeeId,dayKey:cairoDay()},env.SESSION_SECRET); await touchEmployeePresence(env.DB,employeeId); return json({ok:true,pending:existing.status==="pending",alreadyQueued:existing.status==="approved"},200,{"set-cookie":setCookie(token)}); }
     const result = await env.DB.prepare("INSERT INTO turn_requests(employee_id) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM turn_requests r WHERE r.employee_id=? AND (r.status='pending' OR (r.status='approved' AND EXISTS(SELECT 1 FROM shifts s WHERE s.request_id=r.id AND s.resolved_at IS NULL))))").bind(employeeId,employeeId).run();
-    const token = await makeSession({ role: "employee", employeeId }, env.SESSION_SECRET);
+    const token = await makeSession({ role: "employee", employeeId, dayKey: cairoDay() }, env.SESSION_SECRET);
     await touchEmployeePresence(env.DB,employeeId);
     if (!result.meta.changes) {
       const duplicate = await env.DB.prepare("SELECT id,status FROM turn_requests WHERE employee_id=? AND (status='pending' OR (status='approved' AND EXISTS(SELECT 1 FROM shifts s WHERE s.request_id=turn_requests.id AND s.resolved_at IS NULL))) ORDER BY id DESC LIMIT 1").bind(employeeId).first();
@@ -712,6 +716,17 @@ function withSecurityHeaders(response) {
 }
 
 export default {
+  async scheduled(controller, env, ctx) {
+    // Cloudflare invokes this hourly; perform the rollover only at 00:00 Africa/Cairo.
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+    }).formatToParts(new Date(controller.scheduledTime || Date.now()));
+    const hour = Number(parts.find(p => p.type === "hour")?.value);
+    const minute = Number(parts.find(p => p.type === "minute")?.value);
+    if (hour !== 0 || minute !== 0) return;
+    await ensureSeed(env.DB);
+    await ensureActiveDay(env.DB);
+  },
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/api/")) {
