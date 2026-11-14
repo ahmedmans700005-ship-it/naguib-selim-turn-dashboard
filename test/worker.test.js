@@ -93,6 +93,22 @@ test("employee sessions cannot read admin archive or audit data", async () => {
   assert.equal(employeeState.data.audit, undefined);
 });
 
+test("employee state hides another employee's current turn and the attendance total", async () => {
+  const { call } = await setup();
+  const roster = (await call("/api/state")).data.employees;
+  const first = await call("/api/employee/request", { method: "POST", body: { employeeId: roster[0].id } });
+  const second = await call("/api/employee/request", { method: "POST", body: { employeeId: roster[1].id } });
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const pending = (await call("/api/state", { cookie: admin.cookie })).data.pending;
+  for (const request of pending) await call("/api/admin/approve", { method: "POST", body: { requestId: request.id }, cookie: admin.cookie });
+  const firstState = await call("/api/state", { cookie: first.cookie });
+  const secondState = await call("/api/state", { cookie: second.cookie });
+  assert.equal(firstState.data.current?.employee_id, roster[0].id);
+  assert.equal(secondState.data.current, null);
+  assert.equal(secondState.data.onlineCount, 0);
+  assert.equal(secondState.data.employees.length, 1);
+});
+
 test("admin can read the daily archive and audit log", async () => {
   const { call } = await setup();
   const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
