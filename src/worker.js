@@ -148,6 +148,8 @@ async function state(db, session) {
   await ensureEmployeePresence(db);
   if (session?.role === "employee") await touchEmployeePresence(db, session.employeeId);
   await ensureEmployeeProfiles(db);
+  // Rebuild the first eligible turn after a day reset or test-data cleanup.
+  await ensureCurrentTurn(db);
   const employeeSql = session?.role === "admin"
     ? "SELECT e.id,e.name,e.sort_order,e.turns,e.active,e.frozen,(SELECT s.id FROM shifts s WHERE COALESCE(s.assigned_employee_id,s.employee_id)=e.id AND s.received_at IS NOT NULL AND s.resolved_at IS NULL ORDER BY s.received_at DESC,s.id DESC LIMIT 1) AS pending_client_shift_id FROM employees e ORDER BY CASE WHEN EXISTS(SELECT 1 FROM shifts q WHERE COALESCE(q.assigned_employee_id,q.employee_id)=e.id AND q.resolved_at IS NULL AND q.received_at IS NULL) THEN 0 ELSE 1 END,(SELECT MIN(q.started_at) FROM shifts q WHERE COALESCE(q.assigned_employee_id,q.employee_id)=e.id AND q.resolved_at IS NULL AND q.received_at IS NULL),e.sort_order,e.id"
     : session?.role === "employee"
@@ -563,8 +565,8 @@ async function handleApi(request, env) {
   }
 
   if (request.method === "POST" && path === "/api/logout") {
-    if (employeeOnly()) return json({error:"تسجيل دوامك محفوظ حتى منتصف الليل؛ مش محتاج تفضل فاتح التطبيق."},409);
-    return json({ok:true},200,{"set-cookie":clearCookie});
+    // Logging out clears only the browser session; attendance and queued turns remain intact.
+    return json({ok:true,message:"تم تسجيل الخروج مع الاحتفاظ بالحضور والدور."},200,{"set-cookie":clearCookie});
   }
 
   if (request.method === "POST" && path.startsWith("/api/admin/")) {
@@ -652,6 +654,7 @@ async function handleApi(request, env) {
         env.DB.prepare("UPDATE turn_requests SET status='cancelled',reviewed_at=CURRENT_TIMESTAMP WHERE status IN ('pending','approved')"),
         env.DB.prepare("UPDATE active_day SET day_key=?,started_at=CURRENT_TIMESTAMP,started_by='admin' WHERE id=1").bind(day)
       ]);
+      await ensureCurrentTurn(env.DB);
       await audit(env.DB,"admin","day_started",day);
       return json({ok:true,day});
     }
@@ -732,6 +735,8 @@ async function handleApi(request, env) {
         env.DB.prepare("UPDATE active_day SET day_key=?,started_at=CURRENT_TIMESTAMP,started_by='admin' WHERE id=1").bind(cairoDay()),
         env.DB.prepare("DELETE FROM audit_log")
       ]);
+      // Keep today's attendance sessions, and immediately seed the first eligible turn.
+      await ensureCurrentTurn(env.DB);
       return json({ok:true,message:"تم مسح أرشيف التجارب وتصفير العدادات"});
     }
     if (path === "/api/admin/reset-turns") {
