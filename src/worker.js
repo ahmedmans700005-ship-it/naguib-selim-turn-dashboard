@@ -308,6 +308,10 @@ async function pushToRecipient(db, env, role, employeeId, title, message, tag) {
   }
 }
 
+async function pushNextQueuedEmployee(db,env) {
+  const current=await db.prepare("SELECT COALESCE(assigned_employee_id,employee_id) AS employee_id FROM shifts WHERE resolved_at IS NULL AND received_at IS NULL ORDER BY started_at ASC,id ASC LIMIT 1").first();
+  if(current) await pushToRecipient(db,env,"employee",current.employee_id,"دورك جه يا بطل","الدور بقى عليك الآن. افتح البورد واستلم العميل.","your-turn");
+}
 async function handleApi(request, env) {
   // Accept the previously created misspelled secret as a compatibility fallback.
   const adminPassword = env.ADMIN_PASSWORD || env.DMIN_PASSWORD;
@@ -596,6 +600,7 @@ async function handleApi(request, env) {
       const max=await env.DB.prepare("SELECT COALESCE(MAX(sort_order),0)+1 AS n FROM employees").first();
       await env.DB.prepare("UPDATE employees SET sort_order=? WHERE id=?").bind(max.n,current.employee_id).run();
       await audit(env.DB,"admin","advance_turn",current.id);
+       await pushNextQueuedEmployee(env.DB,env);
       return json({ok:true});
     }
     if (path === "/api/admin/review-approval") {
@@ -627,6 +632,7 @@ async function handleApi(request, env) {
       await env.DB.prepare("UPDATE employees SET turns=turns+1,sort_order=(SELECT COALESCE(MAX(sort_order),0)+1 FROM employees) WHERE id=?").bind(client.employee_id).run();
       if(client.request_id) await env.DB.prepare("INSERT INTO shifts(employee_id,request_id,started_at,day_key) SELECT ?,?,CURRENT_TIMESTAMP,day_key FROM active_day WHERE id=1 AND EXISTS(SELECT 1 FROM turn_requests WHERE id=? AND employee_id=? AND status='approved') AND NOT EXISTS(SELECT 1 FROM shifts p WHERE p.employee_id=? AND p.received_at IS NOT NULL AND p.resolved_at IS NULL)").bind(client.employee_id,client.request_id,client.request_id,client.employee_id,client.employee_id).run();
       await audit(env.DB,"admin","resolve_client",result+":"+shiftId+":"+client.employee_id);
+       await pushNextQueuedEmployee(env.DB,env);
       return json({ok:true});
     }
     if (path === "/api/admin/resolve") {
@@ -643,6 +649,7 @@ async function handleApi(request, env) {
       const max = await env.DB.prepare("SELECT COALESCE(MAX(sort_order),0)+1 AS n FROM employees").first();
       await env.DB.prepare("UPDATE employees SET sort_order=? WHERE id=?").bind(max.n, current.employee_id).run();
       await audit(env.DB, "admin", "resolve", result + ":" + current.id);
+       await pushNextQueuedEmployee(env.DB,env);
       return json({ ok: true });
     }
     if (path === "/api/admin/employee") {
@@ -704,7 +711,11 @@ async function handleApi(request, env) {
       const expected = existing.results.map(x => x.id).sort((a,b)=>a-b);
       const supplied = input.ids.map(Number).sort((a,b)=>a-b);
       if (expected.length !== supplied.length || expected.some((id,i)=>id!==supplied[i])) return json({ error: "قائمة الموظفين اتغيرت؛ حدّث الصفحة وجرب تاني" }, 409);
-      for (let i=0;i<input.ids.length;i++) await env.DB.prepare("UPDATE employees SET sort_order=? WHERE id=?").bind(i,Number(input.ids[i])).run();
+      for (let i=0;i<input.ids.length;i++) {
+        const employeeId=Number(input.ids[i]);
+        await env.DB.prepare("UPDATE employees SET sort_order=? WHERE id=?").bind(i,employeeId).run();
+        await env.DB.prepare("UPDATE shifts SET started_at=datetime('now', '+' || ? || ' seconds') WHERE id=(SELECT id FROM shifts WHERE COALESCE(assigned_employee_id,employee_id)=? AND resolved_at IS NULL AND received_at IS NULL ORDER BY started_at,id LIMIT 1)").bind(i,employeeId).run();
+      }
       await audit(env.DB, "admin", "reorder", input.ids.join(","));
       return json({ ok: true });
     }
@@ -759,6 +770,7 @@ async function handleApi(request, env) {
     const updated=await env.DB.prepare("UPDATE shifts SET received_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND received_at IS NULL AND resolved_at IS NULL").bind(current.id).run();
     if (!updated.meta.changes) return json({error:"تم استلام العميل بالفعل"},409);
     await audit(env.DB,"employee:"+session.employeeId,"receive_client",current.id);
+     await pushNextQueuedEmployee(env.DB,env);
     return json({ok:true});
   }
 
@@ -775,6 +787,7 @@ async function handleApi(request, env) {
     await env.DB.prepare("UPDATE employees SET turns=turns+1,sort_order=(SELECT COALESCE(MAX(sort_order),0)+1 FROM employees) WHERE id=?").bind(current.employee_id).run();
     if(current.request_id) await env.DB.prepare("INSERT INTO shifts(employee_id,request_id,started_at,day_key) SELECT ?,?,CURRENT_TIMESTAMP,day_key FROM active_day WHERE id=1 AND EXISTS(SELECT 1 FROM turn_requests WHERE id=? AND employee_id=? AND status='approved') AND NOT EXISTS(SELECT 1 FROM shifts p WHERE p.employee_id=? AND p.received_at IS NOT NULL AND p.resolved_at IS NULL)").bind(current.employee_id,current.request_id,current.request_id,current.employee_id,current.employee_id).run();
     await audit(env.DB,"employee:"+session.employeeId,"finish_turn",input.result+":"+current.id);
+     await pushNextQueuedEmployee(env.DB,env);
     return json({ ok: true });
   }
 
