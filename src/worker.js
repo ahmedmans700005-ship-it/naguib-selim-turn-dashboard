@@ -119,6 +119,7 @@ async function ensureEmployeePresence(db) {
 }
 
 async function touchEmployeePresence(db, employeeId) {
+  await ensureEmployeePresence(db);
   await db.prepare("INSERT INTO employee_presence(employee_id,last_seen) VALUES(?,?) ON CONFLICT(employee_id) DO UPDATE SET last_seen=excluded.last_seen").bind(employeeId,Date.now()).run();
 }
 
