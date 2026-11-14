@@ -5,10 +5,10 @@ import { DatabaseSync } from "node:sqlite";
 import worker from "../src/worker.js";
 
 const RealDate = globalThis.Date;
-const fixedNow = RealDate.parse("2026-11-14T10:00:00.000Z"); // noon in Cairo
+let testNow = RealDate.parse("2026-11-14T10:00:00.000Z"); // noon in Cairo
 globalThis.Date = class extends RealDate {
-  constructor(...args) { super(...(args.length ? args : [fixedNow])); }
-  static now() { return fixedNow; }
+  constructor(...args) { super(...(args.length ? args : [testNow])); }
+  static now() { return testNow; }
 };
 
 function makeDb() {
@@ -25,7 +25,7 @@ function makeDb() {
           return { meta: { changes: Number(result.changes), last_row_id: Number(result.lastInsertRowid) } };
         },
         first() { return raw.prepare(sql).get(...values) || null; },
-        all() { return { results: raw.prepare(sql).all(...values) }; }
+        async all() { return { results: raw.prepare(sql).all(...values) }; }
       };
     },
     batch(statements) {
@@ -82,6 +82,13 @@ test("employee sessions cannot read admin archive or audit data", async () => {
   assert.equal(employeeState.data.audit, undefined);
 });
 
+test("admin can read the daily archive and audit log", async () => {
+  const { call } = await setup();
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  assert.equal((await call("/api/admin/archive?period=day&date=2026-11-14", { cookie: admin.cookie })).response.status, 200);
+  assert.equal((await call("/api/admin/audit", { cookie: admin.cookie })).response.status, 200);
+});
+
 test("concurrent approval creates one queued turn, and finish counts it once", async () => {
   const { db, call } = await setup();
   const employeeId = (await call("/api/state")).data.employees[0].id;
@@ -103,6 +110,26 @@ test("concurrent approval creates one queued turn, and finish counts it once", a
   assert.equal(finished.response.status, 200);
   assert.equal(db.raw.prepare("SELECT turns FROM employees WHERE id=?").get(employeeId).turns, 1);
   assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM shifts WHERE result='success'").get().n, 1);
+});
+
+test("the next employee gets the turn while the first employee is with a client", async () => {
+  const { db, call } = await setup();
+  const employees = (await call("/api/state")).data.employees.slice(0, 2);
+  const first = await call("/api/employee/request", { method: "POST", body: { employeeId: employees[0].id } });
+  const second = await call("/api/employee/request", { method: "POST", body: { employeeId: employees[1].id } });
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const pending = (await call("/api/state", { cookie: admin.cookie })).data.pending;
+  for (const request of pending) await call("/api/admin/approve", { method: "POST", body: { requestId: request.id }, cookie: admin.cookie });
+  const received = await call("/api/employee/receive-turn", { method: "POST", cookie: first.cookie });
+  assert.equal(received.response.status, 200);
+  const current = await call("/api/state", { cookie: admin.cookie });
+  assert.equal(current.data.current.employee_id, employees[1].id);
+  assert.equal(current.data.clientDecisionsPending[0].employee_id, employees[0].id);
+  db.raw.prepare("UPDATE shifts SET received_at='2026-11-14T09:00:00.000Z' WHERE COALESCE(assigned_employee_id,employee_id)=? AND resolved_at IS NULL AND received_at IS NOT NULL").run(employees[0].id);
+  const finish = await call("/api/employee/finish", { method: "POST", body: { result: "failed" }, cookie: first.cookie });
+  assert.equal(finish.response.status, 200);
+  assert.equal(db.raw.prepare("SELECT turns FROM employees WHERE id=?").get(employees[0].id).turns, 1);
+  assert.equal((await call("/api/state", { cookie: admin.cookie })).data.current.employee_id, employees[1].id);
 });
 
 test("a pending employee request cannot auto-enter the turn queue before approval", async () => {
@@ -197,5 +224,26 @@ test("admin skip advances without incrementing the skipped employee counter", as
   assert.equal(db.raw.prepare("SELECT turns FROM employees WHERE id=?").get(employeeId).turns, 0);
   assert.equal(db.raw.prepare("SELECT result FROM shifts WHERE request_id=?").get(requestId).result, "skipped");
   assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM shifts WHERE resolved_at IS NULL AND received_at IS NULL").get().n, 1);
+});
+
+test("the Cairo date rollover closes open turns but preserves attendance history", async () => {
+  const { db, call } = await setup();
+  const employeeId = (await call("/api/state")).data.employees[0].id;
+  const employee = await call("/api/employee/request", { method: "POST", body: { employeeId } });
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const requestId = (await call("/api/state", { cookie: admin.cookie })).data.pending[0].id;
+  await call("/api/admin/approve", { method: "POST", body: { requestId }, cookie: admin.cookie });
+  try {
+    testNow = RealDate.parse("2026-11-15T22:00:00.000Z"); // midnight in Cairo on Nov 16
+    const state = await call("/api/state", { cookie: employee.cookie });
+    assert.equal(db.raw.prepare("SELECT day_key FROM active_day WHERE id=1").get().day_key, "2026-11-16");
+    assert.equal(state.data.session, null);
+    assert.equal(db.raw.prepare("SELECT result FROM shifts WHERE request_id=?").get(requestId).result, "skipped");
+    assert.equal(db.raw.prepare("SELECT status FROM turn_requests WHERE id=?").get(requestId).status, "cancelled");
+    assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM employee_day_sessions WHERE employee_id=?").get(employeeId).n, 1);
+    const workerSource = await readFile(new URL("../src/worker.js", import.meta.url), "utf8");
+    assert.match(workerSource, /باي باي يا بطل 👋/);
+    assert.match(workerSource, /اليوم انتهى\.\. نشوفك بكرة تاني!/);
+  } finally { testNow = RealDate.parse("2026-11-14T10:00:00.000Z"); }
 });
 
