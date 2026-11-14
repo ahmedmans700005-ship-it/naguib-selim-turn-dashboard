@@ -436,6 +436,19 @@ $('countCurrent').onclick=async()=>{if(!confirm('تأكيد استلام الم�
 $('skipCurrent').onclick=async()=>{if(!confirm('تخطي الدور الحالي بدون احتسابه؟'))return;const button=$('skipCurrent');if(button.disabled)return;button.disabled=true;notice('جاري تنفيذ التخطي...',18000);try{await api('/api/admin/resolve',{result:'skipped'});notice('تم تخطي الدور بنجاح');await refresh()}catch(e){notice(e.message,12000)}finally{button.disabled=false}};
 $('win').onclick=()=>finish('success');$('loss').onclick=()=>finish('failed');
 async function finish(result){try{await api('/api/employee/finish',{result});notice(result==='success'?'مبروك الصفقة! شغل ممتاز يا بطل 🥳':'ولا يهمك، كل عميل فرصة جديدة.. شد حيلك 💪');await refresh()}catch(e){notice(e.message)}}
+// Central click dispatcher: keep every dashboard button operational after responsive layout moves or re-renders its DOM.
+document.addEventListener('click',event=>{
+ const button=event.target?.closest?.('button');if(!button)return;
+ let owner=button;
+ while(owner&&owner!==document){
+  if(typeof owner.onclick==='function'){
+   event.stopImmediatePropagation();
+   try{owner.onclick.call(owner,event)}catch(error){notice(error?.message||'تعذر تنفيذ الزر')}
+   return;
+  }
+  owner=owner.parentElement;
+ }
+},true);
 setupProLayout();refresh();timer=setInterval(()=>{if(!document.hidden)refresh()},5000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 </script>
 </body></html>
