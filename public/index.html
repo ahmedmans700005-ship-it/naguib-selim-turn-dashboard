@@ -241,7 +241,16 @@ button.danger{background:linear-gradient(110deg,#d93e50,#ef6470);color:#fff;box-
 <div class="stack"><button id="reset" class="secondary">تصفير كل العدادات</button><button id="logout" class="danger">خروج</button></div></div></section>
 </main>
 <script>
-if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));}
+/* Surface startup/runtime failures instead of leaving every control apparently dead. */
+window.addEventListener('error',event=>{
+ const box=document.getElementById('notice');
+ if(box){box.textContent='خطأ في تشغيل الواجهة: '+(event.message||'خطأ JavaScript');box.style.display='block';}
+});
+window.addEventListener('unhandledrejection',event=>{
+ const box=document.getElementById('notice');
+ if(box){const reason=event.reason;box.textContent='تعذر تنفيذ العملية: '+(reason?.message||String(reason||'خطأ غير معروف'));box.style.display='block';}
+});
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).catch(()=>{}));}
 
 const $=id=>document.getElementById(id);let snapshot=null;
 function setupProLayout(){
