@@ -172,6 +172,42 @@ button{border-radius:10px}
 .target-admin-meta span{background:#f1f6fd;border:1px solid #e0eaf7;border-radius:10px;padding:8px 11px;color:#36577f;font-size:11px}
 @media(max-width:600px){.target-metric-grid{grid-template-columns:1fr 1fr;gap:8px}.target-metric{padding:10px}.target-metric-total{font-size:16px}.target-metric-split{gap:5px}.target-metric-split>div{padding:6px}.target-metric-split b{font-size:11px}.target-progress{grid-column:1/-1}.target-panel-heading{align-items:flex-start}.target-admin-panel{padding:12px}}
 
+
+/* CLEAR ACTION HIERARCHY + TARGET SHORTCUT */
+.pro-sidebar{position:sticky;top:0;height:calc(100vh - 88px);align-self:start;overflow-y:auto}
+.pro-nav{min-height:48px;position:relative}
+.pro-nav .nav-ico{flex:0 0 25px}
+.pro-target-nav{margin-top:8px;background:linear-gradient(105deg,#1769e8,#2b86f6)!important;color:#fff!important;border-color:#69a5ff55!important;box-shadow:0 8px 18px #1264d833!important}
+.pro-target-nav:hover,.pro-target-nav.active{background:linear-gradient(105deg,#0e57c4,#247df0)!important;border-color:#ffffff40!important}
+.pro-main{scroll-margin-top:18px}
+.pro-workspace .card,.target-admin-panel,#admin{scroll-margin-top:20px}
+button{min-height:43px;padding:10px 16px;border-radius:11px;font-weight:800;letter-spacing:0;box-shadow:0 4px 11px #1769e81c}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #82b7ff;outline-offset:2px}
+button.secondary{background:#edf4ff;color:#1456a8;border:1px solid #d4e4fb;box-shadow:0 2px 6px #174d8d0b}
+button.secondary:hover{background:#e2efff;border-color:#a9cafa}
+button.danger{background:linear-gradient(110deg,#d93e50,#ef6470);color:#fff;box-shadow:0 5px 13px #e84d5b26}
+.stack{align-items:stretch;gap:10px}
+.stack>button{min-width:130px}
+#admin .stack{margin:14px 0}
+#admin h2{margin:24px 0 12px;padding:13px 14px;background:#f3f7fe;border:1px solid #e4edf9;border-radius:11px;border-top:1px solid #e4edf9}
+#adminPanel>.stack:first-child{padding:14px;background:#f8fbff;border:1px solid #e3edf9;border-radius:13px}
+#adminTargets{padding:4px 0 12px}
+.target-admin-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;background:linear-gradient(110deg,#0c3b82,#1769e8)!important;color:#fff!important;box-shadow:0 7px 18px #1769e82b!important}
+#refreshAdminTargets{white-space:nowrap}
+#currentAdmin button,#employeeTurnActions button{min-width:145px}
+.icon-actions{gap:7px}
+.icon-actions button{box-shadow:none;border:1px solid #dce7f5}
+.pro-welcome{scroll-margin-top:18px}
+@media(max-width:760px){
+ .pro-sidebar{position:sticky;top:auto;bottom:0;height:auto;overflow:visible}
+ .pro-target-nav{margin-top:0}
+ .pro-nav{min-height:52px}
+ .stack>button{min-width:0}
+ #admin h2{margin:18px 0 10px;padding:11px}
+ #adminTargets .target-panel-heading{flex-direction:column;align-items:stretch}
+ #refreshAdminTargets{width:100%}
+}
+
 </style>
 </head>
 <body>
@@ -198,7 +234,7 @@ function setupProLayout(){
  const toggle=$('adminToggle');header.innerHTML='';header.append(brand,toggle);
  const shell=document.createElement('div');shell.className='pro-shell';
  const side=document.createElement('aside');side.className='pro-sidebar';
- side.innerHTML='<div class="pro-side-title">القائمة الرئيسية</div><button class="pro-nav active" data-go="top"><span class="nav-ico">⌂</span>الرئيسية</button><button class="pro-nav" data-go="employeesCard"><span class="nav-ico">♟</span>الموظفون</button><button class="pro-nav" data-go="currentCard"><span class="nav-ico">★</span>الأدوار</button><button class="pro-nav" data-go="admin"><span class="nav-ico">▤</span>الأرشيف والإدارة</button><div class="pro-sidebar-foot">نظام توزيع الأدوار<br>واجهة احترافية · آمنة · متوافقة مع الموبايل</div>';
+ side.innerHTML='<div class="pro-side-title">القائمة الرئيسية</div><button class="pro-nav active" data-go="top"><span class="nav-ico">⌂</span>الرئيسية</button><button class="pro-nav" data-go="employeesCard"><span class="nav-ico">♟</span>الموظفون</button><button class="pro-nav" data-go="currentCard"><span class="nav-ico">★</span>الأدوار</button><button class="pro-nav" data-go="admin"><span class="nav-ico">▤</span>لوحة الإدارة</button><button class="pro-nav pro-target-nav hidden" data-go="targets"><span class="nav-ico">🎯</span>لوحة التارجت</button><div class="pro-sidebar-foot">نظام توزيع الأدوار<br>واجهة احترافية · آمنة · متوافقة مع الموبايل</div>';
  const content=document.createElement('div');content.className='pro-main';
  const welcome=document.createElement('div');welcome.className='pro-welcome';welcome.innerHTML='<div><h2>لوحة التحكم الرئيسية</h2><p>متابعة حركة الدور والموظفين لحظة بلحظة</p></div><div class="muted" id="proDate"></div>';
  const stats=document.createElement('section');stats.className='pro-stats';stats.id='proStats';
@@ -211,12 +247,13 @@ function setupProLayout(){
  const activity=document.createElement('section');activity.className='card pro-activity';activity.innerHTML='<h2>⚡ آخر التحديثات</h2><div class="muted">يتم تحديث بيانات الدور والموظفين تلقائيًا كل عدة ثوانٍ.</div><div class="row"><span>حالة النظام</span><b style="color:#15945c">● متصل</b></div><div class="row"><span>تحديث البيانات</span><b>تلقائي</b></div>';workspace.append(activity);
  if(adminPanel)workspace.append(adminPanel);
  content.append(welcome,stats,workspace);shell.append(side,content);header.after(shell);main.remove();
- side.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;side.querySelectorAll('.pro-nav').forEach(x=>x.classList.toggle('active',x===b));const target=b.dataset.go==='top'?welcome:$(b.dataset.go);target?.scrollIntoView({behavior:'smooth',block:'start'});if(b.dataset.go==='admin'&&!admin&&!adminOpen){adminOpen=true;$('admin').classList.remove('hidden');$('adminToggle').textContent='إخفاء الدخول';}});
+ side.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;side.querySelectorAll('.pro-nav').forEach(x=>x.classList.toggle('active',x===b));if(b.dataset.go==='targets'){const panel=$('adminTargetsPanel'),toggle=$('adminTargetsToggle');if(panel?.classList.contains('hidden')){panel.classList.remove('hidden');if(toggle)toggle.textContent='إخفاء لوحة التارجت';loadTargets();} $('adminTargets')?.scrollIntoView({behavior:'smooth',block:'start'});return;}const target=b.dataset.go==='top'?welcome:$(b.dataset.go);target?.scrollIntoView({behavior:'smooth',block:'start'});if(b.dataset.go==='admin'&&!admin&&!adminOpen){adminOpen=true;$('admin').classList.remove('hidden');$('adminToggle').textContent='إخفاء الدخول';}});
  $('proDate').textContent=new Intl.DateTimeFormat('ar-EG',{weekday:'long',day:'numeric',month:'long'}).format(new Date());
 }
 function updateProStats(s){
  if(!$('statEmployees'))return;
  $('proStats').classList.toggle('hidden',!admin);
+ const targetNav=document.querySelector('.pro-target-nav');if(targetNav)targetNav.classList.toggle('hidden',!admin);
  $('statEmployees').textContent=(s.employees||[]).filter(e=>e.active).length;
  $('statPending').textContent=(s.pending||[]).length;
  $('statCurrent').textContent=s.current?'1':'0';
