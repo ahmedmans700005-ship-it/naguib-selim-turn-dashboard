@@ -151,7 +151,9 @@ async function state(db, session) {
   const clientDecisionsPending = session?.role === "admin" ? await db.prepare("SELECT s.id AS shift_id,COALESCE(s.assigned_employee_id,s.employee_id) AS employee_id,e.name,s.received_at,s.started_at FROM shifts s JOIN employees e ON e.id=COALESCE(s.assigned_employee_id,s.employee_id) WHERE s.received_at IS NOT NULL AND s.resolved_at IS NULL ORDER BY s.received_at ASC,s.id ASC").all() : null;
   const notifications = session?.role === "admin"
     ? await db.prepare("SELECT id,message,created_at,read_at FROM notifications WHERE recipient_role='admin' ORDER BY id DESC LIMIT 20").all()
-    : null;
+    : session?.role === "employee"
+      ? await db.prepare("SELECT id,message,created_at,read_at FROM notifications WHERE recipient_role='employee' AND recipient_employee_id=? ORDER BY id DESC LIMIT 20").bind(session.employeeId).all()
+      : null;
   const onlineSince=Date.now()-45000;
   const onlineCountRow=await db.prepare("SELECT COUNT(DISTINCT p.employee_id) AS n FROM employee_presence p JOIN employees e ON e.id=p.employee_id WHERE p.last_seen>? AND e.active=1 AND e.frozen=0").bind(onlineSince).first();
   const presence = session?.role === "admin"
