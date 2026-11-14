@@ -469,18 +469,21 @@ async function handleApi(request, env) {
     }
     if (path === "/api/admin/assign") {
       const employeeId=Number(input.employeeId);
+      if(!Number.isSafeInteger(employeeId))return json({error:"اختار موظفًا صحيحًا"},400);
       const employee=await env.DB.prepare("SELECT id,active,frozen FROM employees WHERE id=?").bind(employeeId).first();
       const pendingClient=await env.DB.prepare("SELECT id FROM shifts WHERE COALESCE(assigned_employee_id,employee_id)=? AND received_at IS NOT NULL AND resolved_at IS NULL LIMIT 1").bind(employeeId).first();
-      const current=await env.DB.prepare("SELECT id FROM shifts WHERE resolved_at IS NULL AND received_at IS NULL ORDER BY started_at ASC,id ASC LIMIT 1").first();
+      const current=await env.DB.prepare("SELECT id,employee_id,request_id FROM shifts WHERE resolved_at IS NULL AND received_at IS NULL ORDER BY started_at ASC,id ASC LIMIT 1").first();
       if (!employee || !employee.active || employee.frozen) return json({error:"الموظف غير متاح للتخصيص"},409);
       if (pendingClient) return json({error:"الموظف عنده عميل سابق لازم يسجل نتيجته الأول"},409);
       if (!current) return json({error:"مفيش دور مفتوح لتخصيصه"},409);
       const otherQueued=await env.DB.prepare("SELECT id FROM shifts WHERE COALESCE(assigned_employee_id,employee_id)=? AND resolved_at IS NULL AND received_at IS NULL AND id<>? LIMIT 1").bind(employeeId,current.id).first();
       if (otherQueued) return json({error:"الموظف عنده دور منتظر بالفعل؛ اختار موظفًا آخر أو انتظر دوره"},409);
-      const assigned=await env.DB.prepare("UPDATE shifts SET assigned_employee_id=?,assignment_status='pending',assigned_at=CURRENT_TIMESTAMP,accepted_at=NULL WHERE id=? AND resolved_at IS NULL AND received_at IS NULL AND assignment_status='none'").bind(employeeId,current.id).run();
-      if(!assigned.meta.changes)return json({error:"الدور اتغير أو اتخصص بالفعل؛ حدّث الصفحة"},409);
+      const assigned=await env.DB.prepare("UPDATE shifts SET employee_id=?,request_id=CASE WHEN employee_id<>? THEN NULL ELSE request_id END,assigned_employee_id=NULL,assignment_status='none',assigned_at=CURRENT_TIMESTAMP,accepted_at=CURRENT_TIMESTAMP WHERE id=? AND resolved_at IS NULL AND received_at IS NULL").bind(employeeId,employeeId,current.id).run();
+      if(!assigned.meta.changes)return json({error:"الدور اتغير أثناء التخصيص؛ حدّث الصفحة وحاول تاني"},409);
+      if(current.employee_id!==employeeId && current.request_id) await env.DB.prepare("UPDATE turn_requests SET status='cancelled',reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='approved'").bind(current.request_id).run();
+      await env.DB.prepare("INSERT INTO notifications(recipient_role,recipient_employee_id,message) VALUES('employee',?,?)").bind(employeeId,"تم تخصيص الدور الحالي لك. افتح البورد لاستلام العميل").run();
       await audit(env.DB,"admin","assign_turn",employeeId+":"+current.id);
-      return json({ok:true});
+      return json({ok:true,employeeId,shiftId:current.id});
     }
     if (path === "/api/admin/cancel-assignment") {
       const current=await env.DB.prepare("SELECT id FROM shifts WHERE resolved_at IS NULL AND received_at IS NULL AND assignment_status='pending' ORDER BY started_at ASC,id ASC LIMIT 1").first();
