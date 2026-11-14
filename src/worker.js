@@ -769,7 +769,9 @@ async function handleApi(request, env) {
     const updated=await env.DB.prepare("UPDATE shifts SET received_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND received_at IS NULL AND resolved_at IS NULL").bind(current.id).run();
     if (!updated.meta.changes) return json({error:"تم استلام العميل بالفعل"},409);
     await audit(env.DB,"employee:"+session.employeeId,"receive_client",current.id);
-     await pushNextQueuedEmployee(env.DB,env);
+    const employee=await env.DB.prepare("SELECT name FROM employees WHERE id=?").bind(session.employeeId).first();
+    await pushToRecipient(env.DB,env,"employee",session.employeeId,"👻😎 عمّك الشبح بيقولك","العميل وصل يا "+(employee?.name||"يا بطل")+"! افتح البورد وشوف المفاجأة 😂","client-"+current.id);
+    await pushNextQueuedEmployee(env.DB,env);
     return json({ok:true});
   }
 
