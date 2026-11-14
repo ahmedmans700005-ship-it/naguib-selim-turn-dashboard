@@ -188,21 +188,7 @@ async function state(db, session) {
 }
 
 
-const TARGETS_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRBMW7PuAbngO76gc_GX33CRdqzLtsE-xDd4ry162raT34RNWfm5BBFn7t6cGCmkg/pub?output=csv";
 let targetsCache = { at: 0, value: null };
-function parseCsvRows(text) {
-  const rows=[]; let row=[], cell="", quoted=false;
-  for(let i=0;i<text.length;i++){
-    const c=text[i];
-    if(quoted){ if(c==='"'&&text[i+1]==='"'){cell+='"';i++;} else if(c==='"') quoted=false; else cell+=c; }
-    else if(c==='"') quoted=true;
-    else if(c===","){row.push(cell);cell="";}
-    else if(c==="\n"){row.push(cell.replace(/\r$/,""));rows.push(row);row=[];cell="";}
-    else cell+=c;
-  }
-  if(cell.length||row.length){row.push(cell.replace(/\r$/,""));rows.push(row);}
-  return rows;
-}
 function targetNumber(value) {
   const s=String(value??"").replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[٬،]/g,",").replace(/,/g,"").replace(/[^0-9.%-]/g,"");
   const n=Number(s.replace("%",""));
@@ -231,12 +217,9 @@ async function readTargets(env, force = false) {
     if(!Array.isArray(payload.data) || !payload.data.length) throw new Error("ربط Google Sheets لم يرجع بيانات صحيحة");
     rows=payload.data;
   } else {
-    // Temporary fallback only: remove the public CSV publishing after the private bridge is verified.
-    const response=await fetch(TARGETS_CSV_URL,{headers:{accept:"text/csv"}});
-    if(!response.ok) throw new Error("تعذر قراءة شيت التارجت من Google Sheets");
-    const csv=await response.text();
-    if(!csv || csv.length<30) throw new Error("ملف التارجت المنشور فارغ");
-    rows=parseCsvRows(csv);
+    // Target data may include confidential employee performance metrics. Never
+    // fetch it from a publicly published spreadsheet; require the private bridge.
+    throw new Error("بيانات التارجت غير متاحة؛ يلزم إعداد ربط خاص وآمن");
   }
   const meta=rows[3]||[];
   const employees=[];
@@ -322,7 +305,8 @@ async function pushToRecipient(db, env, role, employeeId, title, message, tag) {
       }
     }));
   } catch(error) {
-    // Push delivery must never undo a successfully recorded turn or notification.
+    // Keep delivery failures visible in Worker logs without logging endpoints or payloads.
+    console.error("Push delivery failed", error?.statusCode || error?.name || "unknown");
   }
 }
 
@@ -382,16 +366,13 @@ async function handleApi(request, env) {
   }
 
   if (request.method === "POST" && path === "/api/employee/restore") {
-    const input=await body(request), employeeId=Number(input.employeeId);
-    if(!Number.isSafeInteger(employeeId)||employeeId<=0) return json({error:"بيانات استعادة الدخول غير صحيحة"},400);
-    const employee=await env.DB.prepare("SELECT id,active,frozen FROM employees WHERE id=?").bind(employeeId).first();
-    if(!employee||!employee.active||employee.frozen) return json({error:"الموظف غير متاح حاليًا"},403);
-    await ensureEmployeePresence(env.DB);
-    const attendance=await env.DB.prepare("SELECT employee_id FROM employee_day_sessions WHERE employee_id=? AND day_key=?").bind(employeeId,cairoDay()).first();
-    if(!attendance) return json({error:"انتهى تسجيل دوامك لليوم؛ اطلب الدخول في يوم العمل الجديد"},403);
-    const token=await makeSession({role:"employee",employeeId,dayKey:cairoDay()},env.SESSION_SECRET);
-    await touchEmployeePresence(env.DB,employeeId);
-    return json({ok:true},200,{"set-cookie":setCookie(token)});
+    // Attendance proves presence, not identity. A public employee ID must never
+    // be sufficient to mint an authenticated session. The HttpOnly cookie is
+    // intentionally persistent for the business day and survives page closure.
+    if (!employeeOnly()) return json({error:"انتهت جلسة الدخول؛ اطلب الدخول من جديد"},401);
+    const input=await body(request);
+    if (Number(input.employeeId)!==session.employeeId) return json({error:"جلسة الموظف غير مطابقة"},403);
+    return json({ok:true});
   }
   if (request.method === "GET" && path === "/api/state") return json(await state(env.DB, session));
   if (request.method === "GET" && path === "/api/targets") return await authorizedTargets(env.DB, session, env, url.searchParams.get("refresh")==="1");
@@ -574,9 +555,11 @@ async function handleApi(request, env) {
       const id = Number(input.requestId);
       const req = await env.DB.prepare("SELECT r.id,r.employee_id,e.active,e.frozen FROM turn_requests r JOIN employees e ON e.id=r.employee_id WHERE r.id=? AND r.status='pending'").bind(id).first();
       if (!req || !req.active || req.frozen) return json({ error: "الطلب لم يعد متاحًا" }, 409);
-      const approved=await env.DB.prepare("UPDATE turn_requests SET status='approved',reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(id).run();
-      if(!approved.meta.changes)return json({error:"الطلب اتراجع بالفعل؛ حدّث الصفحة"},409);
-      await env.DB.prepare("INSERT INTO shifts(employee_id,request_id,started_at,day_key) VALUES(?,?,(SELECT created_at FROM turn_requests WHERE id=?),(SELECT day_key FROM active_day WHERE id=1))").bind(req.employee_id,id,id).run();
+      const approval=await env.DB.batch([
+        env.DB.prepare("UPDATE turn_requests SET status='approved',reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(id),
+        env.DB.prepare("INSERT INTO shifts(employee_id,request_id,started_at,day_key) SELECT r.employee_id,r.id,r.created_at,a.day_key FROM turn_requests r JOIN active_day a ON a.id=1 WHERE r.id=? AND r.status='approved' AND NOT EXISTS(SELECT 1 FROM shifts s WHERE s.request_id=r.id)").bind(id)
+      ]);
+      if(!approval[0]?.meta?.changes)return json({error:"الطلب اتراجع بالفعل؛ حدّث الصفحة"},409);
       await audit(env.DB, "admin", "approve", id);
       await pushToRecipient(env.DB,env,"employee",req.employee_id,"تم قبول طلب دخولك","الأدمن وافق على طلبك. دورك اتضاف للطابور.","turn-approved");
       return json({ ok: true });
@@ -861,9 +844,13 @@ export default {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/api/")) {
       try { return withSecurityHeaders(await handleApi(request, env)); }
-      catch { return withSecurityHeaders(json({ error: "حدث خطأ داخلي أثناء تنفيذ الطلب." }, 500)); }
+      catch(error) {
+        console.error("Worker API request failed", new URL(request.url).pathname, error?.name || "unknown");
+        return withSecurityHeaders(json({ error: "حدث خطأ داخلي أثناء تنفيذ الطلب." }, 500));
+      }
     }
     if (env.ASSETS) return withSecurityHeaders(await env.ASSETS.fetch(request));
     return withSecurityHeaders(new Response("Naguib Selim Turn Dashboard", { status: 200 }));
   }
 };
+
