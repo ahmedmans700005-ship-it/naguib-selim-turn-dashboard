@@ -171,13 +171,27 @@ function targetNumber(value) {
 function targetName(value) {
   return String(value||"").normalize("NFKC").replace(/[\u064B-\u065F\u0670\u0640]/g,"").replace(/\s+/g," ").trim();
 }
-async function readTargets() {
+async function readTargets(env) {
   if(targetsCache.value && Date.now()-targetsCache.at<30000) return targetsCache.value;
-  const response=await fetch(TARGETS_CSV_URL,{headers:{accept:"text/csv"}});
-  if(!response.ok) throw new Error("تعذر قراءة شيت التارجت من Google Sheets");
-  const csv=await response.text();
-  if(!csv || csv.length<30) throw new Error("ملف التارجت المنشور فارغ");
-  const rows=parseCsvRows(csv);
+  let rows;
+  if(env.TARGETS_API_URL && env.TARGETS_API_TOKEN) {
+    const response=await fetch(env.TARGETS_API_URL,{
+      method:"POST",
+      headers:{"content-type":"application/json","accept":"application/json"},
+      body:JSON.stringify({token:env.TARGETS_API_TOKEN})
+    });
+    if(!response.ok) throw new Error("تعذر الاتصال بربط Google Sheets الخاص");
+    const payload=await response.json();
+    if(!Array.isArray(payload.data) || !payload.data.length) throw new Error("ربط Google Sheets لم يرجع بيانات صحيحة");
+    rows=payload.data;
+  } else {
+    // Temporary fallback only: remove the public CSV publishing after the private bridge is verified.
+    const response=await fetch(TARGETS_CSV_URL,{headers:{accept:"text/csv"}});
+    if(!response.ok) throw new Error("تعذر قراءة شيت التارجت من Google Sheets");
+    const csv=await response.text();
+    if(!csv || csv.length<30) throw new Error("ملف التارجت المنشور فارغ");
+    rows=parseCsvRows(csv);
+  }
   const meta=rows[3]||[];
   const employees=[];
   for(const r of rows.slice(6)){
@@ -200,10 +214,10 @@ async function readTargets() {
   targetsCache={at:Date.now(),value};
   return value;
 }
-async function authorizedTargets(db, session) {
+async function authorizedTargets(db, session, env) {
   if(!session || !["admin","employee"].includes(session.role)) return json({error:"سجل الدخول أولًا"},401);
   try {
-    const data=await readTargets();
+    const data=await readTargets(env);
     if(session.role==="admin") return json({...data,employees:data.employees});
     const employee=await db.prepare("SELECT name FROM employees WHERE id=?").bind(session.employeeId).first();
     if(!employee) return json({error:"الموظف غير موجود"},404);
@@ -234,7 +248,7 @@ async function handleApi(request, env) {
   const adminOnly = () => session?.role === "admin";
   const employeeOnly = () => session?.role === "employee";
   if (request.method === "GET" && path === "/api/state") return json(await state(env.DB, session));
-  if (request.method === "GET" && path === "/api/targets") return await authorizedTargets(env.DB, session);
+  if (request.method === "GET" && path === "/api/targets") return await authorizedTargets(env.DB, session, env);
   if (request.method === "GET" && path === "/api/employee/profile-photo") {
     if (!employeeOnly()) return json({error:"سجل دخول الموظف أولًا"},401);
     await ensureEmployeeProfiles(env.DB);
