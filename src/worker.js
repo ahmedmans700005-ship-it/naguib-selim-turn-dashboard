@@ -632,8 +632,19 @@ async function handleApi(request, env) {
       const id = Number(input.requestId);
       const req = await env.DB.prepare("SELECT r.id,r.employee_id,e.active,e.frozen FROM turn_requests r JOIN employees e ON e.id=r.employee_id WHERE r.id=? AND r.status='pending'").bind(id).first();
       if (!req || !req.active || req.frozen) return json({ error: "الطلب لم يعد متاحًا" }, 409);
+      const access=await env.DB.prepare("SELECT status FROM employee_access_state WHERE employee_id=? AND day_key=?").bind(req.employee_id,cairoDay()).first();
       const approved=await env.DB.prepare("UPDATE turn_requests SET status='approved',reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(id).run();
       if(!approved.meta.changes)return json({error:"الطلب اتراجع بالفعل؛ حدّث الصفحة"},409);
+      if(access?.status==="pending"){
+        const max=await env.DB.prepare("SELECT COALESCE(MAX(sort_order),0)+1 AS n FROM employees").first();
+        await env.DB.prepare("UPDATE employees SET sort_order=? WHERE id=?").bind(max.n,req.employee_id).run();
+        await markEmployeeDaySession(env.DB,req.employee_id);
+        await touchEmployeePresence(env.DB,req.employee_id);
+        await ensureCurrentTurn(env.DB);
+        await audit(env.DB,"admin","reapprove_after_forced_logout",id+":"+req.employee_id);
+        await pushToRecipient(env.DB,env,"employee",req.employee_id,"تمت الموافقة على عودتك","رجعت أونلاين واتضاف اسمك لآخر ترتيب الدور. بالتوفيق يا بطل!","turn-reapproved");
+        return json({ok:true,rejoinedQueue:true});
+      }
       await env.DB.prepare("INSERT INTO shifts(employee_id,request_id,started_at,day_key) VALUES(?,?,(SELECT created_at FROM turn_requests WHERE id=?),(SELECT day_key FROM active_day WHERE id=1))").bind(req.employee_id,id,id).run();
       await markEmployeeDaySession(env.DB,req.employee_id);
       await touchEmployeePresence(env.DB,req.employee_id);
