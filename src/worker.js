@@ -165,7 +165,7 @@ async function state(db, session) {
     ? await db.prepare(employeeSql).bind(session.employeeId).all()
     : await db.prepare(employeeSql).all();
   const current = await db.prepare(
-    "SELECT s.id,COALESCE(s.assigned_employee_id,s.employee_id) AS employee_id,e.name,s.started_at,s.assignment_status,s.assigned_at FROM shifts s JOIN employees e ON e.id=COALESCE(s.assigned_employee_id,s.employee_id) WHERE s.resolved_at IS NULL AND s.received_at IS NULL ORDER BY e.sort_order ASC,e.id ASC,s.id ASC LIMIT 1"
+    "SELECT s.id,COALESCE(s.assigned_employee_id,s.employee_id) AS employee_id,e.name,s.started_at,s.assignment_status,s.assigned_at FROM shifts s JOIN employees e ON e.id=COALESCE(s.assigned_employee_id,s.employee_id) LEFT JOIN employee_access_state x ON x.employee_id=e.id AND x.day_key=(SELECT day_key FROM active_day WHERE id=1) WHERE s.resolved_at IS NULL AND s.received_at IS NULL AND e.active=1 AND e.frozen=0 AND (x.status IS NULL OR x.status='active') ORDER BY e.sort_order ASC,e.id ASC,s.id ASC LIMIT 1"
   ).first();
   const pending = session?.role === "admin"
     ? await db.prepare("SELECT r.id,r.employee_id,e.name,r.created_at FROM turn_requests r JOIN employees e ON e.id=r.employee_id WHERE r.status='pending' ORDER BY r.id").all()
@@ -703,7 +703,7 @@ async function handleApi(request, env) {
       return json({ok:true});
     }
     if (path === "/api/admin/advance") {
-      const current=await env.DB.prepare("SELECT id,request_id,COALESCE(assigned_employee_id,employee_id) AS employee_id FROM shifts WHERE resolved_at IS NULL AND received_at IS NULL ORDER BY julianday(started_at) ASC,id ASC LIMIT 1").first();
+      const current=await env.DB.prepare("SELECT s.id,s.request_id,COALESCE(s.assigned_employee_id,s.employee_id) AS employee_id FROM shifts s JOIN employees e ON e.id=COALESCE(s.assigned_employee_id,s.employee_id) LEFT JOIN employee_access_state x ON x.employee_id=e.id AND x.day_key=(SELECT day_key FROM active_day WHERE id=1) WHERE s.resolved_at IS NULL AND s.received_at IS NULL AND e.active=1 AND e.frozen=0 AND (x.status IS NULL OR x.status='active') ORDER BY e.sort_order ASC,e.id ASC,s.id ASC LIMIT 1").first();
       if (!current) return json({error:"مفيش دور مفتوح"},409);
       const advanced=await env.DB.prepare("UPDATE shifts SET result='skipped',resolved_at=CURRENT_TIMESTAMP WHERE id=? AND received_at IS NULL AND resolved_at IS NULL").bind(current.id).run();
       if(!advanced.meta.changes)return json({error:"الدور اتغير بالفعل؛ حدّث الصفحة"},409);
@@ -750,7 +750,7 @@ async function handleApi(request, env) {
     if (path === "/api/admin/resolve") {
       const result = input.result;
       if (!["success", "failed", "skipped", "counted"].includes(result)) return json({ error: "نتيجة غير صحيحة" }, 400);
-      const current = await env.DB.prepare("SELECT id,request_id,COALESCE(assigned_employee_id,employee_id) AS employee_id FROM shifts WHERE resolved_at IS NULL AND received_at IS NULL ORDER BY julianday(started_at) ASC,id ASC LIMIT 1").first();
+      const current = await env.DB.prepare("SELECT s.id,s.request_id,COALESCE(s.assigned_employee_id,s.employee_id) AS employee_id FROM shifts s JOIN employees e ON e.id=COALESCE(s.assigned_employee_id,s.employee_id) LEFT JOIN employee_access_state x ON x.employee_id=e.id AND x.day_key=(SELECT day_key FROM active_day WHERE id=1) WHERE s.resolved_at IS NULL AND s.received_at IS NULL AND e.active=1 AND e.frozen=0 AND (x.status IS NULL OR x.status='active') ORDER BY e.sort_order ASC,e.id ASC,s.id ASC LIMIT 1").first();
       if (!current) return json({ error: "مفيش دور مفتوح" }, 409);
       const finalized=await env.DB.prepare("UPDATE shifts SET result=?,resolved_at=CURRENT_TIMESTAMP WHERE id=? AND received_at IS NULL AND resolved_at IS NULL").bind(result === "counted" ? "success" : result,current.id).run();
       if(!finalized.meta.changes)return json({error:"الدور اتسجلت نتيجته بالفعل؛ حدّث الصفحة"},409);
