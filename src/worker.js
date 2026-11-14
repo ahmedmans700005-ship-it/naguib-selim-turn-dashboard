@@ -1,3 +1,5 @@
+import { generateVapidKeys } from "@mmmike/web-push/vapid";
+import { sendPushNotification, isPushServiceEndpoint } from "@mmmike/web-push/send";
 const DEFAULT_EMPLOYEES = ["عبدالرحمن", "إبراهيم", "أحمد", "عبدالله", "محمد"];
 const COOKIE = "ns_session";
 const SESSION_SECONDS = 60 * 60 * 24;
@@ -255,6 +257,57 @@ async function authorizedTargets(db, session, env, force = false) {
   }
 }
 
+
+async function ensurePushTables(db) {
+  await db.prepare("CREATE TABLE IF NOT EXISTS push_subscriptions (id INTEGER PRIMARY KEY AUTOINCREMENT, role TEXT NOT NULL CHECK(role IN ('admin','employee')), employee_id INTEGER, endpoint TEXT NOT NULL UNIQUE, subscription_json TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS idx_push_subscriptions_recipient ON push_subscriptions(role,employee_id)").run();
+  await db.prepare("CREATE TABLE IF NOT EXISTS push_config (id INTEGER PRIMARY KEY CHECK(id=1), public_key TEXT NOT NULL, private_key_cipher TEXT NOT NULL, iv TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+}
+function fromBase64url(value) {
+  const raw=atob(String(value).replace(/-/g,"+").replace(/_/g,"/")+"=".repeat((4-String(value).length%4)%4));
+  return Uint8Array.from(raw,c=>c.charCodeAt(0));
+}
+async function pushEncryptionKey(secret) {
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("naguib-selim-webpush:"+secret));
+  return crypto.subtle.importKey("raw",digest,{name:"AES-GCM"},false,["encrypt","decrypt"]);
+}
+async function getPushConfig(db, secret) {
+  await ensurePushTables(db);
+  let row=await db.prepare("SELECT public_key,private_key_cipher,iv FROM push_config WHERE id=1").first();
+  if(!row) {
+    const pair=await generateVapidKeys();
+    const iv=crypto.getRandomValues(new Uint8Array(12));
+    const key=await pushEncryptionKey(secret);
+    const cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(pair.privateKey));
+    await db.prepare("INSERT OR IGNORE INTO push_config(id,public_key,private_key_cipher,iv) VALUES(1,?,?,?)").bind(pair.publicKey,base64url(cipher),base64url(iv)).run();
+    row=await db.prepare("SELECT public_key,private_key_cipher,iv FROM push_config WHERE id=1").first();
+  }
+  const key=await pushEncryptionKey(secret);
+  const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:fromBase64url(row.iv)},key,fromBase64url(row.private_key_cipher));
+  return {publicKey:row.public_key,privateKey:new TextDecoder().decode(plain),subject:"https://naguib-selim-turn-dashboard.ahmed-mans-700005.workers.dev"};
+}
+async function pushToRecipient(db, env, role, employeeId, title, message, tag) {
+  try {
+    await ensurePushTables(db);
+    const rows=role==="admin"
+      ? await db.prepare("SELECT endpoint,subscription_json FROM push_subscriptions WHERE role='admin'").all()
+      : await db.prepare("SELECT endpoint,subscription_json FROM push_subscriptions WHERE role='employee' AND employee_id=?").bind(employeeId).all();
+    if(!rows.results?.length) return;
+    const vapid=await getPushConfig(db,env.SESSION_SECRET);
+    await Promise.all(rows.results.map(async row=>{
+      try {
+        const subscription=JSON.parse(row.subscription_json);
+        const sent=await sendPushNotification(subscription,{title,body:message,icon:"/app-icon.svg",badge:"/app-icon.svg",tag:tag||"naguib-selim",data:{url:"/"}},vapid,{ttl:86400,urgency:"high"});
+        if(sent===false) await db.prepare("DELETE FROM push_subscriptions WHERE endpoint=?").bind(row.endpoint).run();
+      } catch(error) {
+        if(error?.statusCode===404||error?.statusCode===410) await db.prepare("DELETE FROM push_subscriptions WHERE endpoint=?").bind(row.endpoint).run();
+      }
+    }));
+  } catch(error) {
+    // Push delivery must never undo a successfully recorded turn or notification.
+  }
+}
+
 async function handleApi(request, env) {
   // Accept the previously created misspelled secret as a compatibility fallback.
   const adminPassword = env.ADMIN_PASSWORD || env.DMIN_PASSWORD;
@@ -276,6 +329,30 @@ async function handleApi(request, env) {
   }
   const adminOnly = () => session?.role === "admin";
   const employeeOnly = () => session?.role === "employee";
+
+  if (request.method === "GET" && path === "/api/push/config") {
+    if(!session) return json({error:"سجل الدخول أولًا"},401);
+    const config=await getPushConfig(env.DB,env.SESSION_SECRET);
+    return json({publicKey:config.publicKey});
+  }
+  if (request.method === "POST" && path === "/api/push/subscribe") {
+    if(!session) return json({error:"سجل الدخول أولًا"},401);
+    const input=await body(request), sub=input.subscription;
+    if(!sub || !isPushServiceEndpoint(String(sub.endpoint||"")) || typeof sub.keys?.p256dh!=="string" || typeof sub.keys?.auth!=="string") return json({error:"بيانات اشتراك الإشعارات غير صحيحة"},400);
+    await ensurePushTables(env.DB);
+    await getPushConfig(env.DB,env.SESSION_SECRET);
+    await env.DB.prepare("INSERT INTO push_subscriptions(role,employee_id,endpoint,subscription_json) VALUES(?,?,?,?) ON CONFLICT(endpoint) DO UPDATE SET role=excluded.role,employee_id=excluded.employee_id,subscription_json=excluded.subscription_json,updated_at=CURRENT_TIMESTAMP").bind(session.role,session.role==="employee"?session.employeeId:null,sub.endpoint,JSON.stringify(sub)).run();
+    return json({ok:true});
+  }
+  if (request.method === "POST" && path === "/api/push/unsubscribe") {
+    if(!session) return json({error:"سجل الدخول أولًا"},401);
+    const input=await body(request);
+    if(typeof input.endpoint!=="string") return json({error:"عنوان الاشتراك غير صحيح"},400);
+    await ensurePushTables(env.DB);
+    await env.DB.prepare("DELETE FROM push_subscriptions WHERE endpoint=? AND role=? AND (employee_id IS ? OR role='admin')").bind(input.endpoint,session.role,session.role==="employee"?session.employeeId:null).run();
+    return json({ok:true});
+  }
+
   if (request.method === "GET" && path === "/api/state") return json(await state(env.DB, session));
   if (request.method === "GET" && path === "/api/targets") return await authorizedTargets(env.DB, session, env, url.searchParams.get("refresh")==="1");
   if (request.method === "GET" && path === "/api/employee/profile-photo") {
@@ -440,6 +517,7 @@ async function handleApi(request, env) {
       const duplicate = await env.DB.prepare("SELECT id,status FROM turn_requests WHERE employee_id=? AND (status='pending' OR (status='approved' AND EXISTS(SELECT 1 FROM shifts s WHERE s.request_id=turn_requests.id AND s.resolved_at IS NULL))) ORDER BY id DESC LIMIT 1").bind(employeeId).first();
       return json({ok:true,pending:duplicate?.status==="pending",alreadyQueued:duplicate?.status==="approved"},200,{"set-cookie":setCookie(token)});
     }
+    await pushToRecipient(env.DB,env,"admin",null,"طلب دخول جديد","موظف طلب تسجيل الدخول إلى بورد توزيع الأدوار","employee-request");
     return json({ ok: true, requestId: result.meta.last_row_id }, 200, { "set-cookie": setCookie(token) });
   }
 
@@ -467,6 +545,7 @@ async function handleApi(request, env) {
       if(!approved.meta.changes)return json({error:"الطلب اتراجع بالفعل؛ حدّث الصفحة"},409);
       await env.DB.prepare("INSERT INTO shifts(employee_id,request_id,started_at,day_key) VALUES(?,?,(SELECT created_at FROM turn_requests WHERE id=?),(SELECT day_key FROM active_day WHERE id=1))").bind(req.employee_id,id,id).run();
       await audit(env.DB, "admin", "approve", id);
+      await pushToRecipient(env.DB,env,"employee",req.employee_id,"تم قبول طلب دخولك","الأدمن وافق على طلبك. دورك اتضاف للطابور.","turn-approved");
       return json({ ok: true });
     }
     if (path === "/api/admin/reject") {
@@ -479,6 +558,7 @@ async function handleApi(request, env) {
       const message=String(input.message||"الأدمن بينبهك إن دورك الحالي عليك").trim().slice(0,300);
       await env.DB.prepare("INSERT INTO notifications(recipient_role,recipient_employee_id,message) VALUES('employee',?,?)").bind(current.employee_id,message).run();
       await audit(env.DB,"admin","notify_employee",current.employee_id+":"+message);
+      await pushToRecipient(env.DB,env,"employee",current.employee_id,"تنبيه من الأدمن",message,"admin-alert");
       return json({ok:true});
     }
     if (path === "/api/admin/assign") {
@@ -497,6 +577,7 @@ async function handleApi(request, env) {
       if(current.employee_id!==employeeId && current.request_id) await env.DB.prepare("UPDATE turn_requests SET status='cancelled',reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='approved'").bind(current.request_id).run();
       await env.DB.prepare("INSERT INTO notifications(recipient_role,recipient_employee_id,message) VALUES('employee',?,?)").bind(employeeId,"تم تخصيص الدور الحالي لك. افتح البورد لاستلام العميل").run();
       await audit(env.DB,"admin","assign_turn",employeeId+":"+current.id);
+      await pushToRecipient(env.DB,env,"employee",employeeId,"دورك جه يا بطل","تم تخصيص الدور الحالي لك. افتح البورد لاستلام العميل.","assigned-turn");
       return json({ok:true,employeeId,shiftId:current.id});
     }
     if (path === "/api/admin/cancel-assignment") {
@@ -635,6 +716,7 @@ async function handleApi(request, env) {
     const message=String(input.message||"الموظف يطلب تنبيه الأدمن").trim().slice(0,300);
     await env.DB.prepare("INSERT INTO notifications(recipient_role,recipient_employee_id,message) VALUES('admin',NULL,?)").bind(message).run();
     await audit(env.DB,"employee:"+session.employeeId,"notify_admin",message);
+    await pushToRecipient(env.DB,env,"admin",null,"تنبيه من موظف",message,"employee-alert");
     return json({ok:true});
   }
   if (request.method === "POST" && path === "/api/notifications/read") {
