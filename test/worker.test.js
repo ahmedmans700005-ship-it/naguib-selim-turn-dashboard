@@ -75,6 +75,25 @@ test("signed employee session remains valid after reopening the app the same day
   assert.equal(reopened.data.session.employeeId, employeeId);
 });
 
+test("first login joins the bottom of today's roster and later logins follow in turn order", async () => {
+  const { db, call } = await setup();
+  const before = (await call("/api/state")).data.employees;
+  const firstId = before[1].id;
+  const secondId = before[0].id;
+  const first = await call("/api/employee/request", { method: "POST", body: { employeeId: firstId } });
+  const second = await call("/api/employee/request", { method: "POST", body: { employeeId: secondId } });
+  const firstOrder = db.raw.prepare("SELECT sort_order FROM employees WHERE id=?").get(firstId).sort_order;
+  const secondOrder = db.raw.prepare("SELECT sort_order FROM employees WHERE id=?").get(secondId).sort_order;
+  assert.ok(firstOrder > Math.max(...before.map(e => e.sort_order)));
+  assert.ok(secondOrder > firstOrder);
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const pending = (await call("/api/state", { cookie: admin.cookie })).data.pending;
+  for (const request of pending) await call("/api/admin/approve", { method: "POST", body: { requestId: request.id }, cookie: admin.cookie });
+  assert.equal((await call("/api/state", { cookie: admin.cookie })).data.current.employee_id, firstId);
+  assert.equal(first.response.status, 200);
+  assert.equal(second.response.status, 200);
+});
+
 test("employee sessions cannot read admin archive or audit data", async () => {
   const { call } = await setup();
   const state = await call("/api/state");
