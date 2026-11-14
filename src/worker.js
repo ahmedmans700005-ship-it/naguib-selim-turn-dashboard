@@ -187,7 +187,13 @@ function targetNumber(value) {
   return Number.isFinite(n)?n:0;
 }
 function targetName(value) {
-  return String(value||"").normalize("NFKC").replace(/[\u064B-\u065F\u0670\u0640]/g,"").replace(/\s+/g," ").trim();
+  return String(value||"").normalize("NFKC")
+    .replace(/[\u064B-\u065F\u0670\u0640]/g,"")
+    .replace(/[أإآٱ]/g,"ا")
+    .replace(/[ىي]/g,"ي")
+    .replace(/\s+/g,"")
+    .trim()
+    .toLowerCase();
 }
 async function readTargets(env, force = false) {
   if(!force && targetsCache.value && Date.now()-targetsCache.at<60*60*1000) return targetsCache.value;
