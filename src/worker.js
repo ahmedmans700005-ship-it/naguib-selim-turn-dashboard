@@ -154,7 +154,8 @@ async function state(db, session) {
     : session?.role === "employee"
       ? await db.prepare("SELECT id,message,created_at,read_at FROM notifications WHERE recipient_role='employee' AND recipient_employee_id=? ORDER BY id DESC LIMIT 20").bind(session.employeeId).all()
       : null;
-  const onlineSince=Date.now()-45000;
+  // Keep the signed-in roster visible for the 24-hour login session when mobile browsers suspend background polling.
+  const onlineSince=Date.now()-SESSION_SECONDS*1000;
   const onlineCountRow=await db.prepare("SELECT COUNT(DISTINCT p.employee_id) AS n FROM employee_presence p JOIN employees e ON e.id=p.employee_id WHERE p.last_seen>? AND e.active=1 AND e.frozen=0").bind(onlineSince).first();
   const presence = session?.role === "admin"
     ? await db.prepare("SELECT e.id,e.name,r.status AS request_status,p.last_seen FROM employee_presence p JOIN employees e ON e.id=p.employee_id LEFT JOIN turn_requests r ON r.id=(SELECT MAX(x.id) FROM turn_requests x WHERE x.employee_id=e.id) WHERE p.last_seen>? AND e.active=1 AND e.frozen=0 ORDER BY p.last_seen DESC").bind(onlineSince).all()
@@ -444,7 +445,8 @@ async function handleApi(request, env) {
       if (activeClient) return json({error:"لا يمكن تسجيل الخروج قبل تسجيل نتيجة العميل المستلم."},409);
       await env.DB.batch([
         env.DB.prepare("UPDATE turn_requests SET status='cancelled',reviewed_at=CURRENT_TIMESTAMP WHERE employee_id=? AND status IN ('pending','approved')").bind(session.employeeId),
-        env.DB.prepare("UPDATE shifts SET result='skipped',resolved_at=CURRENT_TIMESTAMP WHERE COALESCE(assigned_employee_id,employee_id)=? AND received_at IS NULL AND resolved_at IS NULL").bind(session.employeeId)
+        env.DB.prepare("UPDATE shifts SET result='skipped',resolved_at=CURRENT_TIMESTAMP WHERE COALESCE(assigned_employee_id,employee_id)=? AND received_at IS NULL AND resolved_at IS NULL").bind(session.employeeId),
+        env.DB.prepare("DELETE FROM employee_presence WHERE employee_id=?").bind(session.employeeId)
       ]);
     }
     return json({ok:true},200,{"set-cookie":clearCookie});
