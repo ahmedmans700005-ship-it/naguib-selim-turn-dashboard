@@ -132,11 +132,17 @@ async function ensureSeed(db) {
 async function ensureEmployeePresence(db) {
   await db.prepare("CREATE TABLE IF NOT EXISTS employee_presence (employee_id INTEGER PRIMARY KEY, last_seen INTEGER NOT NULL)").run();
   await db.prepare("CREATE TABLE IF NOT EXISTS employee_day_sessions (employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE, day_key TEXT NOT NULL, login_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(employee_id,day_key))").run();
+  await db.prepare("CREATE TABLE IF NOT EXISTS employee_access_state (employee_id INTEGER PRIMARY KEY REFERENCES employees(id) ON DELETE CASCADE, day_key TEXT NOT NULL, status TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
   await db.prepare("INSERT OR IGNORE INTO employee_day_sessions(employee_id,day_key) SELECT employee_id,? FROM employee_presence WHERE last_seen>?").bind(cairoDay(),Date.now()-SESSION_SECONDS*1000).run();
+}
+async function setEmployeeAccessState(db, employeeId, status) {
+  await ensureEmployeePresence(db);
+  await db.prepare("INSERT INTO employee_access_state(employee_id,day_key,status,updated_at) VALUES(?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(employee_id) DO UPDATE SET day_key=excluded.day_key,status=excluded.status,updated_at=CURRENT_TIMESTAMP").bind(employeeId,cairoDay(),status).run();
 }
 async function markEmployeeDaySession(db, employeeId) {
   await ensureEmployeePresence(db);
   await db.prepare("INSERT INTO employee_day_sessions(employee_id,day_key) VALUES(?,?) ON CONFLICT(employee_id,day_key) DO NOTHING").bind(employeeId,cairoDay()).run();
+  await setEmployeeAccessState(db,employeeId,"active");
 }
 
 async function touchEmployeePresence(db, employeeId) {
@@ -179,9 +185,9 @@ async function state(db, session) {
       : null;
   // Daily attendance is independent from device connectivity; closing the app must not remove an employee.
   const dayKey=cairoDay();
-  const onlineCountRow=await db.prepare("SELECT COUNT(DISTINCT d.employee_id) AS n FROM employee_day_sessions d JOIN employees e ON e.id=d.employee_id WHERE d.day_key=? AND e.active=1 AND e.frozen=0").bind(dayKey).first();
+  const onlineCountRow=await db.prepare("SELECT COUNT(DISTINCT d.employee_id) AS n FROM employee_day_sessions d JOIN employees e ON e.id=d.employee_id LEFT JOIN employee_access_state x ON x.employee_id=e.id AND x.day_key=d.day_key WHERE d.day_key=? AND e.active=1 AND e.frozen=0 AND (x.status IS NULL OR x.status='active')").bind(dayKey).first();
   const presence = session?.role === "admin"
-    ? await db.prepare("SELECT e.id,e.name,r.status AS request_status,p.last_seen FROM employee_day_sessions d JOIN employees e ON e.id=d.employee_id LEFT JOIN employee_presence p ON p.employee_id=e.id LEFT JOIN turn_requests r ON r.id=(SELECT MAX(x.id) FROM turn_requests x WHERE x.employee_id=e.id) WHERE d.day_key=? AND e.active=1 AND e.frozen=0 ORDER BY d.login_at ASC,e.sort_order,e.id").bind(dayKey).all()
+    ? await db.prepare("SELECT e.id,e.name,r.status AS request_status,p.last_seen FROM employee_day_sessions d JOIN employees e ON e.id=d.employee_id LEFT JOIN employee_presence p ON p.employee_id=e.id LEFT JOIN employee_access_state x ON x.employee_id=e.id AND x.day_key=d.day_key LEFT JOIN turn_requests r ON r.id=(SELECT MAX(q.id) FROM turn_requests q WHERE q.employee_id=e.id) WHERE d.day_key=? AND e.active=1 AND e.frozen=0 AND (x.status IS NULL OR x.status='active') ORDER BY d.login_at ASC,e.sort_order,e.id").bind(dayKey).all()
     : null;
   const stats = session?.role === "admin" ? await db.prepare(
     "SELECT COALESCE(assigned_employee_id,employee_id) AS employee_id, SUM(CASE WHEN day_key=(SELECT day_key FROM active_day WHERE id=1) AND result='success' THEN 1 ELSE 0 END) AS day_wins, SUM(CASE WHEN day_key=(SELECT day_key FROM active_day WHERE id=1) AND result='failed' THEN 1 ELSE 0 END) AS day_losses, SUM(CASE WHEN substr(day_key,1,7)=substr((SELECT day_key FROM active_day WHERE id=1),1,7) AND result='success' THEN 1 ELSE 0 END) AS month_wins, SUM(CASE WHEN substr(day_key,1,7)=substr((SELECT day_key FROM active_day WHERE id=1),1,7) AND result='failed' THEN 1 ELSE 0 END) AS month_losses, SUM(CASE WHEN substr(day_key,1,7)=substr((SELECT day_key FROM active_day WHERE id=1),1,7) THEN 1 ELSE 0 END) AS month_turns FROM shifts GROUP BY COALESCE(assigned_employee_id,employee_id)"
@@ -329,10 +335,12 @@ async function pushToRecipient(db, env, role, employeeId, title, message, tag) {
 }
 
 async function ensureCurrentTurn(db) {
-  let current=await db.prepare("SELECT id,COALESCE(assigned_employee_id,employee_id) AS employee_id FROM shifts WHERE resolved_at IS NULL AND received_at IS NULL ORDER BY julianday(started_at) ASC,id ASC LIMIT 1").first();
+  await ensureEmployeePresence(db);
+  const eligible = "NOT EXISTS(SELECT 1 FROM employee_access_state x JOIN active_day a ON a.id=1 WHERE x.employee_id=e.id AND x.day_key=a.day_key AND x.status IN ('forced_out','pending'))";
+  let current=await db.prepare("SELECT s.id,COALESCE(s.assigned_employee_id,s.employee_id) AS employee_id FROM shifts s JOIN employees e ON e.id=COALESCE(s.assigned_employee_id,s.employee_id) WHERE s.resolved_at IS NULL AND s.received_at IS NULL AND e.active=1 AND e.frozen=0 AND NOT EXISTS(SELECT 1 FROM employee_access_state x JOIN active_day a ON a.id=1 WHERE x.employee_id=e.id AND x.day_key=a.day_key AND x.status IN ('forced_out','pending')) ORDER BY julianday(s.started_at) ASC,s.id ASC LIMIT 1").first();
   if(current) return current;
-  await db.prepare("INSERT INTO shifts(employee_id,started_at,day_key) SELECT e.id,strftime('%Y-%m-%dT%H:%M:%fZ','now'),a.day_key FROM employees e JOIN active_day a ON a.id=1 JOIN employee_day_sessions d ON d.employee_id=e.id AND d.day_key=a.day_key WHERE e.active=1 AND e.frozen=0 AND NOT EXISTS(SELECT 1 FROM shifts q WHERE COALESCE(q.assigned_employee_id,q.employee_id)=e.id AND q.resolved_at IS NULL) ORDER BY e.sort_order ASC,e.id ASC LIMIT 1").run();
-  return await db.prepare("SELECT id,COALESCE(assigned_employee_id,employee_id) AS employee_id FROM shifts WHERE resolved_at IS NULL AND received_at IS NULL ORDER BY julianday(started_at) ASC,id ASC LIMIT 1").first();
+  await db.prepare("INSERT INTO shifts(employee_id,started_at,day_key) SELECT e.id,strftime('%Y-%m-%dT%H:%M:%fZ','now'),a.day_key FROM employees e JOIN active_day a ON a.id=1 JOIN employee_day_sessions d ON d.employee_id=e.id AND d.day_key=a.day_key WHERE e.active=1 AND e.frozen=0 AND "+eligible+" AND NOT EXISTS(SELECT 1 FROM shifts q WHERE COALESCE(q.assigned_employee_id,q.employee_id)=e.id AND q.resolved_at IS NULL) ORDER BY e.sort_order ASC,e.id ASC LIMIT 1").run();
+  return await db.prepare("SELECT s.id,COALESCE(s.assigned_employee_id,s.employee_id) AS employee_id FROM shifts s JOIN employees e ON e.id=COALESCE(s.assigned_employee_id,s.employee_id) WHERE s.resolved_at IS NULL AND s.received_at IS NULL AND e.active=1 AND e.frozen=0 AND NOT EXISTS(SELECT 1 FROM employee_access_state x JOIN active_day a ON a.id=1 WHERE x.employee_id=e.id AND x.day_key=a.day_key AND x.status IN ('forced_out','pending')) ORDER BY julianday(s.started_at) ASC,s.id ASC LIMIT 1").first();
 }
 async function pushNextQueuedEmployee(db,env) {
   const current=await ensureCurrentTurn(db);
@@ -356,6 +364,10 @@ async function handleApi(request, env) {
   } else if (session?.role === "employee" && session.dayKey !== cairoDay()) {
     // Employee sessions are valid for one Cairo business day only.
     session = null;
+  } else if (session?.role === "employee") {
+    await ensureEmployeePresence(env.DB);
+    const access=await env.DB.prepare("SELECT status FROM employee_access_state WHERE employee_id=? AND day_key=?").bind(session.employeeId,cairoDay()).first();
+    if(access && access.status!=="active") session=null;
   }
   const adminOnly = () => session?.role === "admin";
   const employeeOnly = () => session?.role === "employee";
@@ -389,6 +401,8 @@ async function handleApi(request, env) {
     const employee=await env.DB.prepare("SELECT id,active,frozen FROM employees WHERE id=?").bind(employeeId).first();
     if(!employee||!employee.active||employee.frozen) return json({error:"الموظف غير متاح حاليًا"},403);
     await ensureEmployeePresence(env.DB);
+    const access=await env.DB.prepare("SELECT status FROM employee_access_state WHERE employee_id=? AND day_key=?").bind(employeeId,cairoDay()).first();
+    if(access && access.status!=="active") return json({error:access.status==="pending"?"طلب إعادة دخولك ما زال في انتظار موافقة الأدمن":"الأدمن أنهى دوامك؛ اطلب الدخول وانتظر موافقته"},403);
     const attendance=await env.DB.prepare("SELECT employee_id FROM employee_day_sessions WHERE employee_id=? AND day_key=?").bind(employeeId,cairoDay()).first();
     if(!attendance) return json({error:"انتهى تسجيل دوامك لليوم؛ اطلب الدخول في يوم العمل الجديد"},403);
     const token=await makeSession({role:"employee",employeeId,dayKey:cairoDay()},env.SESSION_SECRET);
@@ -548,6 +562,20 @@ async function handleApi(request, env) {
     if (!Number.isSafeInteger(employeeId)) return json({ error: "اختار اسمك من القائمة" }, 400);
     const employee = await env.DB.prepare("SELECT id,active,frozen FROM employees WHERE id=?").bind(employeeId).first();
     if (!employee || !employee.active || employee.frozen) return json({ error: "الموظف غير متاح حاليًا" }, 403);
+    await ensureEmployeePresence(env.DB);
+    const access=await env.DB.prepare("SELECT status FROM employee_access_state WHERE employee_id=? AND day_key=?").bind(employeeId,cairoDay()).first();
+    if(access && access.status==="forced_out"){
+      const pending=await env.DB.prepare("SELECT id FROM turn_requests WHERE employee_id=? AND status='pending' ORDER BY id DESC LIMIT 1").bind(employeeId).first();
+      if(!pending){
+        await env.DB.prepare("INSERT INTO turn_requests(employee_id) VALUES(?)").bind(employeeId).run();
+        await pushToRecipient(env.DB,env,"admin",null,"طلب إعادة دخول","موظف أنهى الأدمن دوامه ويطلب العودة للعمل؛ يلزم اعتماد جديد.","employee-request");
+      }
+      await setEmployeeAccessState(env.DB,employeeId,"pending");
+      return json({ok:true,requiresApproval:true});
+    }
+    if(access && access.status==="pending"){
+      return json({ok:true,requiresApproval:true});
+    }
     const pendingClient=await env.DB.prepare("SELECT id FROM shifts WHERE COALESCE(assigned_employee_id,employee_id)=? AND received_at IS NOT NULL AND resolved_at IS NULL LIMIT 1").bind(employeeId).first();
     if (pendingClient) return json({error:"لازم تسجل نتيجة العميل الحالي قبل طلب دور جديد"},409);
     const existing = await env.DB.prepare("SELECT r.id,r.status FROM turn_requests r WHERE r.employee_id=? AND (r.status='pending' OR (r.status='approved' AND EXISTS(SELECT 1 FROM shifts s WHERE s.request_id=r.id AND s.resolved_at IS NULL))) ORDER BY r.id DESC LIMIT 1").bind(employeeId).first();
@@ -572,6 +600,34 @@ async function handleApi(request, env) {
   if (request.method === "POST" && path.startsWith("/api/admin/")) {
     if (!adminOnly()) return json({ error: "يلزم دخول الأدمن" }, 401);
     const input = await body(request);
+    if (path === "/api/admin/force-logout") {
+      await ensureEmployeePresence(env.DB);
+      const employeeId=Number(input.employeeId);
+      let targets=[];
+      if(input.all===true){
+        const rows=await env.DB.prepare("SELECT DISTINCT e.id,e.name FROM employees e JOIN employee_day_sessions d ON d.employee_id=e.id AND d.day_key=? LEFT JOIN employee_access_state x ON x.employee_id=e.id AND x.day_key=d.day_key WHERE e.active=1 AND e.frozen=0 AND (x.status IS NULL OR x.status='active') ORDER BY e.sort_order,e.id").bind(cairoDay()).all();
+        targets=rows.results||[];
+      }else{
+        if(!Number.isSafeInteger(employeeId)||employeeId<=0)return json({error:"اختار موظفًا صحيحًا"},400);
+        const row=await env.DB.prepare("SELECT id,name FROM employees WHERE id=? AND active=1 AND frozen=0").bind(employeeId).first();
+        if(!row)return json({error:"الموظف غير موجود أو غير نشط"},404);
+        targets=[row];
+      }
+      if(!targets.length)return json({ok:true,affected:0,message:"لا يوجد موظفون مسجلون حاليًا"});
+      const operations=[];
+      for(const employee of targets){
+        operations.push(
+          env.DB.prepare("INSERT INTO employee_access_state(employee_id,day_key,status,updated_at) VALUES(?,?,'forced_out',CURRENT_TIMESTAMP) ON CONFLICT(employee_id) DO UPDATE SET day_key=excluded.day_key,status='forced_out',updated_at=CURRENT_TIMESTAMP").bind(employee.id,cairoDay()),
+          env.DB.prepare("DELETE FROM employee_presence WHERE employee_id=?").bind(employee.id),
+          env.DB.prepare("UPDATE shifts SET result='skipped',resolved_at=CURRENT_TIMESTAMP WHERE COALESCE(assigned_employee_id,employee_id)=? AND resolved_at IS NULL AND received_at IS NULL").bind(employee.id),
+          env.DB.prepare("UPDATE turn_requests SET status='cancelled',reviewed_at=CURRENT_TIMESTAMP WHERE employee_id=? AND status IN ('pending','approved')").bind(employee.id)
+        );
+      }
+      await env.DB.batch(operations);
+      for(const employee of targets) await audit(env.DB,"admin","force_logout",employee.id+":"+employee.name);
+      await pushNextQueuedEmployee(env.DB,env);
+      return json({ok:true,affected:targets.length,message:"تم إنهاء الدوام وإزالة الموظفين من الأونلاين والطابور. يلزم طلب دخول وموافقة جديدة."});
+    }
     if (path === "/api/admin/approve") {
       const id = Number(input.requestId);
       const req = await env.DB.prepare("SELECT r.id,r.employee_id,e.active,e.frozen FROM turn_requests r JOIN employees e ON e.id=r.employee_id WHERE r.id=? AND r.status='pending'").bind(id).first();
@@ -579,12 +635,20 @@ async function handleApi(request, env) {
       const approved=await env.DB.prepare("UPDATE turn_requests SET status='approved',reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(id).run();
       if(!approved.meta.changes)return json({error:"الطلب اتراجع بالفعل؛ حدّث الصفحة"},409);
       await env.DB.prepare("INSERT INTO shifts(employee_id,request_id,started_at,day_key) VALUES(?,?,(SELECT created_at FROM turn_requests WHERE id=?),(SELECT day_key FROM active_day WHERE id=1))").bind(req.employee_id,id,id).run();
+      await markEmployeeDaySession(env.DB,req.employee_id);
+      await touchEmployeePresence(env.DB,req.employee_id);
       await audit(env.DB, "admin", "approve", id);
       await pushToRecipient(env.DB,env,"employee",req.employee_id,"تم قبول طلب دخولك","الأدمن وافق على طلبك. دورك اتضاف للطابور.","turn-approved");
       return json({ ok: true });
     }
     if (path === "/api/admin/reject") {
-      await env.DB.prepare("UPDATE turn_requests SET status='rejected',reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(Number(input.requestId)).run();
+      const id=Number(input.requestId);
+      const requestRow=await env.DB.prepare("SELECT employee_id FROM turn_requests WHERE id=? AND status='pending'").bind(id).first();
+      await env.DB.prepare("UPDATE turn_requests SET status='rejected',reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(id).run();
+      if(requestRow){
+        const access=await env.DB.prepare("SELECT status FROM employee_access_state WHERE employee_id=? AND day_key=?").bind(requestRow.employee_id,cairoDay()).first();
+        if(access?.status==="pending") await setEmployeeAccessState(env.DB,requestRow.employee_id,"forced_out");
+      }
       return json({ ok: true });
     }
     if (path === "/api/admin/notify-current") {
