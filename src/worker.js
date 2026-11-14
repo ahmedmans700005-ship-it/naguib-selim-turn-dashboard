@@ -660,9 +660,13 @@ async function handleApi(request, env) {
         try { await env.DB.prepare("INSERT INTO employees(name,sort_order) VALUES(?,?)").bind(name, max.n).run(); }
         catch { return json({ error: "الاسم موجود بالفعل أو غير صالح" }, 409); }
       } else if (input.action === "toggle") {
-        await env.DB.prepare("UPDATE employees SET active=1-active WHERE id=?").bind(id).run();
+        if(!Number.isSafeInteger(id)||id<1)return json({error:"رقم الموظف غير صحيح"},400);
+        const changed=await env.DB.prepare("UPDATE employees SET active=CASE WHEN COALESCE(active,1)=1 THEN 0 ELSE 1 END WHERE id=?").bind(id).run();
+        if(!changed.meta.changes)return json({error:"الموظف غير موجود؛ حدّث الصفحة"},404);
       } else if (input.action === "freeze") {
-        await env.DB.prepare("UPDATE employees SET frozen=1-frozen WHERE id=?").bind(id).run();
+        if(!Number.isSafeInteger(id)||id<1)return json({error:"رقم الموظف غير صحيح"},400);
+        const changed=await env.DB.prepare("UPDATE employees SET frozen=CASE WHEN COALESCE(frozen,0)=1 THEN 0 ELSE 1 END WHERE id=?").bind(id).run();
+        if(!changed.meta.changes)return json({error:"الموظف غير موجود؛ حدّث الصفحة"},404);
       } else if (input.action === "turns") {
         const turns = Math.max(0, Math.min(100000, Number(input.turns)));
         if (!Number.isInteger(turns)) return json({ error: "العداد لازم يكون رقم صحيح" }, 400);
@@ -678,6 +682,7 @@ async function handleApi(request, env) {
         await env.DB.prepare("DELETE FROM employees WHERE id=?").bind(id).run();
       } else return json({ error: "إجراء غير معروف" }, 400);
       await audit(env.DB, "admin", "employee_" + input.action, id);
+      if(input.action==="toggle"||input.action==="freeze"){const status=await env.DB.prepare("SELECT id,name,active,frozen FROM employees WHERE id=?").bind(id).first();return json({ok:true,employee:status,message:status.frozen?"تم تجميد الموظف":!status.active?"تم تعطيل الموظف":"تم تفعيل الموظف وفك القيود عنه"});}
       return json({ ok: true });
     }
     if (path === "/api/admin/clear-test-data") {
