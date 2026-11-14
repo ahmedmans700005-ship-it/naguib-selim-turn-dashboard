@@ -373,8 +373,8 @@ async function handleApi(request, env) {
     session = null;
   } else if (session?.role === "employee") {
     await ensureEmployeePresence(env.DB);
-    const access=await env.DB.prepare("SELECT status FROM employee_access_state WHERE employee_id=? AND day_key=?").bind(session.employeeId,cairoDay()).first();
-    if(access && access.status!=="active") session=null;
+    const access=await env.DB.prepare("SELECT e.active,e.frozen,x.status FROM employees e LEFT JOIN employee_access_state x ON x.employee_id=e.id AND x.day_key=? WHERE e.id=?").bind(cairoDay(),session.employeeId).first();
+    if(!access || !access.active || access.frozen || (access.status && access.status!=="active")) session=null;
   }
   const adminOnly = () => session?.role === "admin";
   const employeeOnly = () => session?.role === "employee";
