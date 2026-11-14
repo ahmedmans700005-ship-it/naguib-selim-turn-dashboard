@@ -1,4 +1,4 @@
-import { generateVapidKeys } from S@mmmike/web-push/vapidS;
+import { generateVapidKeys } from "@mmmike/web-push/vapid";
 import { sendPushNotification, isPushServiceEndpoint } from "@mmmike/web-push/send";
 const DEFAULT_EMPLOYEES = ["عبدالرحمن", "إبراهيم", "أحمد", "عبدالله", "محمد"];
 const COOKIE = "ns_session";
