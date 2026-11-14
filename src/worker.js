@@ -1,4 +1,4 @@
-import { generateVapidKeys } from "@mmmike/web-push/vapid";
+import { generateVapidKeys } from S@mmmike/web-push/vapidS;
 import { sendPushNotification, isPushServiceEndpoint } from "@mmmike/web-push/send";
 const DEFAULT_EMPLOYEES = ["عبدالرحمن", "إبراهيم", "أحمد", "عبدالله", "محمد"];
 const COOKIE = "ns_session";
@@ -157,7 +157,7 @@ async function state(db, session) {
   // Rebuild the first eligible turn after a day reset or test-data cleanup.
   await ensureCurrentTurn(db);
   const employeeSql = session?.role === "admin"
-    ? "SELECT e.id,e.name,e.sort_order,e.turns,e.active,e.frozen,(SELECT s.id FROM shifts s WHERE COALESCE(s.assigned_employee_id,s.employee_id)=e.id AND s.received_at IS NOT NULL AND s.resolved_at IS NULL ORDER BY s.received_at DESC,s.id DESC LIMIT 1) AS pending_client_shift_id FROM employees e ORDER BY CASE WHEN EXISTS(SELECT 1 FROM shifts q WHERE COALESCE(q.assigned_employee_id,q.employee_id)=e.id AND q.resolved_at IS NULL AND q.received_at IS NULL) THEN 0 ELSE 1 END,(SELECT MIN(q.started_at) FROM shifts q WHERE COALESCE(q.assigned_employee_id,q.employee_id)=e.id AND q.resolved_at IS NULL AND q.received_at IS NULL),e.sort_order,e.id"
+    ? "SELECT e.id,e.name,e.sort_order,e.turns,e.active,e.frozen,(SELECT s.id FROM shifts s WHERE COALESCE(s.assigned_employee_id,s.employee_id)=e.id AND s.received_at IS NOT NULL AND s.resolved_at IS NULL ORDER BY s.received_at DESC,s.id DESC LIMIT 1) AS pending_client_shift_id FROM employees e ORDER BY CASE WHEN e.active=1 AND e.frozen=0 AND NOT EXISTS(SELECT 1 FROM employee_access_state x JOIN active_day a ON a.id=1 WHERE x.employee_id=e.id AND x.day_key=a.day_key AND x.status IN ('forced_out','pending')) AND EXISTS(SELECT 1 FROM shifts q WHERE COALESCE(q.assigned_employee_id,q.employee_id)=e.id AND q.resolved_at IS NULL AND q.received_at IS NULL) THEN 0 ELSE 1 END,e.sort_order,e.id"
     : session?.role === "employee"
       ? "SELECT id,name,sort_order,turns,active,frozen,NULL AS pending_client_shift_id FROM employees WHERE id=?"
       : "SELECT id,name,sort_order,active,frozen FROM employees WHERE active=1 AND frozen=0 ORDER BY sort_order,id";
@@ -165,7 +165,7 @@ async function state(db, session) {
     ? await db.prepare(employeeSql).bind(session.employeeId).all()
     : await db.prepare(employeeSql).all();
   const current = await db.prepare(
-    "SELECT s.id,COALESCE(s.assigned_employee_id,s.employee_id) AS employee_id,e.name,s.started_at,s.assignment_status,s.assigned_at FROM shifts s JOIN employees e ON e.id=COALESCE(s.assigned_employee_id,s.employee_id) WHERE s.resolved_at IS NULL AND s.received_at IS NULL ORDER BY julianday(s.started_at) ASC,s.id ASC LIMIT 1"
+    "SELECT s.id,COALESCE(s.assigned_employee_id,s.employee_id) AS employee_id,e.name,s.started_at,s.assignment_status,s.assigned_at FROM shifts s JOIN employees e ON e.id=COALESCE(s.assigned_employee_id,s.employee_id) WHERE s.resolved_at IS NULL AND s.received_at IS NULL ORDER BY e.sort_order ASC,e.id ASC,s.id ASC LIMIT 1"
   ).first();
   const pending = session?.role === "admin"
     ? await db.prepare("SELECT r.id,r.employee_id,e.name,r.created_at FROM turn_requests r JOIN employees e ON e.id=r.employee_id WHERE r.status='pending' ORDER BY r.id").all()
@@ -337,10 +337,10 @@ async function pushToRecipient(db, env, role, employeeId, title, message, tag) {
 async function ensureCurrentTurn(db) {
   await ensureEmployeePresence(db);
   const eligible = "NOT EXISTS(SELECT 1 FROM employee_access_state x JOIN active_day a ON a.id=1 WHERE x.employee_id=e.id AND x.day_key=a.day_key AND x.status IN ('forced_out','pending'))";
-  let current=await db.prepare("SELECT s.id,COALESCE(s.assigned_employee_id,s.employee_id) AS employee_id FROM shifts s JOIN employees e ON e.id=COALESCE(s.assigned_employee_id,s.employee_id) WHERE s.resolved_at IS NULL AND s.received_at IS NULL AND e.active=1 AND e.frozen=0 AND NOT EXISTS(SELECT 1 FROM employee_access_state x JOIN active_day a ON a.id=1 WHERE x.employee_id=e.id AND x.day_key=a.day_key AND x.status IN ('forced_out','pending')) ORDER BY julianday(s.started_at) ASC,s.id ASC LIMIT 1").first();
+  let current=await db.prepare("SELECT s.id,COALESCE(s.assigned_employee_id,s.employee_id) AS employee_id FROM shifts s JOIN employees e ON e.id=COALESCE(s.assigned_employee_id,s.employee_id) WHERE s.resolved_at IS NULL AND s.received_at IS NULL AND e.active=1 AND e.frozen=0 AND NOT EXISTS(SELECT 1 FROM employee_access_state x JOIN active_day a ON a.id=1 WHERE x.employee_id=e.id AND x.day_key=a.day_key AND x.status IN ('forced_out','pending')) ORDER BY e.sort_order ASC,e.id ASC,s.id ASC LIMIT 1").first();
   if(current) return current;
   await db.prepare("INSERT INTO shifts(employee_id,started_at,day_key) SELECT e.id,strftime('%Y-%m-%dT%H:%M:%fZ','now'),a.day_key FROM employees e JOIN active_day a ON a.id=1 JOIN employee_day_sessions d ON d.employee_id=e.id AND d.day_key=a.day_key WHERE e.active=1 AND e.frozen=0 AND "+eligible+" AND NOT EXISTS(SELECT 1 FROM shifts q WHERE COALESCE(q.assigned_employee_id,q.employee_id)=e.id AND q.resolved_at IS NULL) ORDER BY e.sort_order ASC,e.id ASC LIMIT 1").run();
-  return await db.prepare("SELECT s.id,COALESCE(s.assigned_employee_id,s.employee_id) AS employee_id FROM shifts s JOIN employees e ON e.id=COALESCE(s.assigned_employee_id,s.employee_id) WHERE s.resolved_at IS NULL AND s.received_at IS NULL AND e.active=1 AND e.frozen=0 AND NOT EXISTS(SELECT 1 FROM employee_access_state x JOIN active_day a ON a.id=1 WHERE x.employee_id=e.id AND x.day_key=a.day_key AND x.status IN ('forced_out','pending')) ORDER BY julianday(s.started_at) ASC,s.id ASC LIMIT 1").first();
+  return await db.prepare("SELECT s.id,COALESCE(s.assigned_employee_id,s.employee_id) AS employee_id FROM shifts s JOIN employees e ON e.id=COALESCE(s.assigned_employee_id,s.employee_id) WHERE s.resolved_at IS NULL AND s.received_at IS NULL AND e.active=1 AND e.frozen=0 AND NOT EXISTS(SELECT 1 FROM employee_access_state x JOIN active_day a ON a.id=1 WHERE x.employee_id=e.id AND x.day_key=a.day_key AND x.status IN ('forced_out','pending')) ORDER BY e.sort_order ASC,e.id ASC,s.id ASC LIMIT 1").first();
 }
 async function pushNextQueuedEmployee(db,env) {
   const current=await ensureCurrentTurn(db);
@@ -663,7 +663,7 @@ async function handleApi(request, env) {
       return json({ ok: true });
     }
     if (path === "/api/admin/notify-current") {
-      const current=await env.DB.prepare("SELECT COALESCE(assigned_employee_id,employee_id) AS employee_id FROM shifts WHERE resolved_at IS NULL AND received_at IS NULL ORDER BY julianday(started_at) ASC,id ASC LIMIT 1").first();
+      const current=await env.DB.prepare("SELECT COALESCE(s.assigned_employee_id,s.employee_id) AS employee_id FROM shifts s JOIN employees e ON e.id=COALESCE(s.assigned_employee_id,s.employee_id) LEFT JOIN employee_access_state x ON x.employee_id=e.id AND x.day_key=(SELECT day_key FROM active_day WHERE id=1) WHERE s.resolved_at IS NULL AND s.received_at IS NULL AND e.active=1 AND e.frozen=0 AND (x.status IS NULL OR x.status='active') ORDER BY e.sort_order ASC,e.id ASC,s.id ASC LIMIT 1").first();
       if(!current)return json({error:"مفيش موظف صاحب دور حالي"},409);
       const message=String(input.message||"الأدمن بينبهك إن دورك الحالي عليك").trim().slice(0,300);
       await env.DB.prepare("INSERT INTO notifications(recipient_role,recipient_employee_id,message) VALUES('employee',?,?)").bind(current.employee_id,message).run();
@@ -676,14 +676,14 @@ async function handleApi(request, env) {
       if(!Number.isSafeInteger(employeeId))return json({error:"اختار موظفًا صحيحًا"},400);
       const employee=await env.DB.prepare("SELECT id,active,frozen FROM employees WHERE id=?").bind(employeeId).first();
       const pendingClient=await env.DB.prepare("SELECT id FROM shifts WHERE COALESCE(assigned_employee_id,employee_id)=? AND received_at IS NOT NULL AND resolved_at IS NULL LIMIT 1").bind(employeeId).first();
-      let current=await env.DB.prepare("SELECT id,employee_id,request_id FROM shifts WHERE resolved_at IS NULL AND received_at IS NULL ORDER BY julianday(started_at) ASC,id ASC LIMIT 1").first();
+      let current=await env.DB.prepare("SELECT s.id,s.employee_id,s.request_id FROM shifts s JOIN employees e ON e.id=COALESCE(s.assigned_employee_id,s.employee_id) LEFT JOIN employee_access_state x ON x.employee_id=e.id AND x.day_key=(SELECT day_key FROM active_day WHERE id=1) WHERE s.resolved_at IS NULL AND s.received_at IS NULL AND e.active=1 AND e.frozen=0 AND (x.status IS NULL OR x.status='active') ORDER BY e.sort_order ASC,e.id ASC,s.id ASC LIMIT 1").first();
       if (!employee || !employee.active || employee.frozen) return json({error:"الموظف غير متاح للتخصيص"},409);
       if (pendingClient) return json({error:"الموظف عنده عميل سابق لازم يسجل نتيجته الأول"},409);
       if (!current) {
         const attendance=await env.DB.prepare("SELECT employee_id FROM employee_day_sessions WHERE employee_id=? AND day_key=(SELECT day_key FROM active_day WHERE id=1)").bind(employeeId).first();
         if(!attendance) return json({error:"الموظف لازم يسجل دخول اليوم قبل تخصيص دور له"},409);
         await env.DB.prepare("INSERT INTO shifts(employee_id,started_at,day_key) VALUES(?,strftime('%Y-%m-%dT%H:%M:%fZ','now'),(SELECT day_key FROM active_day WHERE id=1))").bind(employeeId).run();
-        current=await env.DB.prepare("SELECT id,employee_id,request_id FROM shifts WHERE resolved_at IS NULL AND received_at IS NULL ORDER BY julianday(started_at) ASC,id ASC LIMIT 1").first();
+        current=await env.DB.prepare("SELECT s.id,s.employee_id,s.request_id FROM shifts s JOIN employees e ON e.id=COALESCE(s.assigned_employee_id,s.employee_id) LEFT JOIN employee_access_state x ON x.employee_id=e.id AND x.day_key=(SELECT day_key FROM active_day WHERE id=1) WHERE s.resolved_at IS NULL AND s.received_at IS NULL AND e.active=1 AND e.frozen=0 AND (x.status IS NULL OR x.status='active') ORDER BY e.sort_order ASC,e.id ASC,s.id ASC LIMIT 1").first();
       }
       const otherQueued=await env.DB.prepare("SELECT id FROM shifts WHERE COALESCE(assigned_employee_id,employee_id)=? AND resolved_at IS NULL AND received_at IS NULL AND id<>? LIMIT 1").bind(employeeId,current.id).first();
       if (otherQueued) return json({error:"الموظف عنده دور منتظر بالفعل؛ اختار موظفًا آخر أو انتظر دوره"},409);
@@ -696,7 +696,7 @@ async function handleApi(request, env) {
       return json({ok:true,employeeId,shiftId:current.id});
     }
     if (path === "/api/admin/cancel-assignment") {
-      const current=await env.DB.prepare("SELECT id FROM shifts WHERE resolved_at IS NULL AND received_at IS NULL AND assignment_status='pending' ORDER BY julianday(started_at) ASC,id ASC LIMIT 1").first();
+      const current=await env.DB.prepare("SELECT s.id FROM shifts s JOIN employees e ON e.id=COALESCE(s.assigned_employee_id,s.employee_id) LEFT JOIN employee_access_state x ON x.employee_id=e.id AND x.day_key=(SELECT day_key FROM active_day WHERE id=1) WHERE s.resolved_at IS NULL AND s.received_at IS NULL AND s.assignment_status='pending' AND e.active=1 AND e.frozen=0 AND (x.status IS NULL OR x.status='active') ORDER BY e.sort_order ASC,e.id ASC,s.id ASC LIMIT 1").first();
       if (!current) return json({error:"مفيش تخصيص معلق"},409);
       await env.DB.prepare("UPDATE shifts SET assigned_employee_id=NULL,assignment_status='none',assigned_at=NULL,accepted_at=NULL WHERE id=?").bind(current.id).run();
       await audit(env.DB,"admin","cancel_assignment",current.id);
@@ -833,7 +833,6 @@ async function handleApi(request, env) {
       for (let i=0;i<input.ids.length;i++) {
         const employeeId=Number(input.ids[i]);
         await env.DB.prepare("UPDATE employees SET sort_order=? WHERE id=?").bind(i,employeeId).run();
-        await env.DB.prepare("UPDATE shifts SET started_at=datetime('now', '+' || ? || ' seconds') WHERE id=(SELECT id FROM shifts WHERE COALESCE(assigned_employee_id,employee_id)=? AND resolved_at IS NULL AND received_at IS NULL ORDER BY started_at,id LIMIT 1)").bind(i,employeeId).run();
       }
       await audit(env.DB, "admin", "reorder", input.ids.join(","));
       return json({ ok: true });
@@ -858,7 +857,7 @@ async function handleApi(request, env) {
 
   if (request.method === "POST" && path === "/api/employee/accept-turn") {
     if (!employeeOnly()) return json({error:"يلزم تسجيل دخول الموظف"},401);
-    const current=await env.DB.prepare("SELECT id,employee_id,request_id,assigned_employee_id,assignment_status FROM shifts WHERE resolved_at IS NULL AND received_at IS NULL ORDER BY julianday(started_at) ASC,id ASC LIMIT 1").first();
+    const current=await env.DB.prepare("SELECT s.id,s.employee_id,s.request_id,s.assigned_employee_id,s.assignment_status FROM shifts s JOIN employees e ON e.id=COALESCE(s.assigned_employee_id,s.employee_id) LEFT JOIN employee_access_state x ON x.employee_id=e.id AND x.day_key=(SELECT day_key FROM active_day WHERE id=1) WHERE s.resolved_at IS NULL AND s.received_at IS NULL AND e.active=1 AND e.frozen=0 AND (x.status IS NULL OR x.status='active') ORDER BY e.sort_order ASC,e.id ASC,s.id ASC LIMIT 1").first();
     if (!current || current.assignment_status!=="pending" || current.assigned_employee_id!==session.employeeId) return json({error:"مفيش دور مخصص ليك حاليًا"},403);
     const reassigned=current.employee_id!==current.assigned_employee_id;
     const accepted=await env.DB.prepare("UPDATE shifts SET employee_id=assigned_employee_id,request_id=CASE WHEN employee_id<>assigned_employee_id THEN NULL ELSE request_id END,assigned_employee_id=NULL,assignment_status='none',accepted_at=CURRENT_TIMESTAMP WHERE id=? AND assignment_status='pending' AND assigned_employee_id=? AND resolved_at IS NULL AND received_at IS NULL").bind(current.id,session.employeeId).run();
@@ -884,7 +883,7 @@ async function handleApi(request, env) {
     if (!employeeOnly()) return json({error:"يلزم تسجيل دخول الموظف"},401);
     const eligibility=await env.DB.prepare("SELECT active,frozen FROM employees WHERE id=?").bind(session.employeeId).first();
     if (!eligibility || !eligibility.active || eligibility.frozen) return json({error:"حسابك متوقف أو مجمد حاليًا؛ راجع الأدمن"},403);
-    const current=await env.DB.prepare("SELECT id,employee_id,assigned_employee_id,assignment_status FROM shifts WHERE resolved_at IS NULL AND received_at IS NULL ORDER BY julianday(started_at) ASC,id ASC LIMIT 1").first();
+    const current=await env.DB.prepare("SELECT s.id,s.employee_id,s.assigned_employee_id,s.assignment_status FROM shifts s JOIN employees e ON e.id=COALESCE(s.assigned_employee_id,s.employee_id) LEFT JOIN employee_access_state x ON x.employee_id=e.id AND x.day_key=(SELECT day_key FROM active_day WHERE id=1) WHERE s.resolved_at IS NULL AND s.received_at IS NULL AND e.active=1 AND e.frozen=0 AND (x.status IS NULL OR x.status='active') ORDER BY e.sort_order ASC,e.id ASC,s.id ASC LIMIT 1").first();
     if (!current || (current.assigned_employee_id && current.assignment_status==="pending") || (current.assigned_employee_id||current.employee_id)!==session.employeeId) return json({error:"مش دورك الحالي أو لم تؤكد التخصيص بعد"},403);
     const updated=await env.DB.prepare("UPDATE shifts SET received_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND received_at IS NULL AND resolved_at IS NULL").bind(current.id).run();
     if (!updated.meta.changes) return json({error:"تم استلام العميل بالفعل"},409);
