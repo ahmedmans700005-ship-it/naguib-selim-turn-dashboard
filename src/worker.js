@@ -193,7 +193,7 @@ async function state(db, session) {
   const dayKey=cairoDay();
   const onlineCountRow=await db.prepare("SELECT COUNT(DISTINCT d.employee_id) AS n FROM employee_day_sessions d JOIN employees e ON e.id=d.employee_id LEFT JOIN employee_access_state x ON x.employee_id=e.id AND x.day_key=d.day_key WHERE d.day_key=? AND e.active=1 AND e.frozen=0 AND (x.status IS NULL OR x.status='active')").bind(dayKey).first();
   const presence = session?.role === "admin"
-    ? await db.prepare("SELECT e.id,e.name,e.sort_order,e.turns,r.status AS request_status,p.last_seen FROM employee_day_sessions d JOIN employees e ON e.id=d.employee_id LEFT JOIN employee_presence p ON p.employee_id=e.id LEFT JOIN employee_access_state x ON x.employee_id=e.id AND x.day_key=d.day_key LEFT JOIN turn_requests r ON r.id=(SELECT MAX(q.id) FROM turn_requests q WHERE q.employee_id=e.id) WHERE d.day_key=? AND e.active=1 AND e.frozen=0 AND (x.status IS NULL OR x.status='active') ORDER BY CASE WHEN EXISTS(SELECT 1 FROM shifts q WHERE COALESCE(q.assigned_employee_id,q.employee_id)=e.id AND q.resolved_at IS NULL AND q.received_at IS NULL) THEN 0 ELSE 1 END,e.sort_order,e.id").bind(dayKey).all()
+    ? await db.prepare("SELECT e.id,e.name,e.sort_order,e.turns,r.status AS request_status,p.last_seen FROM employee_day_sessions d JOIN employees e ON e.id=d.employee_id LEFT JOIN employee_presence p ON p.employee_id=e.id LEFT JOIN employee_access_state x ON x.employee_id=e.id AND x.day_key=d.day_key LEFT JOIN turn_requests r ON r.id=(SELECT MAX(q.id) FROM turn_requests q WHERE q.employee_id=e.id) WHERE d.day_key=? AND e.active=1 AND e.frozen=0 AND (x.status IS NULL OR x.status='active') ORDER BY e.sort_order,e.id").bind(dayKey).all()
     : null;
   const stats = session?.role === "admin" ? await db.prepare(
     "SELECT COALESCE(assigned_employee_id,employee_id) AS employee_id, SUM(CASE WHEN day_key=(SELECT day_key FROM active_day WHERE id=1) AND result='success' THEN 1 ELSE 0 END) AS day_wins, SUM(CASE WHEN day_key=(SELECT day_key FROM active_day WHERE id=1) AND result='failed' THEN 1 ELSE 0 END) AS day_losses, SUM(CASE WHEN substr(day_key,1,7)=substr((SELECT day_key FROM active_day WHERE id=1),1,7) AND result='success' THEN 1 ELSE 0 END) AS month_wins, SUM(CASE WHEN substr(day_key,1,7)=substr((SELECT day_key FROM active_day WHERE id=1),1,7) AND result='failed' THEN 1 ELSE 0 END) AS month_losses, SUM(CASE WHEN substr(day_key,1,7)=substr((SELECT day_key FROM active_day WHERE id=1),1,7) THEN 1 ELSE 0 END) AS month_turns FROM shifts GROUP BY COALESCE(assigned_employee_id,employee_id)"
@@ -840,14 +840,18 @@ async function handleApi(request, env) {
     if (path === "/api/admin/reorder") {
       if (!Array.isArray(input.ids) || input.ids.length > 200 || input.ids.some(id => !Number.isSafeInteger(Number(id)))) return json({ error: "ترتيب غير صالح" }, 400);
       const existing = await env.DB.prepare("SELECT id FROM employees ORDER BY sort_order,id").all();
-      const expected = existing.results.map(x => x.id).sort((a,b)=>a-b);
-      const supplied = input.ids.map(Number).sort((a,b)=>a-b);
-      if (expected.length !== supplied.length || expected.some((id,i)=>id!==supplied[i])) return json({ error: "قائمة الموظفين اتغيرت؛ حدّث الصفحة وجرب تاني" }, 409);
-      for (let i=0;i<input.ids.length;i++) {
-        const employeeId=Number(input.ids[i]);
-        await env.DB.prepare("UPDATE employees SET sort_order=? WHERE id=?").bind(i,employeeId).run();
-      }
-      await audit(env.DB, "admin", "reorder", input.ids.join(","));
+      const allIds = existing.results.map(x => Number(x.id));
+      const today = cairoDay();
+      const logged = await env.DB.prepare("SELECT d.employee_id AS id FROM employee_day_sessions d JOIN employees e ON e.id=d.employee_id LEFT JOIN employee_access_state x ON x.employee_id=e.id AND x.day_key=d.day_key WHERE d.day_key=? AND e.active=1 AND e.frozen=0 AND (x.status IS NULL OR x.status='active') ORDER BY e.sort_order,e.id").bind(today).all();
+      const loggedIds = (logged.results||[]).map(x=>Number(x.id));
+      const supplied = input.ids.map(Number);
+      const expectedLogged = [...loggedIds].sort((a,b)=>a-b);
+      const suppliedSorted = [...supplied].sort((a,b)=>a-b);
+      if (expectedLogged.length !== suppliedSorted.length || expectedLogged.some((id,i)=>id!==suppliedSorted[i])) return json({ error: "قائمة الموظفين المسجلين اتغيرت؛ حدّث الصفحة وجرب تاني" }, 409);
+      let cursor=0;
+      const reordered = allIds.map(id=>loggedIds.includes(id)?supplied[cursor++]:id);
+      for(let i=0;i<reordered.length;i++) await env.DB.prepare("UPDATE employees SET sort_order=? WHERE id=?").bind(i,reordered[i]).run();
+      await audit(env.DB, "admin", "reorder_from_live_board", supplied.join(","));
       return json({ ok: true });
     }
   }
