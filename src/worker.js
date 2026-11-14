@@ -1,4 +1,4 @@
-import { generateVapidKeys } from S@mmmike/web-push/vapidS;
+import { generateVapidKeys } from "@mmmike/web-push/vapid";
 import { sendPushNotification, isPushServiceEndpoint } from "@mmmike/web-push/send";
 const DEFAULT_EMPLOYEES = ["عبدالرحمن", "إبراهيم", "أحمد", "عبدالله", "محمد"];
 const COOKIE = "ns_session";
@@ -938,7 +938,7 @@ export default {
     if (url.pathname.startsWith("/api/")) {
       try { return withSecurityHeaders(await handleApi(request, env)); }
       catch(error) {
-        console.error("Worker API request failed", new URL(request.url).pathname, error?.name || "unknown");
+        console.error("Worker API request failed", new URL(request.url).pathname, error?.name || "unknown", error?.message || "");
         return withSecurityHeaders(json({ error: "حدث خطأ داخلي أثناء تنفيذ الطلب." }, 500));
       }
     }
@@ -946,3 +946,4 @@ export default {
     return withSecurityHeaders(new Response("Naguib Selim Turn Dashboard", { status: 200 }));
   }
 };
+
