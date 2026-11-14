@@ -114,11 +114,16 @@ async function ensureSeed(db) {
   }
 }
 
+async function ensureEmployeePresence(db) {
+  await db.prepare("CREATE TABLE IF NOT EXISTS employee_presence (employee_id INTEGER PRIMARY KEY, last_seen INTEGER NOT NULL)").run();
+}
+
 async function touchEmployeePresence(db, employeeId) {
   await db.prepare("INSERT INTO employee_presence(employee_id,last_seen) VALUES(?,?) ON CONFLICT(employee_id) DO UPDATE SET last_seen=excluded.last_seen").bind(employeeId,Date.now()).run();
 }
 
 async function state(db, session) {
+  await ensureEmployeePresence(db);
   if (session?.role === "employee") await touchEmployeePresence(db, session.employeeId);
   await ensureEmployeeProfiles(db);
   const employeeSql = session?.role === "admin"
