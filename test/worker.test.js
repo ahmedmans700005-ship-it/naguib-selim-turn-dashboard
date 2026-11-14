@@ -145,6 +145,44 @@ test("targets fail closed until a private target bridge is configured", async ()
   assert.match(result.data.error, /ربط خاص وآمن/);
 });
 
+test("manual assignment requires today's attendance and counts the assigned turn", async () => {
+  const { db, call } = await setup();
+  const employees = (await call("/api/state")).data.employees;
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const absent = await call("/api/admin/assign", { method: "POST", body: { employeeId: employees[1].id }, cookie: admin.cookie });
+  assert.equal(absent.response.status, 409);
+  const employee = await call("/api/employee/request", { method: "POST", body: { employeeId: employees[1].id } });
+  const requestId = (await call("/api/state", { cookie: admin.cookie })).data.pending[0].id;
+  await call("/api/admin/approve", { method: "POST", body: { requestId }, cookie: admin.cookie });
+  const assigned = await call("/api/admin/assign", { method: "POST", body: { employeeId: employees[0].id }, cookie: admin.cookie });
+  assert.equal(assigned.response.status, 409); // No attendance for the requested employee.
+  const presentAssign = await call("/api/admin/assign", { method: "POST", body: { employeeId: employees[1].id }, cookie: admin.cookie });
+  assert.equal(presentAssign.response.status, 200);
+  const counted = await call("/api/admin/resolve", { method: "POST", body: { result: "counted" }, cookie: admin.cookie });
+  assert.equal(counted.response.status, 200);
+  assert.equal(db.raw.prepare("SELECT turns FROM employees WHERE id=?").get(employees[1].id).turns, 1);
+  assert.equal(employee.response.status, 200);
+});
+
+test("admin employee controls add, rename, freeze, activate, reorder, and delete", async () => {
+  const { db, call } = await setup();
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const add = await call("/api/admin/employee", { method: "POST", body: { action: "add", name: "اختبار مؤقت" }, cookie: admin.cookie });
+  assert.equal(add.response.status, 200);
+  const temporary = db.raw.prepare("SELECT id FROM employees WHERE name=?").get("اختبار مؤقت").id;
+  assert.equal((await call("/api/admin/employee", { method: "POST", body: { action: "rename", id: temporary, name: "اسم مؤقت" }, cookie: admin.cookie })).response.status, 200);
+  await call("/api/admin/employee", { method: "POST", body: { action: "freeze", id: temporary }, cookie: admin.cookie });
+  assert.equal(db.raw.prepare("SELECT frozen FROM employees WHERE id=?").get(temporary).frozen, 1);
+  await call("/api/admin/employee", { method: "POST", body: { action: "freeze", id: temporary }, cookie: admin.cookie });
+  await call("/api/admin/employee", { method: "POST", body: { action: "toggle", id: temporary }, cookie: admin.cookie });
+  assert.equal(db.raw.prepare("SELECT active FROM employees WHERE id=?").get(temporary).active, 0);
+  await call("/api/admin/employee", { method: "POST", body: { action: "toggle", id: temporary }, cookie: admin.cookie });
+  const ids = (await call("/api/state", { cookie: admin.cookie })).data.employees.map(e => e.id).reverse();
+  assert.equal((await call("/api/admin/reorder", { method: "POST", body: { ids }, cookie: admin.cookie })).response.status, 200);
+  assert.equal((await call("/api/admin/employee", { method: "POST", body: { action: "delete", id: temporary }, cookie: admin.cookie })).response.status, 200);
+  assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM employees WHERE id=?").get(temporary).n, 0);
+});
+
 test("admin skip advances without incrementing the skipped employee counter", async () => {
   const { db, call } = await setup();
   const employeeId = (await call("/api/state")).data.employees[0].id;
