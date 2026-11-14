@@ -147,7 +147,9 @@ async function setEmployeeAccessState(db, employeeId, status) {
 }
 async function markEmployeeDaySession(db, employeeId) {
   await ensureEmployeePresence(db);
-  await db.prepare("INSERT INTO employee_day_sessions(employee_id,day_key) VALUES(?,?) ON CONFLICT(employee_id,day_key) DO NOTHING").bind(employeeId,cairoDay()).run();
+  const attendance=await db.prepare("INSERT INTO employee_day_sessions(employee_id,day_key) VALUES(?,?) ON CONFLICT(employee_id,day_key) DO NOTHING").bind(employeeId,cairoDay()).run();
+  // A first login today joins the end of the live roster, preserving login order for turn distribution.
+  if(Number(attendance.meta?.changes||0)===1) await db.prepare("UPDATE employees SET sort_order=(SELECT COALESCE(MAX(sort_order),-1)+1 FROM employees) WHERE id=?").bind(employeeId).run();
   await setEmployeeAccessState(db,employeeId,"active");
 }
 
