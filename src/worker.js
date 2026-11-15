@@ -1007,6 +1007,8 @@ async function handleApi(request, env) {
   }
 
   if (request.method === "POST" && path === "/api/employee/accept-turn") {
+    const openClient=await env.DB.prepare("SELECT id FROM shifts WHERE COALESCE(assigned_employee_id,employee_id)=? AND received_at IS NOT NULL AND resolved_at IS NULL LIMIT 1").bind(session.employeeId).first();
+    if(openClient)return json({error:"أنت مع عميل حاليًا؛ لا يمكن قبول دور جديد قبل تسجيل نتيجة الصفقة."},409);
     if (!employeeOnly()) return json({error:"يلزم تسجيل دخول الموظف"},401);
     const current=await env.DB.prepare("SELECT s.id,s.employee_id,s.request_id,s.assigned_employee_id,s.assignment_status FROM shifts s JOIN employees e ON e.id=COALESCE(s.assigned_employee_id,s.employee_id) LEFT JOIN employee_access_state x ON x.employee_id=e.id AND x.day_key=(SELECT day_key FROM active_day WHERE id=1) WHERE s.resolved_at IS NULL AND s.received_at IS NULL AND e.active=1 AND e.frozen=0 AND (x.status IS NULL OR x.status='active') AND NOT EXISTS(SELECT 1 FROM shifts busy WHERE COALESCE(busy.assigned_employee_id,busy.employee_id)=e.id AND busy.received_at IS NOT NULL AND busy.resolved_at IS NULL) ORDER BY e.sort_order ASC,e.id ASC,s.id ASC LIMIT 1").first();
     if (!current || current.assignment_status!=="pending" || current.assigned_employee_id!==session.employeeId) return json({error:"مفيش دور مخصص ليك حاليًا"},403);
@@ -1022,6 +1024,8 @@ async function handleApi(request, env) {
   if (request.method === "POST" && path === "/api/employee/request-approval") {
     if (!employeeOnly()) return json({error:"يلزم تسجيل دخول الموظف"},401);
     const input=await body(request);
+    const openClient=await env.DB.prepare("SELECT id FROM shifts WHERE COALESCE(assigned_employee_id,employee_id)=? AND received_at IS NOT NULL AND resolved_at IS NULL LIMIT 1").bind(session.employeeId).first();
+    if(!openClient)return json({error:"لا يوجد عميل مستلم يحتاج اعتمادًا حاليًا"},409);
     const current=await env.DB.prepare("SELECT id,employee_id FROM shifts WHERE resolved_at IS NULL AND received_at IS NOT NULL AND employee_id=? ORDER BY received_at DESC,id DESC LIMIT 1").bind(session.employeeId).first();
     const pending=await env.DB.prepare("SELECT id FROM interview_requests WHERE employee_id=? AND status='pending'").bind(session.employeeId).first();
     if (pending) return json({ok:true,requestId:pending.id});
