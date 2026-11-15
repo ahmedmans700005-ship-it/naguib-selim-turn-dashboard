@@ -454,7 +454,8 @@ function setupInvoiceUI(){
  panel.addEventListener('click',async e=>{
   const b=e.target.closest('[data-invoice-view],[data-invoice-refresh],[data-invoice-approve],[data-invoice-issue],[data-invoice-edit],[data-invoice-delete],[data-invoice-cancel-edit]');if(!b)return;
   try{
-   if(b.dataset.invoiceView){invoiceEditId=null;await loadInvoices(b.dataset.invoiceView);return;}\n   if(b.hasAttribute('data-invoice-refresh')){await loadInvoices();notice('تم تحديث طلبات الفواتير.');return;}
+   if(b.dataset.invoiceView){invoiceEditId=null;await loadInvoices(b.dataset.invoiceView);return;}
+   if(b.hasAttribute('data-invoice-refresh')){await loadInvoices();notice('تم تحديث طلبات الفواتير.');return;}
    if(b.hasAttribute('data-invoice-cancel-edit')){invoiceEditId=null;renderInvoices({});return;}
    const id=Number(b.dataset.invoiceApprove||b.dataset.invoiceIssue||b.dataset.invoiceEdit||b.dataset.invoiceDelete);
    if(b.dataset.invoiceEdit){invoiceEditId=id;renderInvoices({});return;}
