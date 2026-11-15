@@ -311,6 +311,7 @@ test("the Cairo date rollover closes open turns but preserves attendance history
   const requestId = (await call("/api/state", { cookie: admin.cookie })).data.pending[0].id;
   await call("/api/admin/approve", { method: "POST", body: { requestId }, cookie: admin.cookie });
   try {
+    db.raw.prepare("UPDATE employees SET turns=7 WHERE id=?").run(employeeId);
     testNow = RealDate.parse("2026-11-15T22:00:00.000Z"); // midnight in Cairo on Nov 16
     const state = await call("/api/state", { cookie: employee.cookie });
     assert.equal(db.raw.prepare("SELECT day_key FROM active_day WHERE id=1").get().day_key, "2026-11-16");
@@ -318,10 +319,27 @@ test("the Cairo date rollover closes open turns but preserves attendance history
     assert.equal(db.raw.prepare("SELECT result FROM shifts WHERE request_id=?").get(requestId).result, "skipped");
     assert.equal(db.raw.prepare("SELECT status FROM turn_requests WHERE id=?").get(requestId).status, "cancelled");
     assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM employee_day_sessions WHERE employee_id=?").get(employeeId).n, 1);
+    assert.equal(db.raw.prepare("SELECT turns FROM employees WHERE id=?").get(employeeId).turns, 0);
     const workerSource = await readFile(new URL("../src/worker.js", import.meta.url), "utf8");
     assert.match(workerSource, /باي باي يا بطل 👋/);
     assert.match(workerSource, /اليوم انتهى\.\. نشوفك بكرة تاني!/);
   } finally { testNow = RealDate.parse("2026-11-14T10:00:00.000Z"); }
+});
+
+test("current turn is pinned to the first row in both admin lists", async () => {
+  const { db, call } = await setup();
+  const employees = (await call("/api/state")).data.employees.slice(0, 3);
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  for (const employee of employees) await call("/api/employee/request", { method: "POST", body: { employeeId: employee.id } });
+  const pending = (await call("/api/state", { cookie: admin.cookie })).data.pending;
+  for (const request of pending) await call("/api/admin/approve", { method: "POST", body: { requestId: request.id }, cookie: admin.cookie });
+  const before = (await call("/api/state", { cookie: admin.cookie })).data.current.employee_id;
+  db.raw.prepare("UPDATE employees SET sort_order=sort_order+100 WHERE id=?").run(before);
+  const state = (await call("/api/state", { cookie: admin.cookie })).data;
+  const current = state.current.employee_id;
+  assert.equal(state.presence[0].id, current);
+  assert.equal(state.employees[0].id, current);
+  assert.deepEqual(state.presence.map(x => x.id), state.employees.filter(x => state.presence.some(p => p.id === x.id)).map(x => x.id));
 });
 
 test("dashboard script parses and contains the on-screen ghost animation states", async () => {

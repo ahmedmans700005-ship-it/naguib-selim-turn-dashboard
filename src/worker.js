@@ -98,6 +98,7 @@ async function ensureActiveDay(db, env) {
     db.prepare("UPDATE active_day SET day_key=?,started_at=CURRENT_TIMESTAMP,started_by='system' WHERE id=1 AND day_key<>?").bind(day,day),
     db.prepare("UPDATE shifts SET result='skipped',resolved_at=CURRENT_TIMESTAMP WHERE resolved_at IS NULL"),
     db.prepare("UPDATE turn_requests SET status='cancelled',reviewed_at=CURRENT_TIMESTAMP WHERE status IN ('pending','approved')"),
+    db.prepare("UPDATE employees SET turns=0"),
     db.prepare("DELETE FROM employee_presence")
   ]);
   if (Number(results?.[0]?.meta?.changes||0)===1 && env) {
@@ -165,10 +166,10 @@ async function state(db, session) {
   // Rebuild the first eligible turn after a day reset or test-data cleanup.
   await ensureCurrentTurn(db);
   const employeeSql = session?.role === "admin"
-    ? "SELECT e.id,e.name,e.sort_order,e.turns,e.active,e.frozen,(SELECT s.id FROM shifts s WHERE COALESCE(s.assigned_employee_id,s.employee_id)=e.id AND s.received_at IS NOT NULL AND s.resolved_at IS NULL ORDER BY s.received_at DESC,s.id DESC LIMIT 1) AS pending_client_shift_id FROM employees e ORDER BY e.sort_order,e.id"
+    ? "SELECT e.id,e.name,e.sort_order,e.turns,e.active,e.frozen,(SELECT s.id FROM shifts s WHERE COALESCE(s.assigned_employee_id,s.employee_id)=e.id AND s.received_at IS NOT NULL AND s.resolved_at IS NULL ORDER BY s.received_at DESC,s.id DESC LIMIT 1) AS pending_client_shift_id FROM employees e ORDER BY CASE WHEN e.id=(SELECT COALESCE(c.assigned_employee_id,c.employee_id) FROM shifts c JOIN employees ce ON ce.id=COALESCE(c.assigned_employee_id,c.employee_id) LEFT JOIN employee_access_state cx ON cx.employee_id=ce.id AND cx.day_key=(SELECT day_key FROM active_day WHERE id=1) WHERE c.resolved_at IS NULL AND c.received_at IS NULL AND ce.active=1 AND ce.frozen=0 AND (cx.status IS NULL OR cx.status='active') ORDER BY ce.sort_order,ce.id,c.id LIMIT 1) THEN 0 ELSE 1 END,CASE WHEN EXISTS(SELECT 1 FROM employee_day_sessions d WHERE d.employee_id=e.id AND d.day_key=(SELECT day_key FROM active_day WHERE id=1)) THEN 0 ELSE 1 END,e.sort_order,e.id"
     : session?.role === "employee"
       ? "SELECT id,name,sort_order,turns,active,frozen,NULL AS pending_client_shift_id FROM employees WHERE id=?"
-      : "SELECT id,name,sort_order,active,frozen FROM employees WHERE active=1 AND frozen=0 ORDER BY sort_order,id";
+      : "SELECT id,name,sort_order,active,frozen FROM employees WHERE active=1 AND frozen=0 ORDER BY CASE WHEN EXISTS(SELECT 1 FROM employee_day_sessions d WHERE d.employee_id=employees.id AND d.day_key=(SELECT day_key FROM active_day WHERE id=1)) THEN 0 ELSE 1 END,sort_order,id";
   const employees = session?.role === "employee"
     ? await db.prepare(employeeSql).bind(session.employeeId).all()
     : await db.prepare(employeeSql).all();
@@ -195,7 +196,7 @@ async function state(db, session) {
   const dayKey=cairoDay();
   const onlineCountRow=await db.prepare("SELECT COUNT(DISTINCT d.employee_id) AS n FROM employee_day_sessions d JOIN employees e ON e.id=d.employee_id LEFT JOIN employee_access_state x ON x.employee_id=e.id AND x.day_key=d.day_key WHERE d.day_key=? AND e.active=1 AND e.frozen=0 AND (x.status IS NULL OR x.status='active')").bind(dayKey).first();
   const presence = session?.role === "admin"
-    ? await db.prepare("SELECT e.id,e.name,e.sort_order,e.turns,r.status AS request_status,p.last_seen FROM employee_day_sessions d JOIN employees e ON e.id=d.employee_id LEFT JOIN employee_presence p ON p.employee_id=e.id LEFT JOIN employee_access_state x ON x.employee_id=e.id AND x.day_key=d.day_key LEFT JOIN turn_requests r ON r.id=(SELECT MAX(q.id) FROM turn_requests q WHERE q.employee_id=e.id) WHERE d.day_key=? AND e.active=1 AND e.frozen=0 AND (x.status IS NULL OR x.status='active') ORDER BY e.sort_order,e.id").bind(dayKey).all()
+    ? await db.prepare("SELECT e.id,e.name,e.sort_order,e.turns,r.status AS request_status,p.last_seen FROM employee_day_sessions d JOIN employees e ON e.id=d.employee_id LEFT JOIN employee_presence p ON p.employee_id=e.id LEFT JOIN employee_access_state x ON x.employee_id=e.id AND x.day_key=d.day_key LEFT JOIN turn_requests r ON r.id=(SELECT MAX(q.id) FROM turn_requests q WHERE q.employee_id=e.id) WHERE d.day_key=? AND e.active=1 AND e.frozen=0 AND (x.status IS NULL OR x.status='active') ORDER BY CASE WHEN e.id=(SELECT COALESCE(c.assigned_employee_id,c.employee_id) FROM shifts c JOIN employees ce ON ce.id=COALESCE(c.assigned_employee_id,c.employee_id) LEFT JOIN employee_access_state cx ON cx.employee_id=ce.id AND cx.day_key=(SELECT day_key FROM active_day WHERE id=1) WHERE c.resolved_at IS NULL AND c.received_at IS NULL AND ce.active=1 AND ce.frozen=0 AND (cx.status IS NULL OR cx.status='active') ORDER BY ce.sort_order,ce.id,c.id LIMIT 1) THEN 0 ELSE 1 END,CASE WHEN EXISTS(SELECT 1 FROM employee_day_sessions d WHERE d.employee_id=e.id AND d.day_key=(SELECT day_key FROM active_day WHERE id=1)) THEN 0 ELSE 1 END,e.sort_order,e.id").bind(dayKey).all()
     : null;
   const stats = session?.role === "admin" ? await db.prepare(
     "SELECT COALESCE(assigned_employee_id,employee_id) AS employee_id, SUM(CASE WHEN day_key=(SELECT day_key FROM active_day WHERE id=1) AND result='success' THEN 1 ELSE 0 END) AS day_wins, SUM(CASE WHEN day_key=(SELECT day_key FROM active_day WHERE id=1) AND result='failed' THEN 1 ELSE 0 END) AS day_losses, SUM(CASE WHEN substr(day_key,1,7)=substr((SELECT day_key FROM active_day WHERE id=1),1,7) AND result='success' THEN 1 ELSE 0 END) AS month_wins, SUM(CASE WHEN substr(day_key,1,7)=substr((SELECT day_key FROM active_day WHERE id=1),1,7) AND result='failed' THEN 1 ELSE 0 END) AS month_losses, SUM(CASE WHEN substr(day_key,1,7)=substr((SELECT day_key FROM active_day WHERE id=1),1,7) THEN 1 ELSE 0 END) AS month_turns FROM shifts GROUP BY COALESCE(assigned_employee_id,employee_id)"
@@ -729,7 +730,8 @@ async function handleApi(request, env) {
       await env.DB.batch([
         env.DB.prepare("UPDATE shifts SET result='skipped',resolved_at=CURRENT_TIMESTAMP WHERE resolved_at IS NULL AND received_at IS NULL"),
         env.DB.prepare("UPDATE turn_requests SET status='cancelled',reviewed_at=CURRENT_TIMESTAMP WHERE status IN ('pending','approved')"),
-        env.DB.prepare("UPDATE active_day SET day_key=?,started_at=CURRENT_TIMESTAMP,started_by='admin' WHERE id=1").bind(day)
+        env.DB.prepare("UPDATE active_day SET day_key=?,started_at=CURRENT_TIMESTAMP,started_by='admin' WHERE id=1").bind(day),
+        env.DB.prepare("UPDATE employees SET turns=0")
       ]);
       await ensureCurrentTurn(env.DB);
       await audit(env.DB,"admin","day_started",day);
