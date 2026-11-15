@@ -455,6 +455,7 @@ async function handleApi(request, env) {
   if(request.method==="POST"&&path==="/api/merchant-visits/login"){
     const x=await body(request),name=targetName(x.name),pin=String(x.pin||""),ip=request.headers.get("CF-Connecting-IP")||"unknown";
     const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ip)),ipHash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+    await env.DB.prepare("DELETE FROM merchant_login_attempts WHERE attempted_at<datetime('now','-1 day')").run();
     const attempts=await env.DB.prepare("SELECT COUNT(*) AS n FROM merchant_login_attempts WHERE ip_hash=? AND attempted_at>=datetime('now','-15 minutes')").bind(ipHash).first();
     if(Number(attempts?.n||0)>=5)return json({error:"محاولات دخول كثيرة؛ استنى 15 دقيقة وجرب تاني"},429);
     const staff=await env.DB.prepare("SELECT id,pin_salt,pin_hash,session_version FROM merchant_staff WHERE normalized_name=? AND active=1").bind(name).first();
