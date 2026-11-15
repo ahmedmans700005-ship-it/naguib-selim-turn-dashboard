@@ -374,7 +374,7 @@ async function ensureInvoiceTables(db) {
     db.prepare("CREATE INDEX IF NOT EXISTS idx_invoice_status ON invoice_requests(status,created_at DESC)"),
     db.prepare("CREATE TABLE IF NOT EXISTS invoice_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, invoice_id INTEGER NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, details TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
   ]);
-  try { await db.prepare("ALTER TABLE invoice_requests ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'cash' CHECK(payment_method IN ('cash','visa','instapay_wallet','installments'))").run(); } catch {}
+  try { await db.prepare("ALTER TABLE invoice_requests ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'cash' CHECK(payment_method IN ('cash','visa','instapay_wallet','installments'))").run(); } catch (error) { if (!String(error?.message||error).toLowerCase().includes("duplicate column")) throw error; }
   invoiceTablesReady.add(db);
 }
 async function invoiceAudit(db, invoiceId, actor, action, details = "") {
