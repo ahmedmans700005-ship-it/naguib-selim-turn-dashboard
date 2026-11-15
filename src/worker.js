@@ -555,6 +555,15 @@ async function handleApi(request, env) {
     await audit(env.DB,"admin","merchant_visits_import",imported+" imported, "+skipped+" skipped");
     return json({ok:true,imported,skipped,errors});
   }
+  if(request.method==="GET"&&path==="/api/merchant-visits/export"){
+    if(!madmin&&!mstaff)return json({error:"سجل دخولك أولًا"},401);
+    const kind=url.searchParams.get("kind")||"visits";
+    if(kind!=="visits")return json({error:"نوع التصدير غير صحيح"},400);
+    const rows=madmin
+      ? await env.DB.prepare("SELECT v.*,m.name AS merchant_name,s.display_name AS performed_by FROM merchant_visits v JOIN merchants m ON m.id=v.merchant_id JOIN merchant_staff s ON s.id=v.performed_by_staff_id ORDER BY v.id DESC LIMIT 10000").all()
+      : await env.DB.prepare("SELECT v.*,m.name AS merchant_name,s.display_name AS performed_by FROM merchant_visits v JOIN merchants m ON m.id=v.merchant_id JOIN merchant_staff s ON s.id=v.performed_by_staff_id WHERE m.assigned_staff_id=? AND m.status='active' ORDER BY v.id DESC LIMIT 10000").bind(mstaff.id).all();
+    return json({visits:rows.results||[],limit:10000});
+  }
   if(request.method==="GET"&&path==="/api/merchant-visits/report"){
     if(!madmin&&!mstaff)return json({error:"سجل دخولك أولًا"},401);
     const from=url.searchParams.get("from")||"0000-01-01",to=url.searchParams.get("to")||"9999-12-31",staffId=Number(url.searchParams.get("staffId"))||0;
