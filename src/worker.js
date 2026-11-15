@@ -2,6 +2,13 @@ import { handleChatApi } from "./chat.js";
 import { generateVapidKeys } from "@mmmike/web-push/vapid";
 import { sendPushNotification, isPushServiceEndpoint } from "@mmmike/web-push/send";
 const DEFAULT_EMPLOYEES = ["عبدالرحمن", "إبراهيم", "أحمد", "عبدالله", "محمد"];
+const TAREK_PIN_SALT = "59c632166f9a990524eaca86a1c21866";
+const TAREK_PIN_HASH = "cc9ca628cc02028c7581cb8ea50f052edce6e59b782bef6e6bc18bd87906ff64";
+async function tarekPinDigest(pin) {
+  const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(pin),"PBKDF2",false,["deriveBits"]);
+  const bits=await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:new TextEncoder().encode(TAREK_PIN_SALT),iterations:210000},key,256);
+  return Array.from(new Uint8Array(bits),b=>b.toString(16).padStart(2,"0")).join("");
+}
 const COOKIE = "ns_session";
 const SESSION_SECONDS = 60 * 60 * 24;
 async function ensureAdminRecoveryTables(db) {
@@ -167,6 +174,7 @@ async function ensureTurnCounterOverrides(db) {
 }
 
 async function state(db, session) {
+  if(session?.role==="target") return {employees:[],employeeProfile:{name:"طارق",turns:0,active:true,frozen:false},current:null,myClient:null,myLastClientDecision:null,pending:[],approvalPending:[],clientDecisionsPending:[],notifications:[],myRequest:null,myApproval:null,stats:[],presence:[],onlineCount:0,session:{role:"target",employeeId:null,name:"طارق"}};
   await ensureEmployeePresence(db);
   if (session?.role === "employee") await touchEmployeePresence(db, session.employeeId);
   await ensureEmployeeProfiles(db);
@@ -291,6 +299,11 @@ async function authorizedTargets(db, session, env, force = false) {
   try {
     const data=await readTargets(env, force);
     if(session.role==="admin") return json({...data,employees:data.employees});
+    if(session.role==="target"){
+      const own=data.employees.find(x=>targetName(x.name)===targetName("طارق"));
+      if(!own) return json({error:"لا توجد بيانات تارجت مطابقة لاسم طارق في الشيت"},404);
+      return json({...data,employees:[own]});
+    }
     const employee=await db.prepare("SELECT name FROM employees WHERE id=?").bind(session.employeeId).first();
     if(!employee) return json({error:"الموظف غير موجود"},404);
     if(targetName(employee.name)==="طارق") return json({error:"بيانات طارق متاحة للأدمن فقط"},403);
@@ -436,7 +449,7 @@ async function handleApi(request, env) {
   if (session?.role === "admin") {
     const activeDay = await env.DB.prepare("SELECT day_key,started_at FROM active_day WHERE id=1").first();
     if (!activeDay || session.dayKey !== cairoDay() || session.dayStartedAt !== activeDay.started_at) session = null;
-  } else if (session?.role === "employee" && session.dayKey !== cairoDay()) {
+  } else if ((session?.role === "employee" || session?.role === "target") && session.dayKey !== cairoDay()) {
     // Employee sessions are valid for one Cairo business day only.
     session = null;
   } else if (session?.role === "employee") {
@@ -511,10 +524,10 @@ async function handleApi(request, env) {
       const byEmployee=await env.DB.prepare("SELECT employee_name,COUNT(*) AS count,COALESCE(SUM(price*(1-discount_percent/100)),0) AS total FROM invoice_requests WHERE status='issued' GROUP BY employee_id,employee_name ORDER BY employee_name COLLATE NOCASE").all();
       return json({rows:rows.results||[],view,summary,byEmployee:byEmployee.results||[]});
     }
-    if (!employeeOnly()) return json({error:"غير مسموح"},403);
+    if (!employeeOnly() && session?.role!=="target") return json({error:"غير مسموح"},403);
     const q=String(url.searchParams.get("q")||"").trim().slice(0,120).replace(/[أإآ]/g,"ا").replace(/[ىي]/g,"ي").replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))), like="%"+q+"%";
     const rows=await env.DB.prepare("SELECT * FROM invoice_requests WHERE employee_id=? AND status<>'deleted' AND (?='' OR REPLACE(REPLACE(REPLACE(customer_name,'أ','ا'),'إ','ا'),'آ','ا') LIKE ? OR phone LIKE ?) ORDER BY id DESC")
-      .bind(session.employeeId,q,like,like).all();
+      .bind(session.role==="target"?0:session.employeeId,q,like,like).all();
     return json({rows:rows.results||[],view:"employee"});
   }
   if (request.method === "GET" && path === "/api/invoices/audit") {
@@ -524,16 +537,18 @@ async function handleApi(request, env) {
     return json({rows:rows.results||[]});
   }
   if (request.method === "POST" && path === "/api/invoices/create") {
-    if (!employeeOnly()) return json({error:"سجل دخول الموظف أولًا"},401);
+    if (!employeeOnly() && session?.role!=="target") return json({error:"سجل الدخول أولًا"},401);
     await ensureInvoiceTables(env.DB);
     const input=await body(request), data=invoiceInputValid(input);
     if(data.error) return json({error:data.error},400);
-    const employee=await env.DB.prepare("SELECT name FROM employees WHERE id=? AND active=1 AND frozen=0").bind(session.employeeId).first();
+    const targetMode=session.role==="target";
+    const employee=targetMode?{name:"طارق"}:await env.DB.prepare("SELECT name FROM employees WHERE id=? AND active=1 AND frozen=0").bind(session.employeeId).first();
     if(!employee) return json({error:"حساب الموظف غير متاح"},403);
+    const employeeId=targetMode?0:session.employeeId;
     const result=await env.DB.prepare("INSERT INTO invoice_requests(employee_id,employee_name,customer_name,phone,items,delivery_type,delivery_details,payment_method,classification,discount_percent,price,notes) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)")
-      .bind(session.employeeId,employee.name,data.customerName,data.phone,data.items,data.deliveryType,data.deliveryDetails,data.paymentMethod,data.classification,data.discountPercent,data.price,data.notes).run();
+      .bind(employeeId,employee.name,data.customerName,data.phone,data.items,data.deliveryType,data.deliveryDetails,data.paymentMethod,data.classification,data.discountPercent,data.price,data.notes).run();
     const id=Number(result.meta.last_row_id);
-    await invoiceAudit(env.DB,id,"employee:"+session.employeeId,"created",JSON.stringify(data));
+    await invoiceAudit(env.DB,id,targetMode?"target:tarek":"employee:"+session.employeeId,"created",JSON.stringify(data));
     await env.DB.prepare("INSERT INTO notifications(recipient_role,recipient_employee_id,message) VALUES('admin',NULL,?)").bind("طلب فاتورة جديد من "+employee.name+" للعميل "+data.customerName).run();
     await pushToRecipient(env.DB,env,"admin",null,"طلب إصدار فاتورة جديد","طلب جديد من "+employee.name+" للعميل "+data.customerName,"invoice-request").catch(()=>{});
     return json({ok:true,id,message:"تم إرسال طلب إصدار الفاتورة للأدمن."});
@@ -710,6 +725,25 @@ async function handleApi(request, env) {
     const activeDay = await env.DB.prepare("SELECT day_key,started_at FROM active_day WHERE id=1").first();
     const token = await makeSession({ role: "admin", dayKey: cairoDay(), dayStartedAt: activeDay.started_at }, env.SESSION_SECRET);
     return json({ ok: true }, 200, { "set-cookie": setCookie(token) });
+  }
+
+  if (request.method === "POST" && path === "/api/target/login") {
+    const input=await body(request),pin=String(input.pin||"");
+    if(!/^\d{6}$/.test(pin)) return json({error:"أدخل رقم PIN المكوّن من 6 أرقام."},400);
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS target_login_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT,ip_hash TEXT NOT NULL,attempted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+    const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+    const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ip));
+    const ipHash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+    const attempts=await env.DB.prepare("SELECT COUNT(*) AS n FROM target_login_attempts WHERE ip_hash=? AND attempted_at>=datetime('now','-15 minutes')").bind(ipHash).first();
+    if(Number(attempts?.n||0)>=5) return json({error:"محاولات PIN كثيرة؛ استنى 15 دقيقة وجرب تاني."},429);
+    if(!constantEqual(await tarekPinDigest(pin),TAREK_PIN_HASH)){
+      await env.DB.prepare("INSERT INTO target_login_attempts(ip_hash) VALUES(?)").bind(ipHash).run();
+      return json({error:"PIN غير صحيح."},401);
+    }
+    await env.DB.prepare("DELETE FROM target_login_attempts WHERE attempted_at<datetime('now','-1 day')").run();
+    await env.DB.prepare("DELETE FROM target_login_attempts WHERE ip_hash=?").bind(ipHash).run();
+    const token=await makeSession({role:"target",name:"طارق",dayKey:cairoDay()},env.SESSION_SECRET);
+    return json({ok:true,name:"طارق"},200,{"set-cookie":setCookie(token)});
   }
 
   if (request.method === "POST" && path === "/api/employee/request") {
