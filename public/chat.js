@@ -14,12 +14,12 @@
  <div id="chatAdminTools" class="chat-admin-tools"></div></aside>
  <section class="chat-main"><div id="chatRoomTitle" class="muted">اختار محادثة لبدء الدردشة</div><div id="chatMessages" class="chat-messages"><div class="chat-empty">الرسائل هتظهر هنا</div></div><form id="chatSendForm" class="chat-send"><input id="chatMessageInput" maxlength="2000" placeholder="اكتب رسالتك..." autocomplete="off" disabled><button id="chatSendButton" disabled>إرسال</button></form></section></div>`;
  document.body.append(modal);
- let rooms=[],employees=[],activeRoom=null,loading=false,badgeTimer=null;
+ let rooms=[],employees=[],activeRoom=null,loading=false,badgeTimer=null,chatBlocked=false;
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const currentKey=()=>snapshot?.session?.role==='admin'?'admin':'employee:'+snapshot?.session?.employeeId;
  async function loadRooms(){
   if(!snapshot?.session)return;
-  const data=await api('/api/chat/rooms');rooms=data.rooms||[];employees=data.employees||[];
+  const data=await api('/api/chat/rooms');rooms=data.rooms||[];employees=data.employees||[];chatBlocked=!!data.blocked;
   const badge=$('chatBadge');if(badge){badge.textContent=data.unread||0;badge.classList.toggle('hidden',!(data.unread>0))}
   renderRooms();renderCreate();renderAdminTools();
  }
@@ -44,7 +44,7 @@
   try{
    const data=await api('/api/chat/messages?room='+activeRoom);
    $('chatRoomTitle').innerHTML='<b>'+esc(data.room.title||rooms.find(r=>Number(r.id)===activeRoom)?.participants||'محادثة')+'</b> · '+(data.room.status==='ended'?'غرفة منتهية':'محادثة نشطة');
-   $('chatMessageInput').disabled=data.room.status!=='active'||!!(snapshot?.session?.role==='employee'&&snapshot.session.chatBlocked);
+   $('chatMessageInput').disabled=data.room.status!=='active'||chatBlocked;
    $('chatSendButton').disabled=$('chatMessageInput').disabled;
    $('chatMessages').innerHTML=(data.messages||[]).map(m=>'<div class="chat-msg '+(m.sender_key===currentKey()?'mine':'')+'"><b>'+esc(m.sender_name)+'</b><div>'+esc(m.body)+'</div><small>'+esc(new Date(m.created_at.replace(' ','T')+'Z').toLocaleString('ar-EG'))+'</small></div>').join('')||'<div class="chat-empty">ابدأ أول رسالة في المحادثة.</div>';
    $('chatMessages').scrollTop=$('chatMessages').scrollHeight;
