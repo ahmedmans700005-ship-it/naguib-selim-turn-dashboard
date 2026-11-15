@@ -115,7 +115,7 @@ const merchantTablesReady=new WeakSet();
 async function ensureMerchantTables(db){
  if(merchantTablesReady.has(db))return;
  await db.batch([
-  db.prepare("CREATE TABLE IF NOT EXISTS merchant_staff(id INTEGER PRIMARY KEY AUTOINCREMENT,display_name TEXT NOT NULL,normalized_name TEXT NOT NULL UNIQUE,employee_id INTEGER,pin_salt TEXT,pin_hash TEXT,active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0,1)))"),
+  db.prepare("CREATE TABLE IF NOT EXISTS merchant_staff(id INTEGER PRIMARY KEY AUTOINCREMENT,display_name TEXT NOT NULL,normalized_name TEXT NOT NULL UNIQUE,employee_id INTEGER,pin_salt TEXT,pin_hash TEXT,session_version INTEGER NOT NULL DEFAULT 1,active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0,1)))"),
   db.prepare("CREATE TABLE IF NOT EXISTS merchants(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,phone TEXT,area TEXT,address TEXT,notes TEXT,assigned_staff_id INTEGER NOT NULL REFERENCES merchant_staff(id),status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','archived')),created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
   db.prepare("CREATE TABLE IF NOT EXISTS merchant_visits(id INTEGER PRIMARY KEY AUTOINCREMENT,merchant_id INTEGER NOT NULL REFERENCES merchants(id),performed_by_staff_id INTEGER NOT NULL REFERENCES merchant_staff(id),status TEXT NOT NULL CHECK(status IN ('completed','not_done','scheduled','cancelled')),scheduled_for TEXT,visited_at TEXT,result TEXT,notes TEXT,amount REAL CHECK (amount IS NULL OR amount>=0),follow_up_at TEXT,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
   db.prepare("CREATE TABLE IF NOT EXISTS merchant_transfer_log(id INTEGER PRIMARY KEY AUTOINCREMENT,merchant_id INTEGER NOT NULL REFERENCES merchants(id),from_staff_id INTEGER REFERENCES merchant_staff(id),to_staff_id INTEGER NOT NULL REFERENCES merchant_staff(id),actor TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
@@ -135,9 +135,9 @@ async function readMerchantStaff(request,secret,db){
  if(!constantEqual(s,await sign(b,secret)))return null;
  try{const raw=atob(b.replace(/-/g,"+").replace(/_/g,"/")),p=JSON.parse(new TextDecoder().decode(Uint8Array.from(raw,c=>c.charCodeAt(0))));
  if(!p.exp||p.exp<Date.now()/1000)return null;
- const staff=await db.prepare("SELECT id,display_name,employee_id,pin_hash FROM merchant_staff WHERE id=? AND active=1").bind(p.sid).first();return staff&&staff.pin_hash&&staff.pin_hash===p.ph?{id:staff.id,display_name:staff.display_name,employee_id:staff.employee_id}:null;}catch{return null;}
+ const staff=await db.prepare("SELECT id,display_name,employee_id,session_version FROM merchant_staff WHERE id=? AND active=1").bind(p.sid).first();return staff&&Number(staff.session_version)===Number(p.sv)?{id:staff.id,display_name:staff.display_name,employee_id:staff.employee_id}:null;}catch{return null;}
 }
-async function merchantLoginCookie(id,pinHash,secret){const b=base64url(new TextEncoder().encode(JSON.stringify({sid:id,ph:pinHash,exp:Math.floor(Date.now()/1000)+SESSION_SECONDS})));return b+"."+await sign(b,secret);}
+async function merchantLoginCookie(id,sessionVersion,secret){const b=base64url(new TextEncoder().encode(JSON.stringify({sid:id,sv:sessionVersion,exp:Math.floor(Date.now()/1000)+SESSION_SECONDS})));return b+"."+await sign(b,secret);}
 
 async function ensureEmployeeProfiles(db) {
   if (employeeProfilesReady) return;
@@ -453,13 +453,13 @@ async function handleApi(request, env) {
     const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ip)),ipHash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
     const attempts=await env.DB.prepare("SELECT COUNT(*) AS n FROM merchant_login_attempts WHERE ip_hash=? AND attempted_at>=datetime('now','-15 minutes')").bind(ipHash).first();
     if(Number(attempts?.n||0)>=5)return json({error:"محاولات دخول كثيرة؛ استنى 15 دقيقة وجرب تاني"},429);
-    const staff=await env.DB.prepare("SELECT id,pin_salt,pin_hash FROM merchant_staff WHERE normalized_name=? AND active=1").bind(name).first();
+    const staff=await env.DB.prepare("SELECT id,pin_salt,pin_hash,session_version FROM merchant_staff WHERE normalized_name=? AND active=1").bind(name).first();
     if(!staff?.pin_hash||!constantEqual(await passwordDigest(pin,staff.pin_salt),staff.pin_hash)){
       await env.DB.prepare("INSERT INTO merchant_login_attempts(ip_hash) VALUES(?)").bind(ipHash).run();
       return json({error:"الاسم أو رمز الدخول غير صحيح، أو لم يضبط الأدمن رمزك بعد"},401);
     }
     await env.DB.prepare("DELETE FROM merchant_login_attempts WHERE ip_hash=?").bind(ipHash).run();
-    return json({ok:true},200,{"set-cookie":merchantSetCookie(await merchantLoginCookie(staff.id,staff.pin_hash,env.SESSION_SECRET))});
+    return json({ok:true},200,{"set-cookie":merchantSetCookie(await merchantLoginCookie(staff.id,staff.session_version,env.SESSION_SECRET))});
   }
   if(request.method==="POST"&&path==="/api/merchant-visits/logout")return json({ok:true},200,{"set-cookie":merchantClearCookie});
   const mstaff=isMerchantPath?await readMerchantStaff(request,env.SESSION_SECRET,env.DB):null,madmin=session?.role==="admin";
@@ -468,7 +468,7 @@ async function handleApi(request, env) {
     const x=await body(request),id=Number(x.staffId),pin=String(x.pin||"");
     if(!Number.isSafeInteger(id)||!/^[0-9]{4,12}$/.test(pin))return json({error:"اختار الموظف واكتب رمزًا من 4 إلى 12 رقمًا"},400);
     const salt=base64url(crypto.getRandomValues(new Uint8Array(16))),hash=await passwordDigest(pin,salt);
-    const r=await env.DB.prepare("UPDATE merchant_staff SET pin_salt=?,pin_hash=? WHERE id=? AND active=1").bind(salt,hash,id).run();
+    const r=await env.DB.prepare("UPDATE merchant_staff SET pin_salt=?,pin_hash=?,session_version=session_version+1 WHERE id=? AND active=1").bind(salt,hash,id).run();
     if(!r.meta.changes)return json({error:"الموظف غير موجود"},404);return json({ok:true});
   }
   if(request.method==="GET"&&path==="/api/merchant-visits/bootstrap"){
