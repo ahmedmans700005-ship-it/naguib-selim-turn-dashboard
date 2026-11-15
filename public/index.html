@@ -572,7 +572,7 @@ document.addEventListener('click',async e=>{
   if(status==='not_done'&&!result.trim()){notice('اكتب سبب عدم تنفيذ الزيارة');return}
   const notes=prompt('ملاحظات إضافية','')||'',scheduledFor=status==='scheduled'?prompt('موعد الزيارة القادم (مثال 2026-11-20 10:00)','')||'':null;
   const amount=status==='completed'?prompt('قيمة العملية بالجنيه (اختياري)','')||'':'',followUpAt=prompt('موعد المتابعة القادم (اختياري)','')||'';
-  try{await api('/api/merchant-visits/visit',{merchantId:Number(visit.dataset.mvVisit),status,result,notes,scheduledFor,amount,followUpAt});notice('تم تسجيل الزيارة');await loadMerchantVisits()}catch(err){notice(err.message)}
+  visit.disabled=true;try{await api('/api/merchant-visits/visit',{merchantId:Number(visit.dataset.mvVisit),status,result,notes,scheduledFor,amount,followUpAt,visitedAt:(status==='completed'||status==='not_done')?new Date().toISOString():null});notice('تم تسجيل الزيارة');await loadMerchantVisits()}catch(err){notice(err.message)}finally{visit.disabled=false}
  }
 });
 
