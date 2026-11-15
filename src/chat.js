@@ -76,7 +76,7 @@ export async function handleChatApi(request,env,session){
    }else return json({error:"اختار جهة المحادثة"},400);
   }
   if(type==="direct"){
-   const existing=await db.prepare("SELECT r.id FROM chat_rooms r JOIN chat_members a ON a.room_id=r.id AND a.member_key=? JOIN chat_members b ON b.room_id=r.id AND b.member_key=? WHERE r.room_type='direct' AND r.status='active' AND ((a.member_key=? AND b.member_key=?) OR (a.member_key=? AND b.member_key=?)) LIMIT 1").bind(members[0].member_key,members[1].member_key,members[1].member_key,members[0].member_key).first();
+   const existing=await db.prepare("SELECT r.id FROM chat_rooms r WHERE r.room_type='direct' AND r.status='active' AND EXISTS(SELECT 1 FROM chat_members a WHERE a.room_id=r.id AND a.member_key=?) AND EXISTS(SELECT 1 FROM chat_members b WHERE b.room_id=r.id AND b.member_key=?) LIMIT 1").bind(members[0].member_key,members[1].member_key).first();
    if(existing)return json({ok:true,id:existing.id,existing:true});
   }
   const created=await db.prepare("INSERT INTO chat_rooms(room_type,title,created_by_role,created_by_employee_id) VALUES(?,?,?,?)").bind(type,title,session.role,isEmployee?session.employeeId:null).run();
@@ -112,7 +112,7 @@ export async function handleChatApi(request,env,session){
    return json({ok:true});
   }
   const id=Number(input.roomId);if(!Number.isSafeInteger(id)||id<=0)return json({error:"الغرفة غير صحيحة"},400);
-  if(action==="end"){await db.prepare("UPDATE chat_rooms SET status='ended',ended_at=CURRENT_TIMESTAMP WHERE id=? AND room_type='group'").bind(id).run();return json({ok:true});}
+  if(action==="end"){const group=await db.prepare("SELECT title FROM chat_rooms WHERE id=? AND room_type='group'").bind(id).first();if(!group)return json({error:"الغرفة الجماعية غير موجودة"},404);await db.prepare("UPDATE chat_rooms SET status='ended',ended_at=CURRENT_TIMESTAMP WHERE id=?").bind(id).run();const recipients=await db.prepare("SELECT role,employee_id FROM chat_members WHERE room_id=? AND member_key<>'admin'").bind(id).all();for(const r of recipients.results||[])await notice(db,r.role,r.employee_id,"أنهى الأدمن الغرفة الجماعية: "+(group.title||"غرفة جماعية"));return json({ok:true});}
   if(action==="delete"){await db.prepare("DELETE FROM chat_messages WHERE room_id=?").bind(id).run();await db.prepare("DELETE FROM chat_members WHERE room_id=?").bind(id).run();await db.prepare("DELETE FROM chat_rooms WHERE id=?").bind(id).run();return json({ok:true});}
   return json({error:"إجراء غير معروف"},400);
  }
