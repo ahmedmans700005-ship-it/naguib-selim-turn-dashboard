@@ -70,6 +70,10 @@ test("signed employee session remains valid after reopening the app the same day
   const { call } = await setup();
   const employeeId = (await call("/api/state")).data.employees[0].id;
   const login = await call("/api/employee/request", { method: "POST", body: { employeeId } });
+  assert.equal((await call("/api/state", { cookie: login.cookie })).data.session, null);
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const request = (await call("/api/state", { cookie: admin.cookie })).data.pending[0];
+  await call("/api/admin/approve", { method: "POST", body: { requestId: request.id }, cookie: admin.cookie });
   const reopened = await call("/api/state", { cookie: login.cookie });
   assert.equal(reopened.data.session.role, "employee");
   assert.equal(reopened.data.session.employeeId, employeeId);
