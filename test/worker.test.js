@@ -571,6 +571,8 @@ test("invoice requests reject invalid delivery details and soft-delete while aud
   await call("/api/admin/approve",{method:"POST",body:{requestId:state.pending[0].id},cookie:adminLogin.cookie});
   const invalid=await call("/api/invoices/create",{method:"POST",body:{customerName:"عميل",phone:"01012345678",items:"صنف",deliveryType:"shipping",deliveryDetails:"",price:100},cookie:employeeLogin.cookie});
   assert.equal(invalid.response.status,400);
+  const invalidPayment=await call("/api/invoices/create",{method:"POST",body:{customerName:"عميل",phone:"01012345678",items:"صنف",deliveryType:"branch",deliveryDetails:"فرع المنصورة",paymentMethod:"bitcoin",price:100},cookie:employeeLogin.cookie});
+  assert.equal(invalidPayment.response.status,400);
   const created=await call("/api/invoices/create",{method:"POST",body:{customerName:"عميل حذف",phone:"01012345678",items:"صنف",deliveryType:"shipping",deliveryDetails:"المنصورة - شارع الجيش - عمارة 10",paymentMethod:"cash",price:100},cookie:employeeLogin.cookie});
   await call("/api/admin/invoices/action",{method:"POST",body:{action:"delete",id:created.data.id},cookie:adminLogin.cookie});
   assert.equal((await call("/api/invoices",{cookie:employeeLogin.cookie})).data.rows.length,0);
