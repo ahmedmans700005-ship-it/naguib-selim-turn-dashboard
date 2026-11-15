@@ -491,3 +491,58 @@ test("admin deal decision does not push the employee behind later logins", async
   assert.ok(firstFinalOrder < secondFinalOrder, "the earlier turn stays ahead in the next rotation even when its result is entered later");
   assert.equal((await call("/api/state", { cookie: admin.cookie })).data.current.employee_id, roster[0].id);
 });
+
+
+test("invoice requests are isolated from turn data and follow approval, issue, archive and audit", async () => {
+  const { db, call } = await setup();
+  const employeeId=(await call("/api/state")).data.employees[0].id;
+  const employeeLogin=await call("/api/employee/request",{method:"POST",body:{employeeId}});
+  const adminLogin=await call("/api/admin/login",{method:"POST",body:{password:"local-test-password"}});
+  const adminState=await call("/api/state",{cookie:adminLogin.cookie});
+  const request=adminState.data.pending.find(x=>x.employee_id===employeeId);
+  await call("/api/admin/approve",{method:"POST",body:{requestId:request.id},cookie:adminLogin.cookie});
+  const beforeTurns=db.raw.prepare("SELECT COUNT(*) AS n FROM shifts").get().n;
+  const payload={customerName:"عميل اختبار",phone:"01012345678",items:"صنف أول × 2\\nصنف ثاني × 1",deliveryType:"branch",deliveryDetails:"فرع المنصورة",price:1250,notes:"اتصال قبل التسليم"};
+  const created=await call("/api/invoices/create",{method:"POST",body:payload,cookie:employeeLogin.cookie});
+  assert.equal(created.response.status,200);
+  assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM shifts").get().n,beforeTurns);
+  const employeeRows=await call("/api/invoices",{cookie:employeeLogin.cookie});
+  assert.equal(employeeRows.data.rows.length,1);
+  assert.equal(employeeRows.data.rows[0].employee_id,employeeId);
+  const adminPending=await call("/api/invoices?view=pending",{cookie:adminLogin.cookie});
+  assert.equal(adminPending.data.rows.length,1);
+  const id=created.data.id;
+  await call("/api/admin/invoices/action",{method:"POST",body:{action:"approve_price",id,price:1400},cookie:adminLogin.cookie});
+  const afterPrice=await call("/api/invoices",{cookie:employeeLogin.cookie});
+  assert.equal(afterPrice.data.rows[0].price,1400);
+  assert.equal(afterPrice.data.rows[0].price_changed,1);
+  await call("/api/admin/invoices/action",{method:"POST",body:{action:"issue",id},cookie:adminLogin.cookie});
+  assert.equal((await call("/api/invoices?view=pending",{cookie:adminLogin.cookie})).data.rows.length,0);
+  assert.equal((await call("/api/invoices?view=archive",{cookie:adminLogin.cookie})).data.rows.length,1);
+  assert.equal((await call("/api/invoices",{cookie:employeeLogin.cookie})).data.rows[0].status,"issued");
+  const edited={...payload,customerName:"عميل بعد التعديل",price:1500};
+  await call("/api/admin/invoices/action",{method:"POST",body:{action:"edit",id,...edited},cookie:adminLogin.cookie});
+  assert.equal((await call("/api/invoices?view=archive",{cookie:adminLogin.cookie})).data.rows[0].price,1500);
+  const audit=await call("/api/invoices/audit",{cookie:adminLogin.cookie});
+  assert.ok(audit.data.rows.some(x=>x.action==="price_approved"));
+  assert.ok(audit.data.rows.some(x=>x.action==="issued"));
+  assert.ok(audit.data.rows.some(x=>x.action==="edited"));
+  const forbidden=await call("/api/invoices/audit",{cookie:employeeLogin.cookie});
+  assert.equal(forbidden.response.status,401);
+});
+
+test("invoice requests reject invalid delivery details and soft-delete while auditing", async () => {
+  const { call } = await setup();
+  const employeeId=(await call("/api/state")).data.employees[0].id;
+  const employeeLogin=await call("/api/employee/request",{method:"POST",body:{employeeId}});
+  const adminLogin=await call("/api/admin/login",{method:"POST",body:{password:"local-test-password"}});
+  const state=(await call("/api/state",{cookie:adminLogin.cookie})).data;
+  await call("/api/admin/approve",{method:"POST",body:{requestId:state.pending[0].id},cookie:adminLogin.cookie});
+  const invalid=await call("/api/invoices/create",{method:"POST",body:{customerName:"عميل",phone:"01012345678",items:"صنف",deliveryType:"shipping",deliveryDetails:"",price:100},cookie:employeeLogin.cookie});
+  assert.equal(invalid.response.status,400);
+  const created=await call("/api/invoices/create",{method:"POST",body:{customerName:"عميل حذف",phone:"01012345678",items:"صنف",deliveryType:"shipping",deliveryDetails:"المنصورة - شارع الجيش - عمارة 10",price:100},cookie:employeeLogin.cookie});
+  await call("/api/admin/invoices/action",{method:"POST",body:{action:"delete",id:created.data.id},cookie:adminLogin.cookie});
+  assert.equal((await call("/api/invoices",{cookie:employeeLogin.cookie})).data.rows.length,0);
+  const audit=await call("/api/invoices/audit",{cookie:adminLogin.cookie});
+  assert.ok(audit.data.rows.some(x=>x.action==="deleted"));
+});
