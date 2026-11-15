@@ -469,7 +469,7 @@ async function handleApi(request, env) {
     if(!Number.isSafeInteger(id)||!/^[0-9]{4,12}$/.test(pin))return json({error:"اختار الموظف واكتب رمزًا من 4 إلى 12 رقمًا"},400);
     const salt=base64url(crypto.getRandomValues(new Uint8Array(16))),hash=await passwordDigest(pin,salt);
     const r=await env.DB.prepare("UPDATE merchant_staff SET pin_salt=?,pin_hash=?,session_version=session_version+1 WHERE id=? AND active=1").bind(salt,hash,id).run();
-    if(!r.meta.changes)return json({error:"الموظف غير موجود"},404);return json({ok:true});
+    if(!r.meta.changes)return json({error:"الموظف غير موجود"},404);await audit(env.DB,"admin","merchant_staff_pin_updated",id);return json({ok:true});
   }
   if(request.method==="GET"&&path==="/api/merchant-visits/bootstrap"){
     if(!madmin&&!mstaff)return json({error:"سجل دخولك إلى وحدة زيارات التجار"},401);
