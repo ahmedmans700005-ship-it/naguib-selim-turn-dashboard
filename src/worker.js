@@ -135,9 +135,9 @@ async function readMerchantStaff(request,secret,db){
  if(!constantEqual(s,await sign(b,secret)))return null;
  try{const raw=atob(b.replace(/-/g,"+").replace(/_/g,"/")),p=JSON.parse(new TextDecoder().decode(Uint8Array.from(raw,c=>c.charCodeAt(0))));
  if(!p.exp||p.exp<Date.now()/1000)return null;
- const staff=await db.prepare("SELECT id,display_name,employee_id FROM merchant_staff WHERE id=? AND active=1").bind(p.sid).first();return staff||null;}catch{return null;}
+ const staff=await db.prepare("SELECT id,display_name,employee_id,pin_hash FROM merchant_staff WHERE id=? AND active=1").bind(p.sid).first();return staff&&staff.pin_hash&&staff.pin_hash===p.ph?staff:null;}catch{return null;}
 }
-async function merchantLoginCookie(id,secret){const b=base64url(new TextEncoder().encode(JSON.stringify({sid:id,exp:Math.floor(Date.now()/1000)+SESSION_SECONDS})));return b+"."+await sign(b,secret);}
+async function merchantLoginCookie(id,pinHash,secret){const b=base64url(new TextEncoder().encode(JSON.stringify({sid:id,ph:pinHash,exp:Math.floor(Date.now()/1000)+SESSION_SECONDS})));return b+"."+await sign(b,secret);}
 
 async function ensureEmployeeProfiles(db) {
   if (employeeProfilesReady) return;
@@ -459,7 +459,7 @@ async function handleApi(request, env) {
       return json({error:"الاسم أو رمز الدخول غير صحيح، أو لم يضبط الأدمن رمزك بعد"},401);
     }
     await env.DB.prepare("DELETE FROM merchant_login_attempts WHERE ip_hash=?").bind(ipHash).run();
-    return json({ok:true},200,{"set-cookie":merchantSetCookie(await merchantLoginCookie(staff.id,env.SESSION_SECRET))});
+    return json({ok:true},200,{"set-cookie":merchantSetCookie(await merchantLoginCookie(staff.id,staff.pin_hash,env.SESSION_SECRET))});
   }
   if(request.method==="POST"&&path==="/api/merchant-visits/logout")return json({ok:true},200,{"set-cookie":merchantClearCookie});
   const mstaff=isMerchantPath?await readMerchantStaff(request,env.SESSION_SECRET,env.DB):null,madmin=session?.role==="admin";
