@@ -244,6 +244,34 @@ button.danger{background:linear-gradient(110deg,#d93e50,#ef6470);color:#fff;box-
 @keyframes ghostArrive{0%{transform:translateX(70px) rotate(15deg);opacity:.2}65%{transform:translateX(-6px) rotate(-8deg);opacity:1}100%{transform:translateX(0) rotate(0)}}
 @keyframes ghostSmoke{0%{opacity:0;transform:translate(0,5px) scale(.55)}25%{opacity:.6}100%{opacity:0;transform:translate(8px,-26px) scale(1.25)}}
 @media(prefers-reduced-motion:reduce){.ghost-stage *{animation:none!important}}
+
+/* INVOICE REQUESTS */
+.invoice-panel{max-width:1100px;margin:18px auto 30px;border-top:4px solid #1769e8}
+.invoice-panel h2{margin-top:0}
+.invoice-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 18px}
+.invoice-tabs button{flex:1;min-width:120px}
+.invoice-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.invoice-form-grid .field{margin:0}
+.invoice-form-grid .wide{grid-column:1/-1}
+.invoice-form-grid input,.invoice-form-grid select,.invoice-form-grid textarea{width:100%;box-sizing:border-box}
+.invoice-card{border:1px solid #dce7f5;border-radius:14px;padding:15px;margin:12px 0;background:#fff}
+.invoice-card-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.invoice-card h3{margin:0 0 7px;color:#123d78;font-size:16px}
+.invoice-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 12px;margin:12px 0;font-size:13px;color:#385574}
+.invoice-meta .wide{grid-column:1/-1}
+.invoice-items{white-space:pre-wrap;background:#f6f9fe;border-radius:10px;padding:11px;line-height:1.7}
+.invoice-state{display:inline-block;border-radius:20px;padding:5px 9px;background:#edf4ff;color:#1456a8;font-size:11px;font-weight:900}
+.invoice-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.invoice-actions button{flex:1}
+.invoice-price{max-width:180px}
+.invoice-report-total{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.invoice-report-total>div{padding:15px;border-radius:12px;background:#f2f7ff;border:1px solid #dfebfb}
+.invoice-report-total b{display:block;font-size:22px;color:#124f9f;margin-top:5px}
+.invoice-edit-box{padding:14px;margin-top:12px;background:#f7faff;border:1px solid #dce7f5;border-radius:13px}
+.invoice-empty{padding:22px;text-align:center;color:#71819b;background:#f7faff;border-radius:12px}
+.invoice-audit-row{padding:10px 0;border-bottom:1px solid #edf1f7;font-size:12px}
+@media(max-width:600px){.invoice-form-grid,.invoice-meta,.invoice-report-total{grid-template-columns:1fr}.invoice-form-grid .wide,.invoice-meta .wide{grid-column:auto}.invoice-card{padding:12px}.invoice-card-head{flex-direction:column}.invoice-price{max-width:none;width:100%}}
+
 </style>
 </head>
 <body>
@@ -279,7 +307,7 @@ function setupProLayout(){
  const toggle=$('adminToggle');header.innerHTML='';header.append(brand,toggle);
  const shell=document.createElement('div');shell.className='pro-shell';
  const side=document.createElement('aside');side.className='pro-sidebar';
- side.innerHTML='<div class="pro-side-title">القائمة الرئيسية</div><button class="pro-nav active" data-go="top"><span class="nav-ico">⌂</span>الرئيسية</button><button class="pro-nav" data-go="employeesCard"><span class="nav-ico">♟</span>الموظفون</button><button class="pro-nav" data-go="currentCard"><span class="nav-ico">★</span>الأدوار</button><button class="pro-nav" data-go="admin"><span class="nav-ico">▤</span>لوحة الإدارة</button><button class="pro-nav pro-target-nav hidden" data-go="targets"><span class="nav-ico">🎯</span>لوحة التارجت</button><div class="pro-sidebar-foot">نظام توزيع الأدوار<br>واجهة احترافية · آمنة · متوافقة مع الموبايل</div>';
+ side.innerHTML='<div class="pro-side-title">القائمة الرئيسية</div><button class="pro-nav active employee-nav-hide" data-go="top"><span class="nav-ico">⌂</span>الرئيسية</button><button class="pro-nav employee-nav-hide" data-go="employeesCard"><span class="nav-ico">♟</span>الموظفون</button><button class="pro-nav employee-nav-hide" data-go="currentCard"><span class="nav-ico">★</span>الأدوار</button><button class="pro-nav employee-nav-hide" data-go="admin"><span class="nav-ico">▤</span>لوحة الإدارة</button><button class="pro-nav pro-target-nav hidden employee-nav-hide" data-go="targets"><span class="nav-ico">🎯</span>لوحة التارجت</button><button class="pro-nav invoice-nav" data-go="invoices"><span class="nav-ico">🧾</span>طلب إصدار فاتورة جديدة</button><div class="pro-sidebar-foot">نظام نجيب سليم<br>إدارة الفواتير والدور</div>';
  const content=document.createElement('div');content.className='pro-main';
  const welcome=document.createElement('div');welcome.className='pro-welcome';welcome.innerHTML='<div><h2>لوحة التحكم الرئيسية</h2><p>متابعة حركة الدور والموظفين لحظة بلحظة</p></div><div class="muted" id="proDate"></div>';
  const stats=document.createElement('section');stats.className='pro-stats';stats.id='proStats';
@@ -291,8 +319,8 @@ function setupProLayout(){
  if(employees)workspace.append(employees);
  const activity=document.createElement('section');activity.className='card pro-activity';activity.innerHTML='<h2>⚡ آخر التحديثات</h2><div class="muted">يتم تحديث بيانات الدور والموظفين تلقائيًا كل عدة ثوانٍ.</div><div class="row"><span>حالة النظام</span><b style="color:#15945c">● متصل</b></div><div class="row"><span>تحديث البيانات</span><b>تلقائي</b></div>';workspace.append(activity);
  if(adminPanel)workspace.append(adminPanel);
- content.append(welcome,stats,workspace);shell.append(side,content);header.after(shell);main.remove();
- side.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;side.querySelectorAll('.pro-nav').forEach(x=>x.classList.toggle('active',x===b));if(b.dataset.go==='targets'){const panel=$('adminTargetsPanel'),toggle=$('adminTargetsToggle');if(panel?.classList.contains('hidden')){panel.classList.remove('hidden');if(toggle)toggle.textContent='إخفاء لوحة التارجت';loadTargets();} $('adminTargets')?.scrollIntoView({behavior:'smooth',block:'start'});return;}const target=b.dataset.go==='top'?welcome:$(b.dataset.go);target?.scrollIntoView({behavior:'smooth',block:'start'});if(b.dataset.go==='admin'&&!admin&&!adminOpen){adminOpen=true;$('admin').classList.remove('hidden');$('adminToggle').textContent='إخفاء الدخول';}});
+ const invoicePanel=document.createElement('section');invoicePanel.id='invoicePanel';invoicePanel.className='card invoice-panel hidden';invoicePanel.innerHTML='<h2>🧾 طلبات إصدار الفواتير</h2><div id="invoicePanelContent"></div>';content.append(welcome,stats,workspace,invoicePanel);shell.append(side,content);header.after(shell);main.remove();
+ side.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;side.querySelectorAll('.pro-nav').forEach(x=>x.classList.toggle('active',x===b));const isInvoices=b.dataset.go==='invoices';invoicePanel.classList.toggle('hidden',!isInvoices);welcome.classList.toggle('hidden',isInvoices);stats.classList.toggle('hidden',isInvoices);workspace.classList.toggle('hidden',isInvoices);if(isInvoices){loadInvoices();invoicePanel.scrollIntoView({behavior:'smooth',block:'start'});return;}if(b.dataset.go==='targets'){const panel=$('adminTargetsPanel'),toggle=$('adminTargetsToggle');if(panel?.classList.contains('hidden')){panel.classList.remove('hidden');if(toggle)toggle.textContent='إخفاء لوحة التارجت';loadTargets();} $('adminTargets')?.scrollIntoView({behavior:'smooth',block:'start'});return;}const target=b.dataset.go==='top'?welcome:$(b.dataset.go);target?.scrollIntoView({behavior:'smooth',block:'start'});if(b.dataset.go==='admin'&&!admin&&!adminOpen){adminOpen=true;$('admin').classList.remove('hidden');$('adminToggle').textContent='إخفاء الدخول';}});
  $('proDate').textContent=new Intl.DateTimeFormat('ar-EG',{weekday:'long',day:'numeric',month:'long'}).format(new Date());
 }
 function updateProStats(s){
@@ -346,11 +374,94 @@ $('requestInterviewApproval').textContent=s.myApproval?.status==='pending'?'طل
 $('approvalPending').innerHTML=(s.approvalPending||[]).map(p=>'<div class="row"><span>'+escapeHtml(p.name)+' — '+escapeHtml(p.note||'طلب اعتماد استلام العميل')+'</span><span class="stack"><button data-approval-yes="'+p.id+'">اعتماد</button><button class="danger" data-approval-no="'+p.id+'">رفض</button></span></div>').join('')||'<p class="muted">لا توجد طلبات اعتماد معلقة</p>';
 $('adminPanel').classList.toggle('hidden',!admin);$('loginBox').classList.toggle('hidden',admin);$('admin').classList.toggle('hidden',!admin&&!adminOpen);$('adminToggle').classList.remove('hidden');
 $('adminToggle').textContent=s.session?.role==='employee'?'دوامك محفوظ لمنتصف الليل':admin?'لوحة الأدمن':adminOpen?'إخفاء الدخول':'دخول الأدمن';
-document.querySelector('.pro-sidebar')?.classList.toggle('hidden',s.session?.role==='employee');
+document.querySelector('.pro-sidebar')?.classList.remove('hidden');document.querySelectorAll('.employee-nav-hide').forEach(el=>el.classList.toggle('hidden',s.session?.role==='employee'));
 document.querySelector('.pro-activity')?.classList.toggle('hidden',s.session?.role==='employee');
 $('pending').innerHTML=(s.pending||[]).map(p=>'<div class="row"><span>'+escapeHtml(p.name)+'</span><span class="stack"><button data-approve="'+p.id+'">موافقة</button><button class="danger" data-reject="'+p.id+'">رفض</button></span></div>').join('')||'<p class="muted">مفيش طلبات معلقة</p>';
 const mine=s.myRequest;$('employeeStatus').textContent=mine?(mine.status==='pending'?'طلبك عند الأدمن، استنى الموافقة.':s.current?.employee_id===mine.employee_id?'دورك شغال.':'تمت الموافقة؛ تابع الدور.'):'اختار اسمك واطلب الدور.';
 const waitingForDecision=!!(s.myClient&&Date.now()-utcDate(s.myClient.received_at).getTime()>=900000);const decided=!s.myClient?s.myLastClientDecision:null;const ownTurn=!!(s.session?.role==='employee'&&s.current&&Number(s.current.employee_id)===Number(s.session.employeeId));const showGhost=s.session?.role==='employee'&&(!!s.myClient||!!decided||ownTurn);$('mans').classList.toggle('hidden',!showGhost);$('ghostActions').classList.toggle('hidden',!waitingForDecision);$('clientWaiting').classList.toggle('hidden',!!showGhost);if(ownTurn&&String(lastGhostTurnId)!==String(s.current.id)){lastGhostTurnId=String(s.current.id);animateGhost('dancing')}else if(!ownTurn)lastGhostTurnId=null;if(s.myClient&&String(lastGhostClientId)!==String(s.myClient.id)){lastGhostClientId=String(s.myClient.id);animateGhost('arriving')}else if(!s.myClient)lastGhostClientId=null;if(decided&&String(lastGhostDecisionId)!==String(decided.id)){lastGhostDecisionId=String(decided.id);animateGhost(decided.result==='success'?'celebrating':'dancing')}if(decided&&!s.myClient){$('clientGhostMessage').textContent=decided.result==='success'?'يا سلام يا نجم! الصفقة تمت والشبح هيعملك زغرودة إلكترونية! 🥳':'ولا يهمك يا '+(s.employeeProfile?.name||'بطل')+'، السوق يوم ليك ويوم عليك.. نرجع أقوى! 💪'}else if(s.myClient){$('clientGhostMessage').textContent=ghostMessage(s,waitingForDecision);}else if(ownTurn){$('clientGhostMessage').textContent='يلا وريني هتعمل إيه يا بطل! الدور جه عليك 👀'}else{$('clientGhostMessage').textContent='يا بطل، الشبح مستني حكاية نجاح جديدة منك! ✨'}
+}
+
+
+let invoiceAdminView='pending', invoiceRows=[], invoiceEditId=null, invoiceLoading=false;
+const invoiceStatusLabel={pending:'بانتظار اعتماد السعر',price_approved:'السعر معتمد — جاهز للإصدار',issued:'تم إصدار الفاتورة',deleted:'محذوف'};
+function invoiceMoney(n){return new Intl.NumberFormat('ar-EG',{minimumFractionDigits:0,maximumFractionDigits:2}).format(Number(n)||0)+' جنيه'}
+function invoiceFields(prefix,row={}){
+ const branch=row.delivery_type==='branch';
+ return '<div class="invoice-form-grid">'+
+ '<div class="field"><label>اسم العميل</label><input name="customerName" maxlength="120" required value="'+escapeHtml(row.customer_name||'')+'" placeholder="اسم العميل"></div>'+
+ '<div class="field"><label>رقم التليفون</label><input name="phone" maxlength="40" required value="'+escapeHtml(row.phone||'')+'" inputmode="tel" placeholder="01xxxxxxxxx"></div>'+
+ '<div class="field wide"><label>الأصناف المطلوبة بالكامل</label><textarea name="items" rows="3" maxlength="4000" required placeholder="اكتب الأصناف والمواصفات والكميات المطلوبة">'+escapeHtml(row.items||'')+'</textarea></div>'+
+ '<div class="field"><label>طريقة التسليم</label><select name="deliveryType" data-delivery-type><option value="branch" '+(branch?'selected':'')+'>استلام من فرع</option><option value="shipping" '+(!branch?'selected':'')+'>الشحن</option></select></div>'+
+ '<div class="field"><label data-delivery-label>'+(branch?'فرع الاستلام':'بيانات العميل والعنوان بالتفصيل')+'</label><textarea name="deliveryDetails" data-delivery-details rows="2" required placeholder="'+(branch?'اكتب الفرع الذي سيستلم منه العميل':'اكتب اسم المستلم ورقم بديل والعنوان بالتفصيل')+'">'+escapeHtml(row.delivery_details||'')+'</textarea></div>'+
+ '<div class="field"><label>السعر بالجنيه المصري</label><input name="price" type="number" min="0" max="100000000" step="0.01" required value="'+(row.price??'')+'" placeholder="0.00"></div>'+
+ '<div class="field"><label>ملاحظات</label><textarea name="notes" rows="2" maxlength="2000" placeholder="أي تفاصيل إضافية">'+escapeHtml(row.notes||'')+'</textarea></div></div>';
+}
+async function loadInvoices(view){
+ if(invoiceLoading)return;invoiceLoading=true;
+ try{
+  const s=snapshot, isAdmin=s?.session?.role==='admin';
+  if(isAdmin&&view)invoiceAdminView=view;
+  const selected=isAdmin?invoiceAdminView:'employee';
+  const data=await api('/api/invoices'+(isAdmin?'?view='+selected:''));
+  invoiceRows=data.rows||[];
+  renderInvoices(data);
+ }catch(e){notice(e.message)}finally{invoiceLoading=false}
+}
+function renderInvoices(data){
+ const panel=$('invoicePanelContent');if(!panel)return;
+ if(snapshot?.session?.role==='admin'){
+  const rows=invoiceRows;
+  let body='';
+  if(invoiceAdminView==='reports'){
+   body='<div class="invoice-report-total"><div>عدد الفواتير الصادرة<b>'+Number(data.summary?.count||0)+'</b></div><div>إجمالي قيمة الفواتير<b>'+invoiceMoney(data.summary?.total||0)+'</b></div></div><h3>التقرير حسب الموظف</h3>'+(data.byEmployee||[]).map(x=>'<div class="row"><span>'+escapeHtml(x.employee_name)+'</span><b>'+x.count+' فاتورة · '+invoiceMoney(x.total)+'</b></div>').join('')||'<div class="invoice-empty">لا توجد فواتير صادرة بعد.</div>';
+  }else if(invoiceAdminView==='audit'){
+   body='<h3>سجل العمليات والتعديلات</h3><div id="invoiceAuditRows">جاري تحميل السجل...</div>';
+  }else{
+   body=rows.map(row=>{
+    const status=invoiceStatusLabel[row.status]||row.status;
+    const actions=invoiceAdminView==='pending'
+     ? (row.status==='pending'?'<div class="field"><label>اعتماد السعر بالجنيه المصري</label><input class="invoice-price" type="number" min="0" step="0.01" data-invoice-price="'+row.id+'" value="'+Number(row.price)+'"></div><div class="invoice-actions"><button data-invoice-approve="'+row.id+'">اعتماد السعر</button><button class="secondary" data-invoice-edit="'+row.id+'">تعديل الطلب</button><button class="danger" data-invoice-delete="'+row.id+'">حذف</button></div>':'<div class="invoice-actions"><button data-invoice-issue="'+row.id+'">تم إصدار الفاتورة</button><button class="secondary" data-invoice-edit="'+row.id+'">تعديل</button><button class="danger" data-invoice-delete="'+row.id+'">حذف</button></div>')
+     :'<div class="invoice-actions"><button class="secondary" data-invoice-edit="'+row.id+'">تعديل الفاتورة</button><button class="danger" data-invoice-delete="'+row.id+'">حذف الفاتورة</button></div>';
+    return '<article class="invoice-card"><div class="invoice-card-head"><div><h3>'+escapeHtml(row.customer_name)+'</h3><small>طلب #'+row.id+' · '+escapeHtml(row.employee_name)+' · '+new Date(row.created_at).toLocaleString('ar-EG')+'</small></div><span class="invoice-state">'+status+'</span></div><div class="invoice-meta"><div>📞 '+escapeHtml(row.phone)+'</div><div>💰 <b>'+invoiceMoney(row.price)+'</b></div><div class="wide">🚚 '+(row.delivery_type==='branch'?'استلام من فرع: ':'شحن إلى: ')+escapeHtml(row.delivery_details)+'</div></div><div class="invoice-items">'+escapeHtml(row.items)+'</div>'+(row.notes?'<p><b>ملاحظات:</b> '+escapeHtml(row.notes)+'</p>':'')+actions+(invoiceEditId===Number(row.id)?'<div class="invoice-edit-box"><h3>تعديل الفاتورة</h3><form id="invoiceEditForm" data-invoice-id="'+row.id+'">'+invoiceFields('edit',row)+'<div class="invoice-actions"><button type="submit">حفظ التعديلات</button><button type="button" class="secondary" data-invoice-cancel-edit>إلغاء</button></div></form></div>':'')+'</article>';
+   }).join('')||'<div class="invoice-empty">'+(invoiceAdminView==='pending'?'لا توجد طلبات فواتير معلقة.':'لا توجد فواتير في الأرشيف.')+'</div>';
+  }
+  panel.innerHTML='<div class="invoice-tabs"><button class="'+(invoiceAdminView==='pending'?'':'secondary')+'" data-invoice-view="pending">الطلبات المعلقة</button><button class="'+(invoiceAdminView==='archive'?'':'secondary')+'" data-invoice-view="archive">التقارير والأرشيف</button><button class="'+(invoiceAdminView==='reports'?'':'secondary')+'" data-invoice-view="reports">التقرير</button><button class="secondary" data-invoice-view="audit">سجل التعديلات</button></div>'+body;
+  if(invoiceAdminView==='audit')loadInvoiceAudit();
+ }else{
+  const rows=invoiceRows.map(row=>'<article class="invoice-card"><div class="invoice-card-head"><h3>'+escapeHtml(row.customer_name)+'</h3><span class="invoice-state">'+(invoiceStatusLabel[row.status]||row.status)+'</span></div><div class="invoice-meta"><div>📞 '+escapeHtml(row.phone)+'</div><div>💰 '+invoiceMoney(row.price)+'</div><div class="wide">'+(row.delivery_type==='branch'?'استلام من فرع: ':'شحن إلى: ')+escapeHtml(row.delivery_details)+'</div></div><div class="invoice-items">'+escapeHtml(row.items)+'</div>'+(row.price_changed?'<p class="status">تم تعديل السعر واعتماده من الأدمن.</p>':'')+(row.status==='issued'?'<p class="status">تم إصدار الفاتورة للعميل '+escapeHtml(row.customer_name)+' بقيمة '+invoiceMoney(row.price)+'.</p>':'')+'</article>').join('')||'<div class="invoice-empty">لسه ما بعتّش أي طلب فاتورة.</div>';
+  panel.innerHTML='<h3>طلب إصدار فاتورة جديدة</h3><p class="muted">املأ البيانات بالترتيب، وسيظهر الطلب للأدمن للمراجعة واعتماد السعر.</p><form id="invoiceRequestForm">'+invoiceFields('new')+'<div class="invoice-actions"><button type="submit">إرسال الطلب للأدمن</button></div></form><hr><h3>طلباتي وحالة الفواتير</h3>'+rows;
+ }
+}
+async function loadInvoiceAudit(){
+ try{const r=await api('/api/invoices/audit');const box=$('invoiceAuditRows');if(box)box.innerHTML=(r.rows||[]).map(x=>'<div class="invoice-audit-row"><b>#'+x.invoice_id+' · '+escapeHtml(x.action)+'</b> — '+escapeHtml(x.actor)+'<div>'+escapeHtml(x.details||'')+'</div><small>'+new Date(x.created_at).toLocaleString('ar-EG')+'</small></div>').join('')||'<div class="invoice-empty">لا توجد عمليات مسجلة.</div>'}catch(e){notice(e.message)}
+}
+function invoiceFormData(form){
+ const fd=new FormData(form);
+ return {customerName:fd.get('customerName'),phone:fd.get('phone'),items:fd.get('items'),deliveryType:fd.get('deliveryType'),deliveryDetails:fd.get('deliveryDetails'),price:Number(fd.get('price')),notes:fd.get('notes')||''};
+}
+function setupInvoiceUI(){
+ const panel=$('invoicePanelContent');if(!panel)return;
+ panel.addEventListener('change',e=>{
+  if(e.target.matches('[data-delivery-type]')){const branch=e.target.value==='branch',label=e.target.closest('form').querySelector('[data-delivery-label]'),details=e.target.closest('form').querySelector('[data-delivery-details]');label.textContent=branch?'فرع الاستلام':'بيانات العميل والعنوان بالتفصيل';details.placeholder=branch?'اكتب الفرع الذي سيستلم منه العميل':'اكتب اسم المستلم ورقم بديل والعنوان بالتفصيل';}
+ });
+ panel.addEventListener('submit',async e=>{
+  const form=e.target;if(!['invoiceRequestForm','invoiceEditForm'].includes(form.id))return;e.preventDefault();
+  const button=form.querySelector('button[type="submit"]');if(button)button.disabled=true;
+  try{const data=invoiceFormData(form);if(form.id==='invoiceRequestForm'){const r=await api('/api/invoices/create',data);notice(r.message||'تم إرسال الطلب');await loadInvoices();}else{const r=await api('/api/admin/invoices/action',{action:'edit',id:Number(form.dataset.invoiceId),...data});invoiceEditId=null;notice(r.message||'تم حفظ التعديل');await loadInvoices();}}
+  catch(err){notice(err.message)}finally{if(button)button.disabled=false}
+ });
+ panel.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-invoice-view],[data-invoice-approve],[data-invoice-issue],[data-invoice-edit],[data-invoice-delete],[data-invoice-cancel-edit]');if(!b)return;
+  try{
+   if(b.dataset.invoiceView){invoiceEditId=null;await loadInvoices(b.dataset.invoiceView);return;}
+   if(b.hasAttribute('data-invoice-cancel-edit')){invoiceEditId=null;renderInvoices({});return;}
+   const id=Number(b.dataset.invoiceApprove||b.dataset.invoiceIssue||b.dataset.invoiceEdit||b.dataset.invoiceDelete);
+   if(b.dataset.invoiceEdit){invoiceEditId=id;renderInvoices({});return;}
+   if(b.dataset.invoiceDelete){if(!confirm('تأكيد حذف الفاتورة؟ سيتم الاحتفاظ بسجل الحذف والتعديلات في سجل العمليات.'))return;const r=await api('/api/admin/invoices/action',{action:'delete',id});invoiceEditId=null;notice(r.message);await loadInvoices();return;}
+   if(b.dataset.invoiceApprove){const price=Number(panel.querySelector('[data-invoice-price="'+id+'"]')?.value);if(!Number.isFinite(price)||price<0){notice('اكتب السعر الصحيح أولًا');return;}const r=await api('/api/admin/invoices/action',{action:'approve_price',id,price});notice(r.message);await loadInvoices();return;}
+   if(b.dataset.invoiceIssue){if(!confirm('تأكيد أنه تم إصدار الفاتورة للعميل؟'))return;const r=await api('/api/admin/invoices/action',{action:'issue',id});notice(r.message);await loadInvoices();return;}
+  }catch(err){notice(err.message)}
+ });
 }
 
 let targetDataCache=null,targetLoadedAt=0,targetLoading=false,targetCacheKey='';
@@ -461,6 +572,6 @@ $('win').onclick=()=>finish('success');$('loss').onclick=()=>finish('failed');
 async function finish(result){try{await api('/api/employee/finish',{result});notice(result==='success'?'مبروك الصفقة! شغل ممتاز يا بطل 🥳':'ولا يهمك، كل عميل فرصة جديدة.. شد حيلك 💪');await refresh()}catch(e){notice(e.message)}}
 // Use native click bubbling so direct button handlers and delegated admin actions run exactly once.
 async function bootApp(){await refresh();timer=setInterval(()=>{if(!document.hidden)refresh()},5000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})}
-setupProLayout();bootApp();
+setupProLayout();setupInvoiceUI();bootApp();
 </script>
 </body></html>
