@@ -369,11 +369,12 @@ const invoiceTablesReady = new WeakSet();
 async function ensureInvoiceTables(db) {
   if (invoiceTablesReady.has(db)) return;
   await db.batch([
-    db.prepare("CREATE TABLE IF NOT EXISTS invoice_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, employee_id INTEGER NOT NULL, employee_name TEXT NOT NULL, customer_name TEXT NOT NULL, phone TEXT NOT NULL, items TEXT NOT NULL, delivery_type TEXT NOT NULL CHECK(delivery_type IN ('branch','shipping')), delivery_details TEXT NOT NULL, price REAL NOT NULL CHECK(price>=0), notes TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','price_approved','issued','deleted')), price_changed INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, price_approved_at TEXT, issued_at TEXT, deleted_at TEXT)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS invoice_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, employee_id INTEGER NOT NULL, employee_name TEXT NOT NULL, customer_name TEXT NOT NULL, phone TEXT NOT NULL, items TEXT NOT NULL, delivery_type TEXT NOT NULL CHECK(delivery_type IN ('branch','shipping')), delivery_details TEXT NOT NULL, payment_method TEXT NOT NULL DEFAULT 'cash' CHECK(payment_method IN ('cash','visa','instapay_wallet','installments')), price REAL NOT NULL CHECK(price>=0), notes TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','price_approved','issued','deleted')), price_changed INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, price_approved_at TEXT, issued_at TEXT, deleted_at TEXT)"),
     db.prepare("CREATE INDEX IF NOT EXISTS idx_invoice_employee ON invoice_requests(employee_id,created_at DESC)"),
     db.prepare("CREATE INDEX IF NOT EXISTS idx_invoice_status ON invoice_requests(status,created_at DESC)"),
     db.prepare("CREATE TABLE IF NOT EXISTS invoice_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, invoice_id INTEGER NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, details TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
   ]);
+  try { await db.prepare("ALTER TABLE invoice_requests ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'cash' CHECK(payment_method IN ('cash','visa','instapay_wallet','installments'))").run(); } catch {}
   invoiceTablesReady.add(db);
 }
 async function invoiceAudit(db, invoiceId, actor, action, details = "") {
@@ -390,14 +391,15 @@ function invoiceText(value, max) {
 }
 function invoiceInputValid(input) {
   const customerName=invoiceText(input.customerName,120), phone=invoiceText(input.phone,40);
-  const items=invoiceText(input.items,4000), deliveryType=input.deliveryType;
+  const items=invoiceText(input.items,4000), deliveryType=input.deliveryType, paymentMethod=input.paymentMethod;
   const deliveryDetails=invoiceText(input.deliveryDetails,1000), notes=invoiceText(input.notes,2000);
   const price=Number(input.price);
   if(!customerName || !phone || !items) return {error:"اكتب اسم العميل ورقم التليفون والأصناف المطلوبة."};
   if(!/^[0-9٠-٩+()\-\s]{7,40}$/.test(phone)) return {error:"رقم التليفون غير صحيح."};
   if(!["branch","shipping"].includes(deliveryType) || !deliveryDetails) return {error:"اختار طريقة التسليم واكتب الفرع أو عنوان الشحن بالتفصيل."};
+   if(!["cash","visa","instapay_wallet","installments"].includes(paymentMethod)) return {error:"اختار طريقة الدفع."};
   if(!Number.isFinite(price) || price<0 || price>100000000) return {error:"اكتب سعرًا صحيحًا بالجنيه المصري."};
-  return {customerName,phone,items,deliveryType,deliveryDetails,price,notes};
+  return {customerName,phone,items,deliveryType,deliveryDetails,paymentMethod,price,notes};
 }
 
 async function handleApi(request, env) {
@@ -506,8 +508,8 @@ async function handleApi(request, env) {
     if(data.error) return json({error:data.error},400);
     const employee=await env.DB.prepare("SELECT name FROM employees WHERE id=? AND active=1 AND frozen=0").bind(session.employeeId).first();
     if(!employee) return json({error:"حساب الموظف غير متاح"},403);
-    const result=await env.DB.prepare("INSERT INTO invoice_requests(employee_id,employee_name,customer_name,phone,items,delivery_type,delivery_details,price,notes) VALUES(?,?,?,?,?,?,?,?,?)")
-      .bind(session.employeeId,employee.name,data.customerName,data.phone,data.items,data.deliveryType,data.deliveryDetails,data.price,data.notes).run();
+    const result=await env.DB.prepare("INSERT INTO invoice_requests(employee_id,employee_name,customer_name,phone,items,delivery_type,delivery_details,payment_method,price,notes) VALUES(?,?,?,?,?,?,?,?,?,?)")
+      .bind(session.employeeId,employee.name,data.customerName,data.phone,data.items,data.deliveryType,data.deliveryDetails,data.paymentMethod,data.price,data.notes).run();
     const id=Number(result.meta.last_row_id);
     await invoiceAudit(env.DB,id,"employee:"+session.employeeId,"created",JSON.stringify(data));
     await pushToRecipient(env.DB,env,"admin",null,"طلب إصدار فاتورة جديد","طلب جديد من "+employee.name+" للعميل "+data.customerName,"invoice-request").catch(()=>{});
@@ -545,8 +547,8 @@ async function handleApi(request, env) {
       if(data.error) return json({error:data.error},400);
       const changed=Math.abs(data.price-Number(current.price))>0.00001;
       const nextStatus=current.status==="issued"?"issued":(changed?"pending":current.status);
-      await env.DB.prepare("UPDATE invoice_requests SET customer_name=?,phone=?,items=?,delivery_type=?,delivery_details=?,price=?,notes=?,status=?,price_changed=CASE WHEN ? THEN 1 ELSE price_changed END,price_approved_at=CASE WHEN ? THEN NULL ELSE price_approved_at END,updated_at=CURRENT_TIMESTAMP WHERE id=?")
-        .bind(data.customerName,data.phone,data.items,data.deliveryType,data.deliveryDetails,data.price,data.notes,nextStatus,changed?1:0,changed?1:0,id).run();
+      await env.DB.prepare("UPDATE invoice_requests SET customer_name=?,phone=?,items=?,delivery_type=?,delivery_details=?,payment_method=?,price=?,notes=?,status=?,price_changed=CASE WHEN ? THEN 1 ELSE price_changed END,price_approved_at=CASE WHEN ? THEN NULL ELSE price_approved_at END,updated_at=CURRENT_TIMESTAMP WHERE id=?")
+        .bind(data.customerName,data.phone,data.items,data.deliveryType,data.deliveryDetails,data.paymentMethod,data.price,data.notes,nextStatus,changed?1:0,changed?1:0,id).run();
       await invoiceAudit(env.DB,id,"admin","edited",JSON.stringify({before:current,after:data,priceChanged:changed}));
       if(changed && current.status!=="issued") await invoiceEmployeeNotice(env.DB,env,current.employee_id,"تم تعديل سعر طلب الفاتورة","الأدمن عدّل السعر إلى "+data.price.toLocaleString("en-US")+" جنيه. الطلب عاد للمراجعة قبل الإصدار.","invoice-price-edited");
       return json({ok:true,message:"تم حفظ تعديلات الفاتورة."});
