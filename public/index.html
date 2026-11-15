@@ -314,7 +314,7 @@ function setupProLayout(){
  const merchantPanel=document.createElement('section');merchantPanel.className='card';merchantPanel.id='merchantVisitsPanel';
  merchantPanel.innerHTML='<div class="row"><div><h2>📍 زيارات التجار</h2><p class="mv-muted">متابعة التجار والزيارات في مساحة مستقلة عن نظام الأدوار.</p></div><button id="mvRefresh" class="secondary">تحديث</button></div>'+
  '<div id="mvLoginBox" class="mv-section"><h3>دخول وحدة زيارات التجار</h3><div class="mv-form-grid"><select id="mvLoginName"><option value="">اختار اسمك</option></select><input id="mvLoginPin" type="password" inputmode="numeric" placeholder="رمز الدخول الخاص بك"></div><button id="mvLogin" type="button">دخول</button><p class="mv-muted">رمز الدخول يحدده الأدمن لهذه الوحدة فقط، ولا يغيّر كلمة مرور أو دخول البورد الأساسي.</p></div>'+
- '<div id="mvApp" class="hidden"><div id="mvAdminSettings" class="mv-section hidden"><h3>إعداد دخول الموظفين</h3><div class="mv-form-grid"><select id="mvPinStaff"></select><input id="mvNewPin" inputmode="numeric" maxlength="12" placeholder="رمز جديد من 4 إلى 12 رقمًا"></div><button id="mvSavePin">حفظ رمز الدخول</button></div>'+
+ '<div id="mvApp" class="hidden"><div id="mvAdminSettings" class="mv-section hidden"><h3>إعداد دخول الموظفين وربطهم بالبورد</h3><div id="mvStaffMapping" class="mv-muted"></div><div class="mv-form-grid"><select id="mvPinStaff"></select><input id="mvNewPin" inputmode="numeric" maxlength="12" placeholder="رمز جديد من 4 إلى 12 رقمًا"></div><button id="mvSavePin">حفظ رمز الدخول</button></div>'+
  '<div id="mvStats" class="mv-stats"></div><div class="mv-section"><h3>إضافة تاجر جديد</h3><div class="mv-form-grid"><input id="mvMerchantName" placeholder="اسم التاجر *"><input id="mvPhone" placeholder="رقم الهاتف"><input id="mvArea" placeholder="المنطقة"><input id="mvAddress" placeholder="العنوان"><textarea id="mvNotes" rows="2" placeholder="ملاحظات مختصرة"></textarea><select id="mvOwner"></select></div><button id="mvAddMerchant">حفظ التاجر</button></div>'+
  '<div class="mv-section"><div class="row"><h3>قائمة التجار</h3><div class="mv-inline"><button id="mvExportMerchants" class="secondary">تصدير التجار CSV</button><button id="mvExportVisits" class="secondary">تصدير الزيارات CSV</button><button id="mvLogout" class="secondary">خروج</button></div></div><div class="mv-table-wrap" id="mvMerchantTable"></div></div>'+
  '<div class="mv-section"><h3>سجل الزيارات</h3><div class="mv-table-wrap" id="mvVisitTable"></div></div>'+
@@ -502,7 +502,7 @@ async function loadMerchantVisits(){
   const fill=(id,first)=>{const el=$(id);if(!el)return;const keep=el.value;el.innerHTML=first+merchantStaffList.map(s=>'<option value="'+s.id+'">'+escapeHtml(s.display_name)+'</option>').join('');if(keep)el.value=keep};
   fill('mvLoginName','<option value="">اختار اسمك</option>');fill('mvPinStaff','');fill('mvOwner','');fill('mvImportDefaultStaff','');
   const data=await api('/api/merchant-visits/bootstrap');merchantSnapshot=data;
-  $('mvLoginBox').classList.add('hidden');$('mvApp').classList.remove('hidden');$('mvAdminSettings').classList.toggle('hidden',!data.isAdmin);$('mvImportSection').classList.toggle('hidden',!data.isAdmin);$('mvTransferSection').classList.toggle('hidden',!data.isAdmin);
+  $('mvLoginBox').classList.add('hidden');$('mvApp').classList.remove('hidden');$('mvAdminSettings').classList.toggle('hidden',!data.isAdmin);$('mvStaffMapping').innerHTML=(data.staff||[]).map(s=>'<div class="row"><span>'+escapeHtml(s.display_name)+'</span><small>'+(s.employee_id?'مرتبط بموظف البورد #'+s.employee_id:'غير مربوط بمعرّف موظف — يحتاج مراجعة')+'</small></div>').join('');$('mvImportSection').classList.toggle('hidden',!data.isAdmin);$('mvTransferSection').classList.toggle('hidden',!data.isAdmin);
   $('mvStats').innerHTML=[['التجار',data.merchants.length],['زيارات منفذة',(data.visits||[]).filter(v=>v.status==='completed').length],['لم تتم',(data.visits||[]).filter(v=>v.status==='not_done').length],['مجدولة',(data.visits||[]).filter(v=>v.status==='scheduled').length]].map(x=>'<div class="mv-stat"><b>'+x[1]+'</b><small>'+x[0]+'</small></div>').join('');
   $('mvOwner').disabled=!data.isAdmin;$('mvOwner').classList.toggle('hidden',!data.isAdmin);
   $('mvMerchantTable').innerHTML='<table class="mv-table"><thead><tr><th>التاجر</th><th>الهاتف</th><th>المنطقة</th><th>المسؤول</th><th>الإجراء</th></tr></thead><tbody>'+(data.merchants||[]).map(m=>'<tr><td>'+escapeHtml(m.name)+'</td><td>'+escapeHtml(m.phone||'—')+'</td><td>'+escapeHtml(m.area||'—')+'</td><td>'+(data.isAdmin?'<select data-mv-transfer="'+m.id+'">'+merchantStaffList.map(s=>'<option value="'+s.id+'" '+(Number(s.id)===Number(m.assigned_staff_id)?'selected':'')+'>'+escapeHtml(s.display_name)+'</option>').join('')+'</select>':escapeHtml(m.staff_name||''))+'</td><td><button class="secondary" data-mv-visit="'+m.id+'">تسجيل زيارة</button></td></tr>').join('')+'</tbody></table>'||'<p class="mv-muted">لا يوجد تجار حتى الآن.</p>';
@@ -517,7 +517,7 @@ let mvImportRows=[];
 $('mvImportFile').onchange=async()=>{try{
  const file=$('mvImportFile').files?.[0];mvImportRows=[];$('mvImportConfirm').disabled=true;if(!file)return;
  const rows=parseCsvRows(await file.text()).filter(r=>r.some(c=>String(c||'').trim()));if(rows.length<2)throw Error('الملف لا يحتوي على صفوف بيانات');
- const headers=rows[0].map(v=>String(v||'').trim().toLowerCase());
+ const headers=rows[0].map(v=>String(v||'').replace(/^\\uFEFF/,'').trim().toLowerCase());
  const find=(aliases)=>headers.findIndex(h=>aliases.some(a=>h===a||h.includes(a)));
  const ix={name:find(['اسم التاجر','التاجر','name','merchant']),phone:find(['الهاتف','الموبايل','رقم الهاتف','phone','mobile']),area:find(['المنطقة','المنطقه','area']),address:find(['العنوان','address']),notes:find(['ملاحظات','notes']),staff:find(['الموظف','المسؤول','staff','employee'])};
  if(ix.name<0)throw Error('لازم يكون فيه عمود باسم التاجر');
@@ -541,11 +541,17 @@ $('mvAddMerchant').onclick=async()=>{try{const name=$('mvMerchantName').value.tr
 $('mvExportMerchants').onclick=()=>{if(!merchantSnapshot)return;mvCsv(merchantSnapshot.merchants,[['name','اسم التاجر'],['phone','الهاتف'],['area','المنطقة'],['address','العنوان'],['staff_name','الموظف'],['status','الحالة']])};
 $('mvExportVisits').onclick=()=>{if(!merchantSnapshot)return;mvCsv(merchantSnapshot.visits,[['merchant_name','التاجر'],['performed_by','الموظف المنفذ'],['status','الحالة'],['visited_at','تاريخ التنفيذ'],['scheduled_for','موعد الزيارة'],['result','النتيجة'],['notes','الملاحظات'],['amount','القيمة'],['follow_up_at','المتابعة']])};
 document.addEventListener('click',async e=>{
- const visit=e.target.closest('[data-mv-visit]');if(visit){const status=prompt('اكتب حالة الزيارة: completed = تمت، not_done = لم تتم، scheduled = مجدولة، cancelled = ملغاة','completed');if(!status)return;const result=prompt('النتيجة أو سبب عدم التنفيذ (اختياري)','')||'';const notes=prompt('ملاحظات إضافية','')||'';try{await api('/api/merchant-visits/visit',{merchantId:Number(visit.dataset.mvVisit),status:status.trim(),result,notes});notice('تم تسجيل الزيارة');await loadMerchantVisits()}catch(err){notice(err.message)}}
-
+ const visit=e.target.closest('[data-mv-visit]');if(visit){
+  const choice=prompt('حالة الزيارة:\n1 - تمت\n2 - لم تتم\n3 - مجدولة\n4 - ملغاة','1');if(!choice)return;
+  const status=({'1':'completed','2':'not_done','3':'scheduled','4':'cancelled','تمت':'completed','لم تتم':'not_done','مجدولة':'scheduled','ملغاة':'cancelled'})[choice.trim()];if(!status){notice('اختار رقمًا من 1 إلى 4');return}
+  const result=prompt(status==='not_done'?'سبب عدم تنفيذ الزيارة':'النتيجة أو ملخص الزيارة','')||'';
+  if(status==='not_done'&&!result.trim()){notice('اكتب سبب عدم تنفيذ الزيارة');return}
+  const notes=prompt('ملاحظات إضافية','')||'',scheduledFor=status==='scheduled'?prompt('موعد الزيارة القادم (مثال 2026-11-20 10:00)','')||'':null;
+  try{await api('/api/merchant-visits/visit',{merchantId:Number(visit.dataset.mvVisit),status,result,notes,scheduledFor});notice('تم تسجيل الزيارة');await loadMerchantVisits()}catch(err){notice(err.message)}
+ }
 });
 
-document.addEventListener('change',async e=>{const transfer=e.target.closest('[data-mv-transfer]');if(!transfer||!merchantSnapshot?.isAdmin)return;try{await api('/api/admin/merchant-visits/transfer',{merchantId:Number(transfer.dataset.mvTransfer),staffId:Number(transfer.value)});notice('تم نقل التاجر للموظف الجديد');await loadMerchantVisits()}catch(err){notice(err.message)}});
+document.addEventListener('change',async e=>{const transfer=e.target.closest('[data-mv-transfer]');if(!transfer||!merchantSnapshot?.isAdmin)return;const m=merchantSnapshot.merchants.find(x=>Number(x.id)===Number(transfer.dataset.mvTransfer));if(!m)return;if(!confirm('نقل '+m.name+' إلى الموظف المختار؟ ستظل الزيارات القديمة محفوظة باسم من نفذها.')){transfer.value=String(m.assigned_staff_id);return}try{await api('/api/admin/merchant-visits/transfer',{merchantId:Number(transfer.dataset.mvTransfer),staffId:Number(transfer.value)});notice('تم نقل التاجر للموظف الجديد');await loadMerchantVisits()}catch(err){notice(err.message);transfer.value=String(m.assigned_staff_id)}});
 bootApp();
 </script>
 </body></html>
