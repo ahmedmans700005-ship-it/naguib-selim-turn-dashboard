@@ -747,6 +747,7 @@ async function handleApi(request, env) {
   }
 
   if (request.method === "POST" && path === "/api/employee/request") {
+    if(session?.role==="target") return json({error:"حساب طارق مخصص للتارجت والفواتير فقط ولا يمكنه دخول نظام الأدوار."},403);
     if (!withinWorkHours()) return json({error:"مواعيد العمل من 9 صباحًا حتى 12 منتصف الليل"},403);
     const input = await body(request);
     const employeeId = Number(input.employeeId);
