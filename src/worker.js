@@ -529,12 +529,13 @@ async function handleApi(request, env) {
       const rawStatus=String(row.status||"completed").trim().toLowerCase();
       const status=({"تمت":"completed","لم تتم":"not_done","مجدولة":"scheduled","ملغاة":"cancelled","completed":"completed","not_done":"not_done","scheduled":"scheduled","cancelled":"cancelled"})[rawStatus];
       const when=String(row.visitedAt||row.visited_at||row.date||"").trim(),scheduled=String(row.scheduledFor||row.scheduled_for||"").trim();
-      if(!merchantId||!staffByName.has(targetName((staffRows.results||[]).find(v=>v.id===staffId)?.display_name||""))||!status||((status==="completed"||status==="not_done")&&!when)|| (status==="scheduled"&&!scheduled)){
-        skipped++;errors.push({row:i+1,error:"التاجر أو الموظف أو الحالة أو التاريخ غير صحيح"});continue;
+      const resultText=String(row.result||"").trim(),amountRaw=row.amount===""||row.amount==null?null:Number(row.amount);
+      if(!merchantId||!staffByName.has(targetName((staffRows.results||[]).find(v=>v.id===staffId)?.display_name||""))||!status||((status==="completed"||status==="not_done")&&!when)||(status==="scheduled"&&!scheduled)||(status==="not_done"&&!resultText)||(amountRaw!==null&&(!Number.isFinite(amountRaw)||amountRaw<0))){
+        skipped++;errors.push({row:i+1,error:"التاجر أو الموظف أو الحالة أو التاريخ أو القيمة غير صحيح"});continue;
       }
       const duplicate=await env.DB.prepare("SELECT id FROM merchant_visits WHERE merchant_id=? AND performed_by_staff_id=? AND status=? AND COALESCE(visited_at,scheduled_for,'')=? LIMIT 1").bind(merchantId,staffId,status,status==="scheduled"?scheduled:when).first();
       if(duplicate){skipped++;errors.push({row:i+1,error:"الزيارة مسجلة بالفعل"});continue;}
-      await env.DB.prepare("INSERT INTO merchant_visits(merchant_id,performed_by_staff_id,status,scheduled_for,visited_at,result,notes,amount,follow_up_at) VALUES(?,?,?,?,?,?,?,?,?)").bind(merchantId,staffId,status,status==="scheduled"?scheduled:null,status==="scheduled"?null:when,String(row.result||"").slice(0,300),String(row.notes||"").slice(0,2000),row.amount===""||row.amount==null?null:Number(row.amount),String(row.followUpAt||row.follow_up_at||"").trim()||null).run();imported++;
+      await env.DB.prepare("INSERT INTO merchant_visits(merchant_id,performed_by_staff_id,status,scheduled_for,visited_at,result,notes,amount,follow_up_at) VALUES(?,?,?,?,?,?,?,?,?)").bind(merchantId,staffId,status,status==="scheduled"?scheduled:null,status==="scheduled"?null:when,resultText.slice(0,300),String(row.notes||"").slice(0,2000),amountRaw,String(row.followUpAt||row.follow_up_at||"").trim()||null).run();imported++;
     }
     await audit(env.DB,"admin","merchant_visits_import",imported+" imported, "+skipped+" skipped");
     return json({ok:true,imported,skipped,errors});
