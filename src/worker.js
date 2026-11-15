@@ -161,16 +161,21 @@ async function touchEmployeePresence(db, employeeId) {
   await db.prepare("INSERT INTO employee_presence(employee_id,last_seen) VALUES(?,?) ON CONFLICT(employee_id) DO UPDATE SET last_seen=excluded.last_seen").bind(employeeId,Date.now()).run();
 }
 
+async function ensureTurnCounterOverrides(db) {
+  await db.prepare("CREATE TABLE IF NOT EXISTS employee_turn_counter_overrides (employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE, day_key TEXT NOT NULL, turns INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(employee_id,day_key))").run();
+}
+
 async function state(db, session) {
   await ensureEmployeePresence(db);
   if (session?.role === "employee") await touchEmployeePresence(db, session.employeeId);
   await ensureEmployeeProfiles(db);
+  await ensureTurnCounterOverrides(db);
   // Rebuild the first eligible turn after a day reset or test-data cleanup.
   await ensureCurrentTurn(db);
   const employeeSql = session?.role === "admin"
-    ? "SELECT e.id,e.name,e.sort_order,e.turns AS turns,e.active,e.frozen,(SELECT s.id FROM shifts s WHERE COALESCE(s.assigned_employee_id,s.employee_id)=e.id AND s.received_at IS NOT NULL AND s.resolved_at IS NULL ORDER BY s.received_at DESC,s.id DESC LIMIT 1) AS pending_client_shift_id FROM employees e ORDER BY CASE WHEN e.id=(SELECT COALESCE(c.assigned_employee_id,c.employee_id) FROM shifts c JOIN employees ce ON ce.id=COALESCE(c.assigned_employee_id,c.employee_id) LEFT JOIN employee_access_state cx ON cx.employee_id=ce.id AND cx.day_key=(SELECT day_key FROM active_day WHERE id=1) WHERE c.resolved_at IS NULL AND c.received_at IS NULL AND ce.active=1 AND ce.frozen=0 AND (cx.status IS NULL OR cx.status='active') ORDER BY ce.sort_order,ce.id,c.id LIMIT 1) THEN 0 ELSE 1 END,CASE WHEN EXISTS(SELECT 1 FROM employee_day_sessions d WHERE d.employee_id=e.id AND d.day_key=(SELECT day_key FROM active_day WHERE id=1)) THEN 0 ELSE 1 END,e.sort_order,e.id"
+    ? "SELECT e.id,e.name,e.sort_order,COALESCE((SELECT o.turns FROM employee_turn_counter_overrides o WHERE o.employee_id=e.id AND o.day_key=(SELECT day_key FROM active_day WHERE id=1)),(SELECT COUNT(*) FROM shifts t WHERE COALESCE(t.assigned_employee_id,t.employee_id)=e.id AND t.day_key=(SELECT day_key FROM active_day WHERE id=1) AND t.result IN ('success','failed'))) AS turns,e.active,e.frozen,(SELECT s.id FROM shifts s WHERE COALESCE(s.assigned_employee_id,s.employee_id)=e.id AND s.received_at IS NOT NULL AND s.resolved_at IS NULL ORDER BY s.received_at DESC,s.id DESC LIMIT 1) AS pending_client_shift_id FROM employees e ORDER BY CASE WHEN e.id=(SELECT COALESCE(c.assigned_employee_id,c.employee_id) FROM shifts c JOIN employees ce ON ce.id=COALESCE(c.assigned_employee_id,c.employee_id) LEFT JOIN employee_access_state cx ON cx.employee_id=ce.id AND cx.day_key=(SELECT day_key FROM active_day WHERE id=1) WHERE c.resolved_at IS NULL AND c.received_at IS NULL AND ce.active=1 AND ce.frozen=0 AND (cx.status IS NULL OR cx.status='active') ORDER BY ce.sort_order,ce.id,c.id LIMIT 1) THEN 0 ELSE 1 END,CASE WHEN EXISTS(SELECT 1 FROM employee_day_sessions d WHERE d.employee_id=e.id AND d.day_key=(SELECT day_key FROM active_day WHERE id=1)) THEN 0 ELSE 1 END,e.sort_order,e.id"
     : session?.role === "employee"
-      ? "SELECT e.id,e.name,e.sort_order,e.turns AS turns,e.active,e.frozen,NULL AS pending_client_shift_id FROM employees e WHERE e.id=?"
+      ? "SELECT e.id,e.name,e.sort_order,COALESCE((SELECT o.turns FROM employee_turn_counter_overrides o WHERE o.employee_id=e.id AND o.day_key=(SELECT day_key FROM active_day WHERE id=1)),(SELECT COUNT(*) FROM shifts t WHERE COALESCE(t.assigned_employee_id,t.employee_id)=e.id AND t.day_key=(SELECT day_key FROM active_day WHERE id=1) AND t.result IN ('success','failed'))) AS turns,e.active,e.frozen,NULL AS pending_client_shift_id FROM employees e WHERE e.id=?"
       : "SELECT id,name,sort_order,active,frozen FROM employees WHERE active=1 AND frozen=0 ORDER BY CASE WHEN EXISTS(SELECT 1 FROM employee_day_sessions d WHERE d.employee_id=employees.id AND d.day_key=(SELECT day_key FROM active_day WHERE id=1)) THEN 0 ELSE 1 END,sort_order,id";
   const employees = session?.role === "employee"
     ? await db.prepare(employeeSql).bind(session.employeeId).all()
@@ -882,7 +887,7 @@ async function handleApi(request, env) {
       if (!client) return json({error:"العميل اتسجلت نتيجته بالفعل أو غير موجود"},409);
       const updated=await env.DB.prepare("UPDATE shifts SET result=?,resolved_at=CURRENT_TIMESTAMP WHERE id=? AND received_at IS NOT NULL AND resolved_at IS NULL").bind(result,shiftId).run();
       if (!updated.meta.changes) return json({error:"العميل اتسجلت نتيجته بالفعل"},409);
-      await env.DB.prepare("UPDATE employees SET turns=turns+1 WHERE id=?").bind(client.employee_id).run();
+      await env.DB.prepare("UPDATE employee_turn_counter_overrides SET turns=turns+1,updated_at=CURRENT_TIMESTAMP WHERE employee_id=? AND day_key=(SELECT day_key FROM active_day WHERE id=1)").bind(client.employee_id).run();
       if(client.request_id) await env.DB.prepare("INSERT INTO shifts(employee_id,request_id,started_at,day_key) SELECT ?,?,CURRENT_TIMESTAMP,day_key FROM active_day WHERE id=1 AND EXISTS(SELECT 1 FROM turn_requests WHERE id=? AND employee_id=? AND status='approved') AND NOT EXISTS(SELECT 1 FROM shifts p WHERE p.employee_id=? AND p.received_at IS NOT NULL AND p.resolved_at IS NULL)").bind(client.employee_id,client.request_id,client.request_id,client.employee_id,client.employee_id).run();
       await audit(env.DB,"admin","resolve_client",result+":"+shiftId+":"+client.employee_id);
        await pushNextQueuedEmployee(env.DB,env);
@@ -896,7 +901,7 @@ async function handleApi(request, env) {
       const finalized=await env.DB.prepare("UPDATE shifts SET result=?,resolved_at=CURRENT_TIMESTAMP WHERE id=? AND received_at IS NULL AND resolved_at IS NULL").bind(result === "counted" ? "success" : result,current.id).run();
       if(!finalized.meta.changes)return json({error:"الدور اتسجلت نتيجته بالفعل؛ حدّث الصفحة"},409);
       if (result !== "skipped") {
-        await env.DB.prepare("UPDATE employees SET turns=turns+1 WHERE id=?").bind(current.employee_id).run();
+        await env.DB.prepare("UPDATE employee_turn_counter_overrides SET turns=turns+1,updated_at=CURRENT_TIMESTAMP WHERE employee_id=? AND day_key=(SELECT day_key FROM active_day WHERE id=1)").bind(current.employee_id).run();
       }
       if(current.request_id) await env.DB.prepare("INSERT INTO shifts(employee_id,request_id,started_at,day_key) SELECT ?,?,CURRENT_TIMESTAMP,day_key FROM active_day WHERE id=1 AND EXISTS(SELECT 1 FROM turn_requests WHERE id=? AND employee_id=? AND status='approved') AND NOT EXISTS(SELECT 1 FROM shifts p WHERE p.employee_id=? AND p.received_at IS NOT NULL AND p.resolved_at IS NULL)").bind(current.employee_id,current.request_id,current.request_id,current.employee_id,current.employee_id).run();
       const max = await env.DB.prepare("SELECT COALESCE(MAX(sort_order),0)+1 AS n FROM employees").first();
@@ -929,7 +934,11 @@ async function handleApi(request, env) {
       } else if (input.action === "turns") {
         const turns = Math.max(0, Math.min(100000, Number(input.turns)));
         if (!Number.isInteger(turns)) return json({ error: "العداد لازم يكون رقم صحيح" }, 400);
-        await env.DB.prepare("UPDATE employees SET turns=? WHERE id=?").bind(turns, id).run();
+        await ensureTurnCounterOverrides(env.DB);
+        const day=cairoDay();
+        const employee=await env.DB.prepare("SELECT id FROM employees WHERE id=?").bind(id).first();
+        if(!employee)return json({error:"الموظف غير موجود؛ حدّث الصفحة"},404);
+        await env.DB.prepare("INSERT INTO employee_turn_counter_overrides(employee_id,day_key,turns) VALUES(?,?,?) ON CONFLICT(employee_id,day_key) DO UPDATE SET turns=excluded.turns,updated_at=CURRENT_TIMESTAMP").bind(id,day,turns).run();
       } else if (input.action === "rename") {
         const name = String(input.name || "").trim().slice(0, 60);
         if (!name) return json({ error: "اكتب الاسم الجديد" }, 400);
@@ -967,10 +976,12 @@ async function handleApi(request, env) {
         if(!Number.isSafeInteger(employeeId)||employeeId<1)return json({error:"رقم الموظف غير صحيح"},400);
         const employee=await env.DB.prepare("SELECT id FROM employees WHERE id=?").bind(employeeId).first();
         if(!employee)return json({error:"الموظف غير موجود؛ حدّث الصفحة"},404);
-        await env.DB.prepare("UPDATE employees SET turns=0 WHERE id=?").bind(employeeId).run();
+        await ensureTurnCounterOverrides(env.DB);
+        await env.DB.prepare("INSERT INTO employee_turn_counter_overrides(employee_id,day_key,turns) VALUES(?,?,0) ON CONFLICT(employee_id,day_key) DO UPDATE SET turns=0,updated_at=CURRENT_TIMESTAMP").bind(employeeId,cairoDay()).run();
         await audit(env.DB, "admin", "reset_employee_turns", employeeId);
       } else {
-        await env.DB.prepare("UPDATE employees SET turns=0").run();
+        await ensureTurnCounterOverrides(env.DB);
+        await env.DB.prepare("INSERT INTO employee_turn_counter_overrides(employee_id,day_key,turns) SELECT id,?,0 FROM employees ON CONFLICT(employee_id,day_key) DO UPDATE SET turns=0,updated_at=CURRENT_TIMESTAMP").bind(cairoDay()).run();
         await audit(env.DB, "admin", "reset_turns");
       }
       return json({ ok: true });
@@ -1067,7 +1078,7 @@ async function handleApi(request, env) {
     if (age < 15 * 60 * 1000) return json({ error: "لسه بدري؛ اختيار نتيجة العميل هيظهر بعد 15 دقيقة من الاستلام" }, 409);
     const finalized=await env.DB.prepare("UPDATE shifts SET result=?,resolved_at=CURRENT_TIMESTAMP WHERE id=? AND received_at IS NOT NULL AND resolved_at IS NULL").bind(input.result,current.id).run();
     if(!finalized.meta.changes)return json({error:"تم تسجيل نتيجة العميل بالفعل؛ حدّث الصفحة"},409);
-    await env.DB.prepare("UPDATE employees SET turns=turns+1 WHERE id=?").bind(current.employee_id).run();
+    await env.DB.prepare("UPDATE employee_turn_counter_overrides SET turns=turns+1,updated_at=CURRENT_TIMESTAMP WHERE employee_id=? AND day_key=(SELECT day_key FROM active_day WHERE id=1)").bind(current.employee_id).run();
     if(current.request_id) await env.DB.prepare("INSERT INTO shifts(employee_id,request_id,started_at,day_key) SELECT ?,?,CURRENT_TIMESTAMP,day_key FROM active_day WHERE id=1 AND EXISTS(SELECT 1 FROM turn_requests WHERE id=? AND employee_id=? AND status='approved') AND NOT EXISTS(SELECT 1 FROM shifts p WHERE p.employee_id=? AND p.received_at IS NOT NULL AND p.resolved_at IS NULL)").bind(current.employee_id,current.request_id,current.request_id,current.employee_id,current.employee_id).run();
     await audit(env.DB,"employee:"+session.employeeId,"finish_turn",input.result+":"+current.id);
      await pushNextQueuedEmployee(env.DB,env);
