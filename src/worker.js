@@ -360,16 +360,16 @@ async function pushNextQueuedEmployee(db,env) {
   if(current) await pushToRecipient(db,env,"employee",current.employee_id,"دورك جه يا بطل","الدور بقى عليك الآن. افتح البورد واستلم العميل.","your-turn");
 }
 
-let invoiceTablesReady = false;
+const invoiceTablesReady = new WeakSet();
 async function ensureInvoiceTables(db) {
-  if (invoiceTablesReady) return;
+  if (invoiceTablesReady.has(db)) return;
   await db.batch([
     db.prepare("CREATE TABLE IF NOT EXISTS invoice_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, employee_id INTEGER NOT NULL, employee_name TEXT NOT NULL, customer_name TEXT NOT NULL, phone TEXT NOT NULL, items TEXT NOT NULL, delivery_type TEXT NOT NULL CHECK(delivery_type IN ('branch','shipping')), delivery_details TEXT NOT NULL, price REAL NOT NULL CHECK(price>=0), notes TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','price_approved','issued','deleted')), price_changed INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, price_approved_at TEXT, issued_at TEXT, deleted_at TEXT)"),
     db.prepare("CREATE INDEX IF NOT EXISTS idx_invoice_employee ON invoice_requests(employee_id,created_at DESC)"),
     db.prepare("CREATE INDEX IF NOT EXISTS idx_invoice_status ON invoice_requests(status,created_at DESC)"),
     db.prepare("CREATE TABLE IF NOT EXISTS invoice_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, invoice_id INTEGER NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, details TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
   ]);
-  invoiceTablesReady = true;
+  invoiceTablesReady.add(db);
 }
 async function invoiceAudit(db, invoiceId, actor, action, details = "") {
   await db.prepare("INSERT INTO invoice_audit(invoice_id,actor,action,details) VALUES(?,?,?,?)")
