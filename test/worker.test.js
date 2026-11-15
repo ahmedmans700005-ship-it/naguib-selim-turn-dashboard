@@ -524,3 +524,22 @@ test("archiving a merchant hides it from staff without deleting its visit histor
   assert.equal(adminView.data.merchants[0].status, "archived");
   assert.equal(adminView.data.visits.length, 1);
 });
+
+
+test("resetting a merchant staff PIN invalidates the previous module session", async () => {
+  const { call } = await setup();
+  await call("/api/state");
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const staff = (await call("/api/merchant-visits/staff-list")).data.staff[0];
+  await call("/api/admin/merchant-visits/staff-pin", {
+    method: "POST", body: { staffId: staff.id, pin: "111222" }, cookie: admin.cookie
+  });
+  const login = await call("/api/merchant-visits/login", {
+    method: "POST", body: { name: staff.display_name, pin: "111222" }
+  });
+  assert.equal((await call("/api/merchant-visits/bootstrap", { cookie: login.cookie })).response.status, 200);
+  await call("/api/admin/merchant-visits/staff-pin", {
+    method: "POST", body: { staffId: staff.id, pin: "333444" }, cookie: admin.cookie
+  });
+  assert.equal((await call("/api/merchant-visits/bootstrap", { cookie: login.cookie })).response.status, 401);
+});
