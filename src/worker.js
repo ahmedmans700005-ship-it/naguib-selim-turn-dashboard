@@ -510,7 +510,7 @@ async function handleApi(request, env) {
     const rows=await env.DB.prepare("SELECT id,assigned_staff_id FROM merchants WHERE status='active'").all(),byId=new Map((rows.results||[]).map(m=>[Number(m.id),m.assigned_staff_id]));
     const batch=[];
     for(const id of ids){if(!byId.has(id))continue;const from=byId.get(id);if(Number(from)===to)continue;batch.push(env.DB.prepare("INSERT INTO merchant_transfer_log(merchant_id,from_staff_id,to_staff_id,actor) VALUES(?,?,?,'admin')").bind(id,from,to),env.DB.prepare("UPDATE merchants SET assigned_staff_id=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(to,id));}
-    if(batch.length)await env.DB.batch(batch);await audit(env.DB,"admin","merchant_bulk_transfer",ids.length+" selected -> "+to);return json({ok:true,transferred:batch.length/2});
+    for(let i=0;i<batch.length;i+=80)await env.DB.batch(batch.slice(i,i+80));await audit(env.DB,"admin","merchant_bulk_transfer",ids.length+" selected -> "+to);return json({ok:true,transferred:batch.length/2});
   }
   if(request.method==="POST"&&path==="/api/admin/merchant-visits/import-visits"){
     if(!madmin)return json({error:"استيراد سجل الزيارات للأدمن فقط"},401);
