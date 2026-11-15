@@ -584,4 +584,5 @@ async function finish(result){try{await api('/api/employee/finish',{result});not
 async function bootApp(){await refresh();timer=setInterval(()=>{if(!document.hidden)refresh()},5000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})}
 setupProLayout();setupInvoiceUI();bootApp();
 </script>
+<script src="/chat.js" defer></script>
 </body></html>
