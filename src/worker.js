@@ -3,7 +3,7 @@ import { generateVapidKeys } from "@mmmike/web-push/vapid";
 import { sendPushNotification, isPushServiceEndpoint } from "@mmmike/web-push/send";
 const DEFAULT_EMPLOYEES = ["عبدالرحمن", "إبراهيم", "أحمد", "عبدالله", "محمد"];
 const TAREK_PIN_SALT = "59c632166f9a990524eaca86a1c21866";
-const TAREK_PIN_HASH = "cc9ca628cc02028c7581cb8ea50f052edce6e59b782bef6e6bc18bd87906ff64";
+const TAREK_PIN_HASH = "d32b742212c841abcaa5a02f286fbf88ead5000b75a9ec47264fb1fa3b011680";
 async function tarekPinDigest(pin) {
   const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(pin),"PBKDF2",false,["deriveBits"]);
   const bits=await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:new TextEncoder().encode(TAREK_PIN_SALT),iterations:210000},key,256);
@@ -741,18 +741,18 @@ async function handleApi(request, env) {
   if (request.method === "POST" && path === "/api/target/login") {
     const input=await body(request),pin=String(input.pin||"");
     if(!/^\d{6}$/.test(pin)) return json({error:"أدخل رقم PIN المكوّن من 6 أرقام."},400);
-    await env.DB.prepare("CREATE TABLE IF NOT EXISTS target_login_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT,ip_hash TEXT NOT NULL,attempted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+
     const ip=request.headers.get("CF-Connecting-IP")||"unknown";
     const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ip));
     const ipHash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
-    const attempts=await env.DB.prepare("SELECT COUNT(*) AS n FROM target_login_attempts WHERE ip_hash=? AND attempted_at>=datetime('now','-15 minutes')").bind(ipHash).first();
+    const attempts=await env.DB.prepare("SELECT COUNT(*) AS n FROM login_attempts WHERE ip_hash=? AND attempted_at>=datetime('now','-15 minutes')").bind(ipHash).first();
     if(Number(attempts?.n||0)>=5) return json({error:"محاولات PIN كثيرة؛ استنى 15 دقيقة وجرب تاني."},429);
     if(!constantEqual(await tarekPinDigest(pin),TAREK_PIN_HASH)){
-      await env.DB.prepare("INSERT INTO target_login_attempts(ip_hash) VALUES(?)").bind(ipHash).run();
+      await env.DB.prepare("INSERT INTO login_attempts(ip_hash) VALUES(?)").bind(ipHash).run();
       return json({error:"PIN غير صحيح."},401);
     }
-    await env.DB.prepare("DELETE FROM target_login_attempts WHERE attempted_at<datetime('now','-1 day')").run();
-    await env.DB.prepare("DELETE FROM target_login_attempts WHERE ip_hash=?").bind(ipHash).run();
+    await env.DB.prepare("DELETE FROM login_attempts WHERE attempted_at<datetime('now','-1 day')").run();
+    await env.DB.prepare("DELETE FROM login_attempts WHERE ip_hash=?").bind(ipHash).run();
     await touchTargetPresence(env.DB,true);
     const token=await makeSession({role:"target",name:"طارق",dayKey:cairoDay()},env.SESSION_SECRET);
     return json({ok:true,name:"طارق"},200,{"set-cookie":setCookie(token)});
