@@ -37,7 +37,7 @@ export async function handleChatApi(request,env,session){
  if(request.method==="GET"&&path==="/api/chat/messages"){
   const id=Number(url.searchParams.get("room"));
   if(!Number.isSafeInteger(id)||id<=0)return json({error:"الغرفة غير صحيحة"},400);
-  if(!isAdmin&&!await member(db,id,session))return json({error:"غير مسموح بفتح هذه المحادثة"},403);
+  if(!await member(db,id,session))return json({error:"هذه المحادثة ليست ضمن محادثاتك"},403);
   const room=await db.prepare("SELECT id,room_type,title,status FROM chat_rooms WHERE id=?").bind(id).first();
   if(!room)return json({error:"الغرفة غير موجودة"},404);
   const rows=await db.prepare("SELECT id,sender_key,sender_name,body,created_at FROM chat_messages WHERE room_id=? ORDER BY id DESC LIMIT 100").bind(id).all();
@@ -65,14 +65,12 @@ export async function handleChatApi(request,env,session){
     if(!isEmployee)return json({error:"اختيار غير صحيح"},400);
     members.push({role:"admin",employee_id:null,member_key:"admin"});
    }else if(target.startsWith("employee:")){
-    if(!isEmployee)return json({error:"اختيار غير صحيح"},400);
     const id=Number(target.slice(9));
-    if(!Number.isSafeInteger(id)||id===session.employeeId)return json({error:"اختار زميلًا آخر"},400);
+    if(!Number.isSafeInteger(id)||id<=0||(isEmployee&&id===session.employeeId))return json({error:"اختار موظفًا آخر"},400);
     const e=await db.prepare("SELECT id FROM employees WHERE id=? AND active=1 AND frozen=0").bind(id).first();
     if(!e)return json({error:"الموظف غير متاح"},404);
     if(await db.prepare("SELECT 1 FROM chat_blocks WHERE employee_id=?").bind(id).first())return json({error:"لا يمكن بدء محادثة مع هذا الموظف حاليًا"},403);
     members.push({role:"employee",employee_id:id,member_key:"employee:"+id});
-    members.push({role:"admin",employee_id:null,member_key:"admin"});
    }else return json({error:"اختار جهة المحادثة"},400);
   }
   if(type==="direct"){
@@ -93,7 +91,7 @@ export async function handleChatApi(request,env,session){
   const room=await db.prepare("SELECT status FROM chat_rooms WHERE id=?").bind(id).first();
   if(!room)return json({error:"الغرفة غير موجودة"},404);
   if(room.status!=="active")return json({error:"الغرفة مغلقة"},409);
-  if(!isAdmin&&!await member(db,id,session))return json({error:"غير مسموح"},403);
+  if(!await member(db,id,session))return json({error:"هذه المحادثة ليست ضمن محادثاتك"},403);
   const sender=key(session),name=await actorName(db,session);
   const result=await db.prepare("INSERT INTO chat_messages(room_id,sender_key,sender_name,body) VALUES(?,?,?,?)").bind(id,sender,name,message).run();
   await db.prepare("UPDATE chat_members SET last_read_message_id=? WHERE room_id=? AND member_key=?").bind(Number(result.meta.last_row_id),id,sender).run();
