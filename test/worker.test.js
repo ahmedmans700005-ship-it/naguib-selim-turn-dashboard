@@ -457,3 +457,40 @@ test("merchant PIN login is rate limited after repeated failures", async () => {
   const locked = await call("/api/merchant-visits/login", { method: "POST", body: { name: staff.display_name, pin: "987654" } });
   assert.equal(locked.response.status, 429);
 });
+
+
+test("admin merchant and visit CSV imports reject duplicates and feed period reports", async () => {
+  const { call } = await setup();
+  await call("/api/state");
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const staff = (await call("/api/merchant-visits/staff-list")).data.staff.find(x => x.display_name === "أحمد");
+  const merchants = await call("/api/admin/merchant-visits/import", {
+    method: "POST",
+    body: { rows: [
+      { name: "تاجر الاستيراد", phone: "01099887766", staff: "أحمد" },
+      { name: "تاجر مكرر", phone: "01099887766", staff: "أحمد" }
+    ] },
+    cookie: admin.cookie
+  });
+  assert.equal(merchants.response.status, 200);
+  assert.equal(merchants.data.imported, 1);
+  assert.equal(merchants.data.skipped, 1);
+  const merchant = (await call("/api/merchant-visits/bootstrap", { cookie: admin.cookie })).data.merchants[0];
+  const visits = await call("/api/admin/merchant-visits/import-visits", {
+    method: "POST",
+    body: { rows: [{
+      merchant_id: merchant.id,
+      staff: "أحمد",
+      status: "completed",
+      visited_at: "2026-11-14T11:00:00.000Z",
+      result: "تمت الزيارة",
+      amount: "250"
+    }] },
+    cookie: admin.cookie
+  });
+  assert.equal(visits.response.status, 200);
+  assert.equal(visits.data.imported, 1);
+  const report = await call("/api/merchant-visits/report?from=2026-11-01&to=2026-11-30", { cookie: admin.cookie });
+  const row = report.data.rows.find(x => x.staff_id === staff.id);
+  assert.equal(row.completed, 1);
+});
