@@ -111,7 +111,9 @@ let employeeProfilesReady = false;
 const MERCHANT_NAMES=["أحمد","طارق","عبدالله","إبراهيم","عبدالرحمن"], MCOOKIE="ns_merchant_session";
 const merchantSetCookie=t=>MCOOKIE+"="+encodeURIComponent(t)+"; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age="+SESSION_SECONDS;
 const merchantClearCookie=MCOOKIE+"=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0";
+let merchantTablesReady=false;
 async function ensureMerchantTables(db){
+ if(merchantTablesReady)return;
  await db.batch([
   db.prepare("CREATE TABLE IF NOT EXISTS merchant_staff(id INTEGER PRIMARY KEY AUTOINCREMENT,display_name TEXT NOT NULL,normalized_name TEXT NOT NULL UNIQUE,employee_id INTEGER,pin_salt TEXT,pin_hash TEXT,active INTEGER NOT NULL DEFAULT 1)"),
   db.prepare("CREATE TABLE IF NOT EXISTS merchants(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,phone TEXT,area TEXT,address TEXT,notes TEXT,assigned_staff_id INTEGER NOT NULL REFERENCES merchant_staff(id),status TEXT NOT NULL DEFAULT 'active',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
@@ -122,6 +124,7 @@ async function ensureMerchantTables(db){
  ]);
  const employees=await db.prepare("SELECT id,name FROM employees").all(), ids=new Map((employees.results||[]).map(e=>[targetName(e.name),e.id]));
  for(const name of MERCHANT_NAMES)await db.prepare("INSERT INTO merchant_staff(display_name,normalized_name,employee_id) VALUES(?,?,?) ON CONFLICT(normalized_name) DO UPDATE SET employee_id=COALESCE(excluded.employee_id,merchant_staff.employee_id),active=1").bind(name,targetName(name),ids.get(targetName(name))||null).run();
+ merchantTablesReady=true;
 }
 async function readMerchantStaff(request,secret,db){
  const token=cookieValue(request,MCOOKIE),[b,s]=token.split(".");if(!b||!s)return null;
@@ -504,10 +507,10 @@ async function handleApi(request, env) {
     if(!madmin&&!mstaff)return json({error:"سجل دخولك أولًا"},401);
     const from=url.searchParams.get("from")||"0000-01-01",to=url.searchParams.get("to")||"9999-12-31",staffId=Number(url.searchParams.get("staffId"))||0;
     let sql="SELECT s.id AS staff_id,s.display_name,COUNT(v.id) AS total,SUM(CASE WHEN v.status='completed' THEN 1 ELSE 0 END) AS completed,SUM(CASE WHEN v.status='not_done' THEN 1 ELSE 0 END) AS not_done,SUM(CASE WHEN v.status='scheduled' THEN 1 ELSE 0 END) AS scheduled FROM merchant_staff s LEFT JOIN merchant_visits v ON v.performed_by_staff_id=s.id AND substr(COALESCE(v.visited_at,v.scheduled_for,v.created_at),1,10) BETWEEN ? AND ? LEFT JOIN merchants m ON m.id=v.merchant_id";
-    const binds=[from,to];
-    if(mstaff){sql+=" AND m.assigned_staff_id=?";binds.push(mstaff.id)}
-    else if(staffId){sql+=" AND v.performed_by_staff_id=?";binds.push(staffId)}
-    sql+=" WHERE s.active=1 GROUP BY s.id,s.display_name ORDER BY s.display_name";
+    const binds=[from,to];let filter=" WHERE s.active=1";
+    if(mstaff){filter+=" AND s.id=? AND m.assigned_staff_id=?";binds.push(mstaff.id,mstaff.id)}
+    else if(staffId){filter+=" AND s.id=?";binds.push(staffId)}
+    sql+=filter+" GROUP BY s.id,s.display_name ORDER BY s.display_name";
     const rows=await env.DB.prepare(sql).bind(...binds).all();return json({from,to,rows:rows.results||[]});
   }
 
