@@ -313,6 +313,19 @@ test("admin employee controls add, rename, freeze, activate, reorder, and delete
   assert.equal((await call("/api/admin/reorder", { method: "POST", body: { ids }, cookie: admin.cookie })).response.status, 200);
 });
 
+test("admin can edit and reset an individual employee turn counter", async () => {
+  const { db, call } = await setup();
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const employeeId = db.raw.prepare("SELECT id FROM employees ORDER BY id LIMIT 1").get().id;
+  const edited = await call("/api/admin/employee", { method: "POST", body: { action: "turns", id: employeeId, turns: 7 }, cookie: admin.cookie });
+  assert.equal(edited.response.status, 200);
+  assert.equal(db.raw.prepare("SELECT turns FROM employees WHERE id=?").get(employeeId).turns, 7);
+  const reset = await call("/api/admin/reset-turns", { method: "POST", body: { employeeId }, cookie: admin.cookie });
+  assert.equal(reset.response.status, 200);
+  assert.equal(db.raw.prepare("SELECT turns FROM employees WHERE id=?").get(employeeId).turns, 0);
+  assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action='reset_employee_turns'").get().n, 1);
+});
+
 test("admin skip advances without incrementing the skipped employee counter", async () => {
   const { db, call } = await setup();
   const employeeId = (await call("/api/state")).data.employees[0].id;
