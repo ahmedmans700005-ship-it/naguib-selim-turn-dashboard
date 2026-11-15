@@ -981,7 +981,7 @@ async function handleApi(request, env) {
         await audit(env.DB, "admin", "reset_employee_turns", employeeId);
       } else {
         await ensureTurnCounterOverrides(env.DB);
-        await env.DB.prepare("INSERT INTO employee_turn_counter_overrides(employee_id,day_key,turns) SELECT id,?,0 FROM employees ON CONFLICT(employee_id,day_key) DO UPDATE SET turns=0,updated_at=CURRENT_TIMESTAMP").bind(cairoDay()).run();
+        await env.DB.prepare("INSERT INTO employee_turn_counter_overrides(employee_id,day_key,turns) SELECT id,?,0 FROM employees WHERE 1 ON CONFLICT(employee_id,day_key) DO UPDATE SET turns=0,updated_at=CURRENT_TIMESTAMP").bind(cairoDay()).run();
         await audit(env.DB, "admin", "reset_turns");
       }
       return json({ ok: true });
