@@ -31,7 +31,7 @@
   if(snapshot?.session?.role==='admin'){
    box.innerHTML='<b>إنشاء غرفة جماعية</b><input id="chatGroupTitle" maxlength="80" placeholder="اسم الغرفة"><div style="max-height:120px;overflow:auto">'+employees.map(e=>'<label><input type="checkbox" data-chat-employee="'+e.id+'"> '+esc(e.name)+'</label>').join('')+'</div><button id="chatCreateGroup" style="width:100%;margin-top:8px">إنشاء الجروب</button>';
   }else{
-   box.innerHTML='<b>بدء محادثة جديدة</b><select id="chatTarget"><option value="admin">الأدمن</option>'+employees.filter(e=>Number(e.id)!==Number(snapshot.session.employeeId)).map(e=>'<option value="employee:'+e.id+'">'+esc(e.name)+'</option>').join('')+'</select><button id="chatCreateDirect" style="width:100%">فتح المحادثة</button>';
+   box.innerHTML='<b>بدء محادثة جديدة</b><select id="chatTarget"><option value="admin">الأدمن</option>'+employees.filter(e=>Number(e.id)!==Number(snapshot.session.employeeId)&&!e.blocked).map(e=>'<option value="employee:'+e.id+'">'+esc(e.name)+'</option>').join('')+'</select><button id="chatCreateDirect" style="width:100%">فتح المحادثة</button>';
   }
  }
  function renderAdminTools(){
@@ -59,7 +59,7 @@
   if(!snapshot?.session){notice('سجل الدخول أولًا');return}
   modal.classList.remove('hidden');nav.classList.add('active');
   await loadRooms();
-  if(!badgeTimer)badgeTimer=setInterval(async()=>{if(!modal.classList.contains('hidden')&&!document.hidden){if(activeRoom)await openRoom(activeRoom);else await loadRooms()}else if(!document.hidden){try{const d=await api('/api/chat/rooms');const b=$('chatBadge');b.textContent=d.unread||0;b.classList.toggle('hidden',!(d.unread>0))}catch{}}},12000);
+  if(!badgeTimer)badgeTimer=setInterval(async()=>{if(!modal.classList.contains('hidden')&&!document.hidden){if(activeRoom)await openRoom(activeRoom);else await loadRooms()}},12000);
  }
  function closeModal(){modal.classList.add('hidden');nav.classList.remove('active');activeRoom=null;$('chatMessageInput').value='';}
  nav.addEventListener('click',openModal);$('chatClose').addEventListener('click',closeModal);
