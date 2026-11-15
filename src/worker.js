@@ -739,23 +739,35 @@ async function handleApi(request, env) {
   }
 
   if (request.method === "POST" && path === "/api/target/login") {
-    const input=await body(request),pin=String(input.pin||"");
-    if(!/^\d{6}$/.test(pin)) return json({error:"أدخل رقم PIN المكوّن من 6 أرقام."},400);
+    let stage="validate";
+    try {
+      const input=await body(request),pin=String(input.pin||"");
+      if(!/^\d{6}$/.test(pin)) return json({error:"أدخل رقم PIN المكوّن من 6 أرقام."},400);
 
-    const ip=request.headers.get("CF-Connecting-IP")||"unknown";
-    const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ip));
-    const ipHash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
-    const attempts=await env.DB.prepare("SELECT COUNT(*) AS n FROM login_attempts WHERE ip_hash=? AND attempted_at>=datetime('now','-15 minutes')").bind(ipHash).first();
-    if(Number(attempts?.n||0)>=5) return json({error:"محاولات PIN كثيرة؛ استنى 15 دقيقة وجرب تاني."},429);
-    if(!constantEqual(await tarekPinDigest(pin),TAREK_PIN_HASH)){
-      await env.DB.prepare("INSERT INTO login_attempts(ip_hash) VALUES(?)").bind(ipHash).run();
-      return json({error:"PIN غير صحيح."},401);
+      stage="rate_limit";
+      const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+      const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ip));
+      const ipHash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+      const attempts=await env.DB.prepare("SELECT COUNT(*) AS n FROM login_attempts WHERE ip_hash=? AND attempted_at>=datetime('now','-15 minutes')").bind(ipHash).first();
+      if(Number(attempts?.n||0)>=5) return json({error:"محاولات PIN كثيرة؛ استنى 15 دقيقة وجرب تاني."},429);
+
+      stage="verify_pin";
+      if(!constantEqual(await tarekPinDigest(pin),TAREK_PIN_HASH)){
+        await env.DB.prepare("INSERT INTO login_attempts(ip_hash) VALUES(?)").bind(ipHash).run();
+        return json({error:"PIN غير صحيح."},401);
+      }
+      stage="clear_attempts";
+      await env.DB.prepare("DELETE FROM login_attempts WHERE attempted_at<datetime('now','-1 day')").run();
+      await env.DB.prepare("DELETE FROM login_attempts WHERE ip_hash=?").bind(ipHash).run();
+      stage="presence";
+      await touchTargetPresence(env.DB,true);
+      stage="session";
+      const token=await makeSession({role:"target",name:"طارق",dayKey:cairoDay()},env.SESSION_SECRET);
+      return json({ok:true,name:"طارق"},200,{"set-cookie":setCookie(token)});
+    } catch(error) {
+      console.error("TAREK_LOGIN_FAILED",stage,error);
+      return json({error:"تعذر تسجيل الدخول (TAREK_"+stage+")."},500);
     }
-    await env.DB.prepare("DELETE FROM login_attempts WHERE attempted_at<datetime('now','-1 day')").run();
-    await env.DB.prepare("DELETE FROM login_attempts WHERE ip_hash=?").bind(ipHash).run();
-    await touchTargetPresence(env.DB,true);
-    const token=await makeSession({role:"target",name:"طارق",dayKey:cairoDay()},env.SESSION_SECRET);
-    return json({ok:true,name:"طارق"},200,{"set-cookie":setCookie(token)});
   }
 
   if (request.method === "POST" && path === "/api/employee/request") {
