@@ -319,10 +319,14 @@ test("admin can edit and reset an individual employee turn counter", async () =>
   const employeeId = db.raw.prepare("SELECT id FROM employees ORDER BY id LIMIT 1").get().id;
   const edited = await call("/api/admin/employee", { method: "POST", body: { action: "turns", id: employeeId, turns: 7 }, cookie: admin.cookie });
   assert.equal(edited.response.status, 200);
-  assert.equal(db.raw.prepare("SELECT turns FROM employees WHERE id=?").get(employeeId).turns, 7);
+  assert.equal(db.raw.prepare("SELECT turns FROM employee_turn_counter_overrides WHERE employee_id=? AND day_key=(SELECT day_key FROM active_day WHERE id=1)").get(employeeId).turns, 7);
+  const stateAfterEdit = await call("/api/state", { cookie: admin.cookie });
+  assert.equal(stateAfterEdit.data.employees.find(e => e.id === employeeId).turns, 7, "admin dashboard must show the edited counter");
   const reset = await call("/api/admin/reset-turns", { method: "POST", body: { employeeId }, cookie: admin.cookie });
   assert.equal(reset.response.status, 200);
-  assert.equal(db.raw.prepare("SELECT turns FROM employees WHERE id=?").get(employeeId).turns, 0);
+  assert.equal(db.raw.prepare("SELECT turns FROM employee_turn_counter_overrides WHERE employee_id=? AND day_key=(SELECT day_key FROM active_day WHERE id=1)").get(employeeId).turns, 0);
+  const stateAfterReset = await call("/api/state", { cookie: admin.cookie });
+  assert.equal(stateAfterReset.data.employees.find(e => e.id === employeeId).turns, 0, "admin dashboard must show the reset counter");
   assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action='reset_employee_turns'").get().n, 1);
 });
 
