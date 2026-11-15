@@ -146,11 +146,13 @@ async function setEmployeeAccessState(db, employeeId, status) {
   await ensureEmployeePresence(db);
   await db.prepare("INSERT INTO employee_access_state(employee_id,day_key,status,updated_at) VALUES(?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(employee_id) DO UPDATE SET day_key=excluded.day_key,status=excluded.status,updated_at=CURRENT_TIMESTAMP").bind(employeeId,cairoDay(),status).run();
 }
-async function markEmployeeDaySession(db, employeeId) {
+async function recordEmployeeLoginOrder(db, employeeId) {
   await ensureEmployeePresence(db);
   const attendance=await db.prepare("INSERT INTO employee_day_sessions(employee_id,day_key) VALUES(?,?) ON CONFLICT(employee_id,day_key) DO NOTHING").bind(employeeId,cairoDay()).run();
-  // A first login today joins the end of the live roster, preserving login order for turn distribution.
   if(Number(attendance.meta?.changes||0)===1) await db.prepare("UPDATE employees SET sort_order=(SELECT COALESCE(MAX(sort_order),-1)+1 FROM employees) WHERE id=?").bind(employeeId).run();
+}
+async function markEmployeeDaySession(db, employeeId) {
+  await recordEmployeeLoginOrder(db,employeeId);
   await setEmployeeAccessState(db,employeeId,"active");
 }
 
@@ -572,8 +574,10 @@ async function handleApi(request, env) {
         await env.DB.prepare("INSERT INTO turn_requests(employee_id) VALUES(?)").bind(employeeId).run();
         await pushToRecipient(env.DB,env,"admin",null,"طلب إعادة دخول","موظف أنهى الأدمن دوامه ويطلب العودة للعمل؛ يلزم اعتماد جديد.","employee-request");
       }
+      await recordEmployeeLoginOrder(env.DB,employeeId);
       await setEmployeeAccessState(env.DB,employeeId,"pending");
-      return json({ok:true,requiresApproval:true});
+      const token=await makeSession({role:"employee",employeeId,dayKey:cairoDay()},env.SESSION_SECRET);
+      return json({ok:true,requiresApproval:true},200,{"set-cookie":setCookie(token)});
     }
     if(access && access.status==="pending"){
       return json({ok:true,requiresApproval:true});
@@ -581,17 +585,34 @@ async function handleApi(request, env) {
     const pendingClient=await env.DB.prepare("SELECT id FROM shifts WHERE COALESCE(assigned_employee_id,employee_id)=? AND received_at IS NOT NULL AND resolved_at IS NULL LIMIT 1").bind(employeeId).first();
     if (pendingClient) return json({error:"لازم تسجل نتيجة العميل الحالي قبل طلب دور جديد"},409);
     const existing = await env.DB.prepare("SELECT r.id,r.status FROM turn_requests r WHERE r.employee_id=? AND (r.status='pending' OR (r.status='approved' AND EXISTS(SELECT 1 FROM shifts s WHERE s.request_id=r.id AND s.resolved_at IS NULL))) ORDER BY r.id DESC LIMIT 1").bind(employeeId).first();
-    if (existing) { const token=await makeSession({role:"employee",employeeId,dayKey:cairoDay()},env.SESSION_SECRET); await markEmployeeDaySession(env.DB,employeeId); await touchEmployeePresence(env.DB,employeeId); return json({ok:true,pending:existing.status==="pending",alreadyQueued:existing.status==="approved"},200,{"set-cookie":setCookie(token)}); }
+    if (existing) {
+      const token=await makeSession({role:"employee",employeeId,dayKey:cairoDay()},env.SESSION_SECRET);
+      if(existing.status==="pending"){
+        if(access?.status!=="pending"){await recordEmployeeLoginOrder(env.DB,employeeId);await setEmployeeAccessState(env.DB,employeeId,"pending");}
+        return json({ok:true,requiresApproval:true},200,{"set-cookie":setCookie(token)});
+      }
+      await markEmployeeDaySession(env.DB,employeeId);
+      await touchEmployeePresence(env.DB,employeeId);
+      return json({ok:true,pending:false,alreadyQueued:true},200,{"set-cookie":setCookie(token)});
+    }
     const result = await env.DB.prepare("INSERT INTO turn_requests(employee_id) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM turn_requests r WHERE r.employee_id=? AND (r.status='pending' OR (r.status='approved' AND EXISTS(SELECT 1 FROM shifts s WHERE s.request_id=r.id AND s.resolved_at IS NULL))))").bind(employeeId,employeeId).run();
     const token = await makeSession({ role: "employee", employeeId, dayKey: cairoDay() }, env.SESSION_SECRET);
-    await markEmployeeDaySession(env.DB,employeeId);
-    await touchEmployeePresence(env.DB,employeeId);
     if (!result.meta.changes) {
       const duplicate = await env.DB.prepare("SELECT id,status FROM turn_requests WHERE employee_id=? AND (status='pending' OR (status='approved' AND EXISTS(SELECT 1 FROM shifts s WHERE s.request_id=turn_requests.id AND s.resolved_at IS NULL))) ORDER BY id DESC LIMIT 1").bind(employeeId).first();
-      return json({ok:true,pending:duplicate?.status==="pending",alreadyQueued:duplicate?.status==="approved"},200,{"set-cookie":setCookie(token)});
+      if(duplicate?.status==="pending"){
+        await recordEmployeeLoginOrder(env.DB,employeeId);
+        await setEmployeeAccessState(env.DB,employeeId,"pending");
+        return json({ok:true,requiresApproval:true},200,{"set-cookie":setCookie(token)});
+      }
+      await markEmployeeDaySession(env.DB,employeeId);
+      await touchEmployeePresence(env.DB,employeeId);
+      return json({ok:true,alreadyQueued:true},200,{"set-cookie":setCookie(token)});
     }
+    // Record login order, but do not activate the employee until admin approval.
+    await recordEmployeeLoginOrder(env.DB,employeeId);
+    await setEmployeeAccessState(env.DB,employeeId,"pending");
     await pushToRecipient(env.DB,env,"admin",null,"طلب دخول جديد","موظف طلب تسجيل الدخول إلى بورد توزيع الأدوار","employee-request");
-    return json({ ok: true, requestId: result.meta.last_row_id }, 200, { "set-cookie": setCookie(token) });
+    return json({ok:true,requiresApproval:true,requestId:result.meta.last_row_id},200,{"set-cookie":setCookie(token)});
   }
 
   if (request.method === "POST" && path === "/api/logout") {
@@ -637,16 +658,6 @@ async function handleApi(request, env) {
       const access=await env.DB.prepare("SELECT status FROM employee_access_state WHERE employee_id=? AND day_key=?").bind(req.employee_id,cairoDay()).first();
       const approved=await env.DB.prepare("UPDATE turn_requests SET status='approved',reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(id).run();
       if(!approved.meta.changes)return json({error:"الطلب اتراجع بالفعل؛ حدّث الصفحة"},409);
-      if(access?.status==="pending"){
-        const max=await env.DB.prepare("SELECT COALESCE(MAX(sort_order),0)+1 AS n FROM employees").first();
-        await env.DB.prepare("UPDATE employees SET sort_order=? WHERE id=?").bind(max.n,req.employee_id).run();
-        await markEmployeeDaySession(env.DB,req.employee_id);
-        await touchEmployeePresence(env.DB,req.employee_id);
-        await ensureCurrentTurn(env.DB);
-        await audit(env.DB,"admin","reapprove_after_forced_logout",id+":"+req.employee_id);
-        await pushToRecipient(env.DB,env,"employee",req.employee_id,"تمت الموافقة على عودتك","رجعت أونلاين واتضاف اسمك لآخر ترتيب الدور. بالتوفيق يا بطل!","turn-reapproved");
-        return json({ok:true,rejoinedQueue:true});
-      }
       await env.DB.prepare("INSERT INTO shifts(employee_id,request_id,started_at,day_key) VALUES(?,?,(SELECT created_at FROM turn_requests WHERE id=?),(SELECT day_key FROM active_day WHERE id=1))").bind(req.employee_id,id,id).run();
       await markEmployeeDaySession(env.DB,req.employee_id);
       await touchEmployeePresence(env.DB,req.employee_id);
@@ -659,8 +670,13 @@ async function handleApi(request, env) {
       const requestRow=await env.DB.prepare("SELECT employee_id FROM turn_requests WHERE id=? AND status='pending'").bind(id).first();
       await env.DB.prepare("UPDATE turn_requests SET status='rejected',reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(id).run();
       if(requestRow){
-        const access=await env.DB.prepare("SELECT status FROM employee_access_state WHERE employee_id=? AND day_key=?").bind(requestRow.employee_id,cairoDay()).first();
-        if(access?.status==="pending") await setEmployeeAccessState(env.DB,requestRow.employee_id,"forced_out");
+        // Rejection revokes any session issued with the request and removes today's attendance.
+        await setEmployeeAccessState(env.DB,requestRow.employee_id,"forced_out");
+        await env.DB.batch([
+          env.DB.prepare("DELETE FROM employee_presence WHERE employee_id=?").bind(requestRow.employee_id),
+          env.DB.prepare("DELETE FROM employee_day_sessions WHERE employee_id=? AND day_key=?").bind(requestRow.employee_id,cairoDay()),
+          env.DB.prepare("UPDATE shifts SET result='skipped',resolved_at=CURRENT_TIMESTAMP WHERE request_id=? AND received_at IS NULL AND resolved_at IS NULL").bind(id)
+        ]);
       }
       return json({ ok: true });
     }
