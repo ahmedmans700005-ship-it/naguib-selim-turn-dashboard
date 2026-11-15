@@ -379,7 +379,7 @@ test("merchant visits has an isolated five-person roster and separate PIN sessio
     method: "POST", body: { name: "تاجر أحمد", phone: "01012345678", staffId: ahmed.id }, cookie: admin.cookie
   });
   const second = await call("/api/merchant-visits/merchant", {
-    method: "POST", body: { name: "تاجر طارق", phone: "01112345678", staffId: tarek.id }, cookie: admin.cookie
+    method: "POST", body: { name: "تاجر طارق", phone: "01187654321", staffId: tarek.id }, cookie: admin.cookie
   });
   assert.equal(first.response.status, 200);
   assert.equal(second.response.status, 200);
