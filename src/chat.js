@@ -71,7 +71,7 @@ export async function handleChatApi(request,env,session){
    }else return json({error:"اختار جهة المحادثة"},400);
   }
   if(type==="direct"){
-   const existing=await db.prepare("SELECT r.id FROM chat_rooms r JOIN chat_members a ON a.room_id=r.id AND a.member_key=? JOIN chat_members b ON b.room_id=r.id AND b.member_key=? WHERE r.room_type='direct' AND r.status='active' LIMIT 1").bind(members[0].member_key,members[1].member_key).first();
+   const existing=await db.prepare("SELECT r.id FROM chat_rooms r JOIN chat_members a ON a.room_id=r.id AND a.member_key=? JOIN chat_members b ON b.room_id=r.id AND b.member_key=? WHERE r.room_type='direct' AND r.status='active' AND ((a.member_key=? AND b.member_key=?) OR (a.member_key=? AND b.member_key=?)) LIMIT 1").bind(members[0].member_key,members[1].member_key,members[1].member_key,members[0].member_key).first();
    if(existing)return json({ok:true,id:existing.id,existing:true});
   }
   const created=await db.prepare("INSERT INTO chat_rooms(room_type,title,created_by_role,created_by_employee_id) VALUES(?,?,?,?)").bind(type,title,session.role,isEmployee?session.employeeId:null).run();
