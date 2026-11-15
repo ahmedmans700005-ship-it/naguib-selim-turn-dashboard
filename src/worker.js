@@ -481,10 +481,10 @@ async function handleApi(request, env) {
     const staffRows=await env.DB.prepare("SELECT id,display_name,normalized_name FROM merchant_staff WHERE active=1").all();
     const staffByName=new Map((staffRows.results||[]).map(s=>[s.normalized_name,s.id]));
     const existing=await env.DB.prepare("SELECT id,phone FROM merchants WHERE status='active'").all();
-    const phones=new Set((existing.results||[]).map(m=>String(m.phone||"").replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/\\D/g,"").slice(-7)).filter(x=>x.length>=7));
+    const phones=new Set((existing.results||[]).map(m=>String(m.phone||"").replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[^0-9]/g,"").slice(-7)).filter(x=>x.length>=7));
     let imported=0,skipped=0;const errors=[];
     for(let i=0;i<rows.length;i++){
-      const row=rows[i],name=String(row.name||"").trim(),phone=String(row.phone||"").trim(),digits=phone.replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/\\D/g,"").slice(-7);
+      const row=rows[i],name=String(row.name||"").trim(),phone=String(row.phone||"").trim(),digits=phone.replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[^0-9]/g,"").slice(-7);
       const staffId=Number(row.staffId)||staffByName.get(targetName(row.staff||""))||Number(x.defaultStaffId);
       if(name.length<2||!staffByName.has(targetName((staffRows.results||[]).find(s=>s.id===staffId)?.display_name||""))){skipped++;errors.push({row:i+1,error:"اسم التاجر أو الموظف المسؤول غير صحيح"});continue;}
       if(digits.length>=7&&phones.has(digits)){skipped++;errors.push({row:i+1,error:"رقم الهاتف مكرر"});continue;}
