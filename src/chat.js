@@ -31,7 +31,8 @@ export async function handleChatApi(request,env,session){
    FROM chat_rooms r JOIN chat_members cm ON cm.room_id=r.id AND cm.member_key=?
    WHERE (?=1 OR r.status='active') ORDER BY COALESCE(last_at,r.created_at) DESC LIMIT 100`).bind(me,me,me,isAdmin?1:0).all();
   const unread=(rows.results||[]).reduce((n,r)=>n+Number(r.unread_count||0),0);
-  const employees=await db.prepare("SELECT id,name,EXISTS(SELECT 1 FROM chat_blocks b WHERE b.employee_id=employees.id) AS blocked FROM employees WHERE active=1 AND frozen=0 ORDER BY name").all();\n  return json({rooms:rows.results||[],unread,blocked:await blocked(db,session),employees:employees.results||[]});
+  const employees=await db.prepare("SELECT id,name,EXISTS(SELECT 1 FROM chat_blocks b WHERE b.employee_id=employees.id) AS blocked FROM employees WHERE active=1 AND frozen=0 ORDER BY name").all();
+  return json({rooms:rows.results||[],unread,blocked:await blocked(db,session),employees:employees.results||[]});
  }
  if(request.method==="GET"&&path==="/api/chat/messages"){
   const id=Number(url.searchParams.get("room"));
@@ -70,7 +71,8 @@ export async function handleChatApi(request,env,session){
     const e=await db.prepare("SELECT id FROM employees WHERE id=? AND active=1 AND frozen=0").bind(id).first();
     if(!e)return json({error:"الموظف غير متاح"},404);
     if(await db.prepare("SELECT 1 FROM chat_blocks WHERE employee_id=?").bind(id).first())return json({error:"لا يمكن بدء محادثة مع هذا الموظف حاليًا"},403);
-    members.push({role:"employee",employee_id:id,member_key:"employee:"+id});\n    members.push({role:"admin",employee_id:null,member_key:"admin"});
+    members.push({role:"employee",employee_id:id,member_key:"employee:"+id});
+    members.push({role:"admin",employee_id:null,member_key:"admin"});
    }else return json({error:"اختار جهة المحادثة"},400);
   }
   if(type==="direct"){
