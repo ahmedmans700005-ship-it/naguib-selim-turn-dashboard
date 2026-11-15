@@ -244,6 +244,26 @@ button.danger{background:linear-gradient(110deg,#d93e50,#ef6470);color:#fff;box-
 @keyframes ghostArrive{0%{transform:translateX(70px) rotate(15deg);opacity:.2}65%{transform:translateX(-6px) rotate(-8deg);opacity:1}100%{transform:translateX(0) rotate(0)}}
 @keyframes ghostSmoke{0%{opacity:0;transform:translate(0,5px) scale(.55)}25%{opacity:.6}100%{opacity:0;transform:translate(8px,-26px) scale(1.25)}}
 @media(prefers-reduced-motion:reduce){.ghost-stage *{animation:none!important}}
+
+/* Independent merchant visits workspace */
+#merchantVisitsPanel{scroll-margin-top:18px}
+.mv-toolbar,.mv-form-grid,.mv-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.mv-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+.mv-stat{padding:12px;border:1px solid #dce8f7;border-radius:12px;background:#f7faff}
+.mv-stat b{display:block;font-size:22px;color:#1456a8}
+.mv-stat small{color:#60738e}
+.mv-table-wrap{overflow:auto;margin-top:12px}
+.mv-table{width:100%;border-collapse:collapse;min-width:680px}
+.mv-table th,.mv-table td{padding:10px;border-bottom:1px solid #e6edf6;text-align:right;font-size:12px;vertical-align:middle}
+.mv-table th{background:#f4f8fd;color:#244a78}
+.mv-table select,.mv-table input,#merchantVisitsPanel input,#merchantVisitsPanel select,#merchantVisitsPanel textarea{width:100%;min-width:0;padding:10px;border:1px solid #d6e2f1;border-radius:9px;background:#fff}
+.mv-inline{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mv-inline>*{flex:1}
+.mv-section{padding:14px 0;border-top:1px solid #e6edf6;margin-top:14px}
+.mv-section h3{margin:0 0 10px;color:#183f72}
+.mv-muted{color:#6c7d92;font-size:12px}
+@media(max-width:700px){.mv-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.mv-form-grid,.mv-toolbar{grid-template-columns:1fr}#merchantVisitsPanel{padding:12px}}
+
 </style>
 </head>
 <body>
@@ -279,7 +299,7 @@ function setupProLayout(){
  const toggle=$('adminToggle');header.innerHTML='';header.append(brand,toggle);
  const shell=document.createElement('div');shell.className='pro-shell';
  const side=document.createElement('aside');side.className='pro-sidebar';
- side.innerHTML='<div class="pro-side-title">القائمة الرئيسية</div><button class="pro-nav active" data-go="top"><span class="nav-ico">⌂</span>الرئيسية</button><button class="pro-nav" data-go="employeesCard"><span class="nav-ico">♟</span>الموظفون</button><button class="pro-nav" data-go="currentCard"><span class="nav-ico">★</span>الأدوار</button><button class="pro-nav" data-go="admin"><span class="nav-ico">▤</span>لوحة الإدارة</button><button class="pro-nav pro-target-nav hidden" data-go="targets"><span class="nav-ico">🎯</span>لوحة التارجت</button><div class="pro-sidebar-foot">نظام توزيع الأدوار<br>واجهة احترافية · آمنة · متوافقة مع الموبايل</div>';
+ side.innerHTML='<div class="pro-side-title">القائمة الرئيسية</div><button class="pro-nav active" data-go="top"><span class="nav-ico">⌂</span>الرئيسية</button><button class="pro-nav" data-go="merchantVisitsPanel"><span class="nav-ico">📍</span>زيارات التجار</button><button class="pro-nav" data-admin-only="1" data-go="employeesCard"><span class="nav-ico">♟</span>الموظفون</button><button class="pro-nav" data-admin-only="1" data-go="currentCard"><span class="nav-ico">★</span>الأدوار</button><button class="pro-nav" data-admin-only="1" data-go="admin"><span class="nav-ico">▤</span>لوحة الإدارة</button><button class="pro-nav pro-target-nav hidden" data-go="targets"><span class="nav-ico">🎯</span>لوحة التارجت</button><div class="pro-sidebar-foot">نظام توزيع الأدوار<br>واجهة احترافية · آمنة · متوافقة مع الموبايل</div>';
  const content=document.createElement('div');content.className='pro-main';
  const welcome=document.createElement('div');welcome.className='pro-welcome';welcome.innerHTML='<div><h2>لوحة التحكم الرئيسية</h2><p>متابعة حركة الدور والموظفين لحظة بلحظة</p></div><div class="muted" id="proDate"></div>';
  const stats=document.createElement('section');stats.className='pro-stats';stats.id='proStats';
@@ -290,6 +310,16 @@ function setupProLayout(){
  if(grid){grid.querySelectorAll('.card')[0].id='employeeCard';grid.querySelectorAll('.card')[1].id='currentCard';workspace.append(grid);}
  if(employees)workspace.append(employees);
  const activity=document.createElement('section');activity.className='card pro-activity';activity.innerHTML='<h2>⚡ آخر التحديثات</h2><div class="muted">يتم تحديث بيانات الدور والموظفين تلقائيًا كل عدة ثوانٍ.</div><div class="row"><span>حالة النظام</span><b style="color:#15945c">● متصل</b></div><div class="row"><span>تحديث البيانات</span><b>تلقائي</b></div>';workspace.append(activity);
+
+ const merchantPanel=document.createElement('section');merchantPanel.className='card';merchantPanel.id='merchantVisitsPanel';
+ merchantPanel.innerHTML='<div class="row"><div><h2>📍 زيارات التجار</h2><p class="mv-muted">متابعة التجار والزيارات في مساحة مستقلة عن نظام الأدوار.</p></div><button id="mvRefresh" class="secondary">تحديث</button></div>'+
+ '<div id="mvLoginBox" class="mv-section"><h3>دخول وحدة زيارات التجار</h3><div class="mv-form-grid"><select id="mvLoginName"><option value="">اختار اسمك</option></select><input id="mvLoginPin" type="password" inputmode="numeric" placeholder="رمز الدخول الخاص بك"></div><button id="mvLogin" type="button">دخول</button><p class="mv-muted">رمز الدخول يحدده الأدمن لهذه الوحدة فقط، ولا يغيّر كلمة مرور أو دخول البورد الأساسي.</p></div>'+
+ '<div id="mvApp" class="hidden"><div id="mvAdminSettings" class="mv-section hidden"><h3>إعداد دخول الموظفين</h3><div class="mv-form-grid"><select id="mvPinStaff"></select><input id="mvNewPin" inputmode="numeric" maxlength="12" placeholder="رمز جديد من 4 إلى 12 رقمًا"></div><button id="mvSavePin">حفظ رمز الدخول</button></div>'+
+ '<div id="mvStats" class="mv-stats"></div><div class="mv-section"><h3>إضافة تاجر جديد</h3><div class="mv-form-grid"><input id="mvMerchantName" placeholder="اسم التاجر *"><input id="mvPhone" placeholder="رقم الهاتف"><input id="mvArea" placeholder="المنطقة"><input id="mvAddress" placeholder="العنوان"><textarea id="mvNotes" rows="2" placeholder="ملاحظات مختصرة"></textarea><select id="mvOwner"></select></div><button id="mvAddMerchant">حفظ التاجر</button></div>'+
+ '<div class="mv-section"><div class="row"><h3>قائمة التجار</h3><div class="mv-inline"><button id="mvExportMerchants" class="secondary">تصدير التجار CSV</button><button id="mvExportVisits" class="secondary">تصدير الزيارات CSV</button><button id="mvLogout" class="secondary">خروج</button></div></div><div class="mv-table-wrap" id="mvMerchantTable"></div></div>'+
+ '<div class="mv-section"><h3>سجل الزيارات</h3><div class="mv-table-wrap" id="mvVisitTable"></div></div></div>';
+ workspace.append(merchantPanel);
+
  if(adminPanel)workspace.append(adminPanel);
  content.append(welcome,stats,workspace);shell.append(side,content);header.after(shell);main.remove();
  side.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;side.querySelectorAll('.pro-nav').forEach(x=>x.classList.toggle('active',x===b));if(b.dataset.go==='targets'){const panel=$('adminTargetsPanel'),toggle=$('adminTargetsToggle');if(panel?.classList.contains('hidden')){panel.classList.remove('hidden');if(toggle)toggle.textContent='إخفاء لوحة التارجت';loadTargets();} $('adminTargets')?.scrollIntoView({behavior:'smooth',block:'start'});return;}const target=b.dataset.go==='top'?welcome:$(b.dataset.go);target?.scrollIntoView({behavior:'smooth',block:'start'});if(b.dataset.go==='admin'&&!admin&&!adminOpen){adminOpen=true;$('admin').classList.remove('hidden');$('adminToggle').textContent='إخفاء الدخول';}});
@@ -346,7 +376,9 @@ $('requestInterviewApproval').textContent=s.myApproval?.status==='pending'?'طل
 $('approvalPending').innerHTML=(s.approvalPending||[]).map(p=>'<div class="row"><span>'+escapeHtml(p.name)+' — '+escapeHtml(p.note||'طلب اعتماد استلام العميل')+'</span><span class="stack"><button data-approval-yes="'+p.id+'">اعتماد</button><button class="danger" data-approval-no="'+p.id+'">رفض</button></span></div>').join('')||'<p class="muted">لا توجد طلبات اعتماد معلقة</p>';
 $('adminPanel').classList.toggle('hidden',!admin);$('loginBox').classList.toggle('hidden',admin);$('admin').classList.toggle('hidden',!admin&&!adminOpen);$('adminToggle').classList.remove('hidden');
 $('adminToggle').textContent=s.session?.role==='employee'?'دوامك محفوظ لمنتصف الليل':admin?'لوحة الأدمن':adminOpen?'إخفاء الدخول':'دخول الأدمن';
-document.querySelector('.pro-sidebar')?.classList.toggle('hidden',s.session?.role==='employee');
+document.querySelector('.pro-sidebar')?.classList.toggle('hidden',false);
+document.querySelectorAll('.pro-nav[data-admin-only]').forEach(b=>b.classList.toggle('hidden',s.session?.role==='employee'));
+
 document.querySelector('.pro-activity')?.classList.toggle('hidden',s.session?.role==='employee');
 $('pending').innerHTML=(s.pending||[]).map(p=>'<div class="row"><span>'+escapeHtml(p.name)+'</span><span class="stack"><button data-approve="'+p.id+'">موافقة</button><button class="danger" data-reject="'+p.id+'">رفض</button></span></div>').join('')||'<p class="muted">مفيش طلبات معلقة</p>';
 const mine=s.myRequest;$('employeeStatus').textContent=mine?(mine.status==='pending'?'طلبك عند الأدمن، استنى الموافقة.':s.current?.employee_id===mine.employee_id?'دورك شغال.':'تمت الموافقة؛ تابع الدور.'):'اختار اسمك واطلب الدور.';
@@ -459,6 +491,38 @@ $('win').onclick=()=>finish('success');$('loss').onclick=()=>finish('failed');
 async function finish(result){try{await api('/api/employee/finish',{result});notice(result==='success'?'مبروك الصفقة! شغل ممتاز يا بطل 🥳':'ولا يهمك، كل عميل فرصة جديدة.. شد حيلك 💪');await refresh()}catch(e){notice(e.message)}}
 // Use native click bubbling so direct button handlers and delegated admin actions run exactly once.
 async function bootApp(){await refresh();timer=setInterval(()=>{if(!document.hidden)refresh()},5000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})}
+
+let merchantSnapshot=null,merchantStaffList=[];
+async function loadMerchantVisits(){
+ try{
+  const list=await api('/api/merchant-visits/staff-list');merchantStaffList=list.staff||[];
+  const fill=(id,first)=>{const el=$(id);if(!el)return;const keep=el.value;el.innerHTML=first+merchantStaffList.map(s=>'<option value="'+s.id+'">'+escapeHtml(s.display_name)+'</option>').join('');if(keep)el.value=keep};
+  fill('mvLoginName','<option value="">اختار اسمك</option>');fill('mvPinStaff','');fill('mvOwner','');
+  const data=await api('/api/merchant-visits/bootstrap');merchantSnapshot=data;
+  $('mvLoginBox').classList.add('hidden');$('mvApp').classList.remove('hidden');$('mvAdminSettings').classList.toggle('hidden',!data.isAdmin);
+  $('mvStats').innerHTML=[['التجار',data.merchants.length],['زيارات منفذة',(data.visits||[]).filter(v=>v.status==='completed').length],['لم تتم',(data.visits||[]).filter(v=>v.status==='not_done').length],['مجدولة',(data.visits||[]).filter(v=>v.status==='scheduled').length]].map(x=>'<div class="mv-stat"><b>'+x[1]+'</b><small>'+x[0]+'</small></div>').join('');
+  $('mvOwner').disabled=!data.isAdmin;$('mvOwner').classList.toggle('hidden',!data.isAdmin);
+  $('mvMerchantTable').innerHTML='<table class="mv-table"><thead><tr><th>التاجر</th><th>الهاتف</th><th>المنطقة</th><th>المسؤول</th><th>الإجراء</th></tr></thead><tbody>'+(data.merchants||[]).map(m=>'<tr><td>'+escapeHtml(m.name)+'</td><td>'+escapeHtml(m.phone||'—')+'</td><td>'+escapeHtml(m.area||'—')+'</td><td>'+(data.isAdmin?'<select data-mv-transfer="'+m.id+'">'+merchantStaffList.map(s=>'<option value="'+s.id+'" '+(Number(s.id)===Number(m.assigned_staff_id)?'selected':'')+'>'+escapeHtml(s.display_name)+'</option>').join('')+'</select>':escapeHtml(m.staff_name||''))+'</td><td><button class="secondary" data-mv-visit="'+m.id+'">تسجيل زيارة</button></td></tr>').join('')+'</tbody></table>'||'<p class="mv-muted">لا يوجد تجار حتى الآن.</p>';
+  $('mvVisitTable').innerHTML='<table class="mv-table"><thead><tr><th>التاجر</th><th>الموظف</th><th>الحالة</th><th>التاريخ</th><th>النتيجة / الملاحظات</th></tr></thead><tbody>'+(data.visits||[]).map(v=>'<tr><td>'+escapeHtml(v.merchant_name)+'</td><td>'+escapeHtml(v.performed_by)+'</td><td>'+({completed:'تمت',not_done:'لم تتم',scheduled:'مجدولة',cancelled:'ملغاة'}[v.status]||v.status)+'</td><td>'+escapeHtml(v.visited_at||v.scheduled_for||v.created_at||'')+'</td><td>'+escapeHtml(v.result||v.notes||'—')+'</td></tr>').join('')+'</tbody></table>';
+ }catch(e){$('mvApp').classList.add('hidden');$('mvLoginBox').classList.remove('hidden');if(!String(e.message).includes('وحدة زيارات'))notice(e.message)}
+}
+function mvCsv(rows,keys){
+ const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const text=[keys.map(k=>q(k[1])).join(','),...rows.map(r=>keys.map(k=>q(r[k[0]])).join(','))].join('\r\n');
+ const a=document.createElement('a'),url=URL.createObjectURL(new Blob(['\ufeff'+text],{type:'text/csv;charset=utf-8'}));a.href=url;a.download='merchant-visits-'+Date.now()+'.csv';a.click();URL.revokeObjectURL(url);
+}
+$('mvLogin').onclick=async()=>{try{await api('/api/merchant-visits/login',{name:$('mvLoginName').value,pin:$('mvLoginPin').value});$('mvLoginPin').value='';await loadMerchantVisits()}catch(e){notice(e.message)}};
+$('mvRefresh').onclick=loadMerchantVisits;
+$('mvLogout').onclick=async()=>{await api('/api/merchant-visits/logout',{});merchantSnapshot=null;$('mvApp').classList.add('hidden');$('mvLoginBox').classList.remove('hidden')};
+$('mvSavePin').onclick=async()=>{try{await api('/api/admin/merchant-visits/staff-pin',{staffId:Number($('mvPinStaff').value),pin:$('mvNewPin').value});$('mvNewPin').value='';notice('تم حفظ رمز دخول الموظف لهذه الوحدة فقط')}catch(e){notice(e.message)}};
+$('mvAddMerchant').onclick=async()=>{try{const name=$('mvMerchantName').value.trim();if(!name)throw Error('اكتب اسم التاجر');await api('/api/merchant-visits/merchant',{name,phone:$('mvPhone').value,area:$('mvArea').value,address:$('mvAddress').value,notes:$('mvNotes').value,staffId:Number($('mvOwner').value)});['mvMerchantName','mvPhone','mvArea','mvAddress','mvNotes'].forEach(id=>$(id).value='');notice('تم حفظ التاجر');await loadMerchantVisits()}catch(e){notice(e.message)}};
+$('mvExportMerchants').onclick=()=>{if(!merchantSnapshot)return;mvCsv(merchantSnapshot.merchants,[['name','اسم التاجر'],['phone','الهاتف'],['area','المنطقة'],['address','العنوان'],['staff_name','الموظف'],['status','الحالة']])};
+$('mvExportVisits').onclick=()=>{if(!merchantSnapshot)return;mvCsv(merchantSnapshot.visits,[['merchant_name','التاجر'],['performed_by','الموظف المنفذ'],['status','الحالة'],['visited_at','تاريخ التنفيذ'],['scheduled_for','موعد الزيارة'],['result','النتيجة'],['notes','الملاحظات'],['amount','القيمة'],['follow_up_at','المتابعة']])};
+document.addEventListener('click',async e=>{
+ const visit=e.target.closest('[data-mv-visit]');if(visit){const status=prompt('اكتب حالة الزيارة: completed = تمت، not_done = لم تتم، scheduled = مجدولة، cancelled = ملغاة','completed');if(!status)return;const result=prompt('النتيجة أو سبب عدم التنفيذ (اختياري)','')||'';const notes=prompt('ملاحظات إضافية','')||'';try{await api('/api/merchant-visits/visit',{merchantId:Number(visit.dataset.mvVisit),status:status.trim(),result,notes});notice('تم تسجيل الزيارة');await loadMerchantVisits()}catch(err){notice(err.message)}}
+ const transfer=e.target.closest('[data-mv-transfer]');if(transfer&&merchantSnapshot?.isAdmin){try{await api('/api/admin/merchant-visits/transfer',{merchantId:Number(transfer.dataset.mvTransfer),staffId:Number(transfer.value)});notice('تم نقل التاجر للموظف الجديد');await loadMerchantVisits()}catch(err){notice(err.message)}}
+});
+
 setupProLayout();bootApp();
 </script>
 </body></html>
