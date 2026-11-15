@@ -374,7 +374,11 @@ async function ensureInvoiceTables(db) {
     db.prepare("CREATE INDEX IF NOT EXISTS idx_invoice_status ON invoice_requests(status,created_at DESC)"),
     db.prepare("CREATE TABLE IF NOT EXISTS invoice_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, invoice_id INTEGER NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, details TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
   ]);
-  for (const sql of [\n    "ALTER TABLE invoice_requests ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'cash' CHECK(payment_method IN ('cash','visa','instapay_wallet','installments'))",\n    "ALTER TABLE invoice_requests ADD COLUMN classification TEXT",\n    "ALTER TABLE invoice_requests ADD COLUMN discount_percent REAL NOT NULL DEFAULT 0 CHECK(discount_percent>=0 AND discount_percent<=100)"\n  ]) { try { await db.prepare(sql).run(); } catch (error) { if (!String(error?.message||error).toLowerCase().includes("duplicate column")) throw error; } }
+  for (const sql of [
+    "ALTER TABLE invoice_requests ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'cash' CHECK(payment_method IN ('cash','visa','instapay_wallet','installments'))",
+    "ALTER TABLE invoice_requests ADD COLUMN classification TEXT",
+    "ALTER TABLE invoice_requests ADD COLUMN discount_percent REAL NOT NULL DEFAULT 0 CHECK(discount_percent>=0 AND discount_percent<=100)"
+  ]) { try { await db.prepare(sql).run(); } catch (error) { if (!String(error?.message||error).toLowerCase().includes("duplicate column")) throw error; } }
   invoiceTablesReady.add(db);
 }
 async function invoiceAudit(db, invoiceId, actor, action, details = "") {
@@ -391,12 +395,15 @@ function invoiceText(value, max) {
 }
 function invoiceInputValid(input) {
   const customerName=invoiceText(input.customerName,120), phone=invoiceText(input.phone,40);
-  const items=invoiceText(input.items,4000), deliveryType=input.deliveryType, paymentMethod=input.paymentMethod;\n  const classification=input.classification||"", discountPercent=input.discountPercent===""||input.discountPercent==null?0:Number(input.discountPercent);
+  const items=invoiceText(input.items,4000), deliveryType=input.deliveryType, paymentMethod=input.paymentMethod;
+  const classification=input.classification||"", discountPercent=input.discountPercent===""||input.discountPercent==null?0:Number(input.discountPercent);
   const deliveryDetails=invoiceText(input.deliveryDetails,1000), notes=invoiceText(input.notes,2000);
   const price=Number(input.price);
   if(!customerName || !phone) return {error:"اكتب اسم العميل ورقم التليفون."};
   if(!/^[0-9٠-٩+()\-\s]{7,40}$/.test(phone)) return {error:"رقم التليفون غير صحيح."};
-  if(!["branch","shipping"].includes(deliveryType)) return {error:"اختار طريقة التسليم."};\n  if(classification && !["consumer","commercial"].includes(classification)) return {error:"التصنيف غير صحيح."};\n  if(!Number.isFinite(discountPercent)||discountPercent<0||discountPercent>100) return {error:"الخصم يجب أن يكون من 0 إلى 100%."};
+  if(!["branch","shipping"].includes(deliveryType)) return {error:"اختار طريقة التسليم."};
+  if(classification && !["consumer","commercial"].includes(classification)) return {error:"التصنيف غير صحيح."};
+  if(!Number.isFinite(discountPercent)||discountPercent<0||discountPercent>100) return {error:"الخصم يجب أن يكون من 0 إلى 100%."};
    if(!["cash","visa","instapay_wallet","installments"].includes(paymentMethod)) return {error:"اختار طريقة الدفع."};
   if(!Number.isFinite(price) || price<0 || price>100000000) return {error:"اكتب سعرًا صحيحًا بالجنيه المصري."};
   return {customerName,phone,items,deliveryType,deliveryDetails,paymentMethod,classification:classification||null,discountPercent,price,notes};
