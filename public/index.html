@@ -492,7 +492,7 @@ async function finish(result){try{await api('/api/employee/finish',{result});not
 // Use native click bubbling so direct button handlers and delegated admin actions run exactly once.
 async function bootApp(){await refresh();timer=setInterval(()=>{if(!document.hidden)refresh()},5000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})}
 
-let merchantSnapshot=null,merchantStaffList=[];
+setupProLayout();\nlet merchantSnapshot=null,merchantStaffList=[];
 async function loadMerchantVisits(){
  try{
   const list=await api('/api/merchant-visits/staff-list');merchantStaffList=list.staff||[];
@@ -523,6 +523,6 @@ document.addEventListener('click',async e=>{
  const transfer=e.target.closest('[data-mv-transfer]');if(transfer&&merchantSnapshot?.isAdmin){try{await api('/api/admin/merchant-visits/transfer',{merchantId:Number(transfer.dataset.mvTransfer),staffId:Number(transfer.value)});notice('تم نقل التاجر للموظف الجديد');await loadMerchantVisits()}catch(err){notice(err.message)}}
 });
 
-setupProLayout();bootApp();
+bootApp();
 </script>
 </body></html>
