@@ -331,7 +331,7 @@ async function getPushConfig(db, secret) {
   const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:fromBase64url(row.iv)},key,fromBase64url(row.private_key_cipher));
   return {publicKey:row.public_key,privateKey:new TextDecoder().decode(plain),subject:"https://naguib-selim-turn-dashboard.ahmed-mans-700005.workers.dev"};
 }
-async function pushToRecipient(db, env, role, employeeId, title, message, tag) {
+async function pushToRecipient(db, env, role, employeeId, title, message, tag, targetUrl="/") {
   try {
     await ensurePushTables(db);
     const rows=role==="admin"
@@ -342,7 +342,7 @@ async function pushToRecipient(db, env, role, employeeId, title, message, tag) {
     await Promise.all(rows.results.map(async row=>{
       try {
         const subscription=JSON.parse(row.subscription_json);
-        const sent=await sendPushNotification(subscription,{title,body:message,icon:"/app-icon.svg",badge:"/app-icon.svg",tag:tag||"naguib-selim",data:{url:"/"}},vapid,{ttl:86400,urgency:"high"});
+        const sent=await sendPushNotification(subscription,{title,body:message,icon:"/app-icon.svg",badge:"/app-icon.svg",tag:tag||"naguib-selim",data:{url:targetUrl||"/"}},vapid,{ttl:86400,urgency:"high"});
         if(sent===false) await db.prepare("DELETE FROM push_subscriptions WHERE endpoint=?").bind(row.endpoint).run();
       } catch(error) {
         if(error?.statusCode===404||error?.statusCode===410) await db.prepare("DELETE FROM push_subscriptions WHERE endpoint=?").bind(row.endpoint).run();
@@ -446,7 +446,7 @@ async function handleApi(request, env) {
   }
   const adminOnly = () => session?.role === "admin";
   const employeeOnly = () => session?.role === "employee";
-  if (path.startsWith("/api/chat/")) return await handleChatApi(request,env,session,(role,employeeId,title,message,tag)=>pushToRecipient(env.DB,env,role,employeeId,title,message,tag));
+  if (path.startsWith("/api/chat/")) return await handleChatApi(request,env,session,(role,employeeId,title,message,tag,targetUrl)=>pushToRecipient(env.DB,env,role,employeeId,title,message,tag,targetUrl));
 
   if (request.method === "GET" && path === "/api/push/config") {
     if(!session) return json({error:"سجل الدخول أولًا"},401);
