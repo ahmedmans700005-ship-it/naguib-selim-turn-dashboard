@@ -473,8 +473,8 @@ async function handleApi(request, env) {
     const x=await body(request),name=String(x.name||"").trim(),phone=String(x.phone||"").trim(),owner=madmin?Number(x.staffId):mstaff.id;
     if(name.length<2||name.length>160)return json({error:"اكتب اسم التاجر"},400);
     if(!await env.DB.prepare("SELECT id FROM merchant_staff WHERE id=? AND active=1").bind(owner).first())return json({error:"اختار الموظف المسؤول"},400);
-    const digits=phone.replace(/[^0-9]/g,"");
-    if(digits.length>=7){const dup=await env.DB.prepare("SELECT id,name FROM merchants WHERE phone=? AND status='active'").bind(phone).first();if(dup)return json({error:"التاجر مسجل بالفعل: "+dup.name},409);}
+    const digits=phone.replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[^0-9]/g,"");
+    if(digits.length>=7){const all=await env.DB.prepare("SELECT id,name,phone FROM merchants WHERE status='active'").all();const duplicate=(all.results||[]).find(m=>String(m.phone||"").replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[^0-9]/g,"").slice(-7)===digits.slice(-7));if(duplicate)return json({error:"التاجر موجود بالفعل باسم "+duplicate.name+" (رقم "+duplicate.id+"). راجعه بدل ما نكرر بياناته."},409);}
     const r=await env.DB.prepare("INSERT INTO merchants(name,phone,area,address,notes,assigned_staff_id) VALUES(?,?,?,?,?,?)").bind(name,phone,String(x.area||""),String(x.address||""),String(x.notes||""),owner).run();return json({ok:true,id:r.meta.last_row_id});
   }
 
@@ -508,7 +508,7 @@ async function handleApi(request, env) {
     const from=url.searchParams.get("from")||"0000-01-01",to=url.searchParams.get("to")||"9999-12-31",staffId=Number(url.searchParams.get("staffId"))||0;
     let sql="SELECT s.id AS staff_id,s.display_name,COUNT(v.id) AS total,SUM(CASE WHEN v.status='completed' THEN 1 ELSE 0 END) AS completed,SUM(CASE WHEN v.status='not_done' THEN 1 ELSE 0 END) AS not_done,SUM(CASE WHEN v.status='scheduled' THEN 1 ELSE 0 END) AS scheduled FROM merchant_staff s LEFT JOIN merchant_visits v ON v.performed_by_staff_id=s.id AND substr(COALESCE(v.visited_at,v.scheduled_for,v.created_at),1,10) BETWEEN ? AND ? LEFT JOIN merchants m ON m.id=v.merchant_id";
     const binds=[from,to];let filter=" WHERE s.active=1";
-    if(mstaff){filter+=" AND s.id=? AND m.assigned_staff_id=?";binds.push(mstaff.id,mstaff.id)}
+    if(mstaff){sql+=" AND m.assigned_staff_id=?";binds.push(mstaff.id);filter+=" AND s.id=?";binds.push(mstaff.id)}
     else if(staffId){filter+=" AND s.id=?";binds.push(staffId)}
     sql+=filter+" GROUP BY s.id,s.display_name ORDER BY s.display_name";
     const rows=await env.DB.prepare(sql).bind(...binds).all();return json({from,to,rows:rows.results||[]});
