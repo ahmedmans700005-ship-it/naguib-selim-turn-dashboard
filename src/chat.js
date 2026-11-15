@@ -30,7 +30,7 @@ export async function handleChatApi(request,env,session){
    FROM chat_rooms r JOIN chat_members cm ON cm.room_id=r.id AND cm.member_key=?
    WHERE (?=1 OR r.status='active') ORDER BY COALESCE(last_at,r.created_at) DESC LIMIT 100`).bind(me,me,me,isAdmin?1:0).all();
   const unread=(rows.results||[]).reduce((n,r)=>n+Number(r.unread_count||0),0);
-  return json({rooms:rows.results||[],unread,blocked:await blocked(db,session)});
+  const employees=await db.prepare("SELECT id,name,EXISTS(SELECT 1 FROM chat_blocks b WHERE b.employee_id=employees.id) AS blocked FROM employees WHERE active=1 AND frozen=0 ORDER BY name").all();\n  return json({rooms:rows.results||[],unread,blocked:await blocked(db,session),employees:employees.results||[]});
  }
  if(request.method==="GET"&&path==="/api/chat/messages"){
   const id=Number(url.searchParams.get("room"));
