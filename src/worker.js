@@ -3,7 +3,7 @@ import { generateVapidKeys } from "@mmmike/web-push/vapid";
 import { sendPushNotification, isPushServiceEndpoint } from "@mmmike/web-push/send";
 const DEFAULT_EMPLOYEES = ["عبدالرحمن", "إبراهيم", "أحمد", "عبدالله", "محمد"];
 const TAREK_PIN_SALT = "59c632166f9a990524eaca86a1c21866";
-const TAREK_PIN_HASH = "d32b742212c841abcaa5a02f286fbf88ead5000b75a9ec47264fb1fa3b011680";
+const TAREK_PIN_HASH = "cc9ca628cc02028c7581cb8ea50f052edce6e59b782bef6e6bc18bd87906ff64";
 async function tarekPinDigest(pin) {
   const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(pin),"PBKDF2",false,["deriveBits"]);
   const bits=await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:new TextEncoder().encode(TAREK_PIN_SALT),iterations:210000},key,256);
