@@ -552,7 +552,7 @@ async function handleApi(request, env) {
   if(request.method==="GET"&&path==="/api/merchant-visits/report"){
     if(!madmin&&!mstaff)return json({error:"سجل دخولك أولًا"},401);
     const from=url.searchParams.get("from")||"0000-01-01",to=url.searchParams.get("to")||"9999-12-31",staffId=Number(url.searchParams.get("staffId"))||0;
-    let sql="SELECT s.id AS staff_id,s.display_name,COUNT(v.id) AS total,SUM(CASE WHEN v.status='completed' THEN 1 ELSE 0 END) AS completed,SUM(CASE WHEN v.status='not_done' THEN 1 ELSE 0 END) AS not_done,SUM(CASE WHEN v.status='scheduled' THEN 1 ELSE 0 END) AS scheduled FROM merchant_staff s LEFT JOIN merchant_visits v ON v.performed_by_staff_id=s.id AND substr(COALESCE(v.visited_at,v.scheduled_for,v.created_at),1,10) BETWEEN ? AND ? LEFT JOIN merchants m ON m.id=v.merchant_id";
+    let sql="SELECT s.id AS staff_id,s.display_name,COUNT(v.id) AS total,SUM(CASE WHEN v.status='completed' THEN 1 ELSE 0 END) AS completed,SUM(CASE WHEN v.status='not_done' THEN 1 ELSE 0 END) AS not_done,SUM(CASE WHEN v.status='scheduled' THEN 1 ELSE 0 END) AS scheduled,SUM(CASE WHEN v.status='cancelled' THEN 1 ELSE 0 END) AS cancelled FROM merchant_staff s LEFT JOIN merchant_visits v ON v.performed_by_staff_id=s.id AND substr(COALESCE(v.visited_at,v.scheduled_for,v.created_at),1,10) BETWEEN ? AND ? LEFT JOIN merchants m ON m.id=v.merchant_id";
     const binds=[from,to];let filter=" WHERE s.active=1";
     if(mstaff){sql+=" AND m.assigned_staff_id=?";binds.push(mstaff.id);filter+=" AND s.id=?";binds.push(mstaff.id)}
     else if(staffId){filter+=" AND s.id=?";binds.push(staffId)}
