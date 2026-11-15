@@ -436,7 +436,8 @@ async function handleApi(request, env) {
     return json({error:"انتهت جلسة الدخول. سجّل الدخول من جديد لحماية حسابك."},401);
   }
 
-  const isMerchantPath=path.startsWith("/api/merchant-visits")||path.startsWith("/api/admin/merchant-visits");\n  if(isMerchantPath)await ensureMerchantTables(env.DB);
+  const isMerchantPath=path.startsWith("/api/merchant-visits")||path.startsWith("/api/admin/merchant-visits");
+  if(isMerchantPath)await ensureMerchantTables(env.DB);
   if(request.method==="GET"&&path==="/api/merchant-visits/staff-list"){
     const r=await env.DB.prepare("SELECT id,display_name FROM merchant_staff WHERE active=1 ORDER BY id").all();return json({staff:r.results||[]});
   }
