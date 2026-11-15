@@ -386,7 +386,7 @@ let invoiceAdminView='pending', invoiceRows=[], invoiceEditId=null, invoiceLoadi
 const invoiceStatusLabel={pending:'بانتظار اعتماد السعر',price_approved:'السعر معتمد — جاهز للإصدار',issued:'تم إصدار الفاتورة',deleted:'محذوف'};
 function invoiceMoney(n){return new Intl.NumberFormat('ar-EG',{minimumFractionDigits:0,maximumFractionDigits:2}).format(Number(n)||0)+' جنيه'}
 function invoiceFields(prefix,row={}){
- const branch=row.delivery_type==='branch';
+ const branch=!row.delivery_type||row.delivery_type==='branch';
  return '<div class="invoice-form-grid">'+
  '<div class="field"><label>اسم العميل</label><input name="customerName" maxlength="120" required value="'+escapeHtml(row.customer_name||'')+'" placeholder="اسم العميل"></div>'+
  '<div class="field"><label>رقم التليفون</label><input name="phone" maxlength="40" required value="'+escapeHtml(row.phone||'')+'" inputmode="tel" placeholder="01xxxxxxxxx"></div>'+
