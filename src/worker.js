@@ -962,9 +962,13 @@ async function handleApi(request, env) {
       return json({ok:true,message:"تم مسح أرشيف التجارب وتصفير العدادات"});
     }
     if (path === "/api/admin/reset-turns") {
-      if (input.employeeId) {
-        await env.DB.prepare("UPDATE employees SET turns=0 WHERE id=?").bind(Number(input.employeeId)).run();
-        await audit(env.DB, "admin", "reset_employee_turns", input.employeeId);
+      if (input.employeeId !== undefined && input.employeeId !== null && input.employeeId !== "") {
+        const employeeId=Number(input.employeeId);
+        if(!Number.isSafeInteger(employeeId)||employeeId<1)return json({error:"رقم الموظف غير صحيح"},400);
+        const employee=await env.DB.prepare("SELECT id FROM employees WHERE id=?").bind(employeeId).first();
+        if(!employee)return json({error:"الموظف غير موجود؛ حدّث الصفحة"},404);
+        await env.DB.prepare("UPDATE employees SET turns=0 WHERE id=?").bind(employeeId).run();
+        await audit(env.DB, "admin", "reset_employee_turns", employeeId);
       } else {
         await env.DB.prepare("UPDATE employees SET turns=0").run();
         await audit(env.DB, "admin", "reset_turns");
