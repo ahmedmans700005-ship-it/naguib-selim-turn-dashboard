@@ -264,7 +264,7 @@ button.danger{background:linear-gradient(110deg,#d93e50,#ef6470);color:#fff;box-
 .mv-muted{color:#6c7d92;font-size:12px}
 @media(max-width:700px){.mv-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.mv-form-grid,.mv-toolbar{grid-template-columns:1fr}#merchantVisitsPanel{padding:12px}}
 
-</style>
+\n/* Merchant visits is a dedicated dashboard workspace, not part of turn distribution. */\n.pro-shell.merchant-mode .pro-main>.pro-welcome,.pro-shell.merchant-mode .pro-main>.pro-stats{display:none!important}\n.pro-shell.merchant-mode .pro-workspace>*:not(#merchantVisitsPanel){display:none!important}\n</style>
 </head>
 <body>
 <header><div><h1>نجيب سليم</h1><p>داشبورد توزيع الدور — كل واحد ياخد فرصته 👌</p></div><button id="adminToggle" class="secondary">دخول الأدمن</button></header>
@@ -311,7 +311,7 @@ function setupProLayout(){
  if(employees)workspace.append(employees);
  const activity=document.createElement('section');activity.className='card pro-activity';activity.innerHTML='<h2>⚡ آخر التحديثات</h2><div class="muted">يتم تحديث بيانات الدور والموظفين تلقائيًا كل عدة ثوانٍ.</div><div class="row"><span>حالة النظام</span><b style="color:#15945c">● متصل</b></div><div class="row"><span>تحديث البيانات</span><b>تلقائي</b></div>';workspace.append(activity);
 
- const merchantPanel=document.createElement('section');merchantPanel.className='card';merchantPanel.id='merchantVisitsPanel';
+ const merchantPanel=document.createElement('section');merchantPanel.className='card hidden';merchantPanel.id='merchantVisitsPanel';
  merchantPanel.innerHTML='<div class="row"><div><h2>📍 زيارات التجار</h2><p class="mv-muted">متابعة التجار والزيارات في مساحة مستقلة عن نظام الأدوار.</p></div><button id="mvRefresh" class="secondary">تحديث</button></div>'+
  '<div id="mvLoginBox" class="mv-section"><h3>دخول وحدة زيارات التجار</h3><div class="mv-form-grid"><select id="mvLoginName"><option value="">اختار اسمك</option></select><input id="mvLoginPin" type="password" inputmode="numeric" placeholder="رمز الدخول الخاص بك"></div><button id="mvLogin" type="button">دخول</button><p class="mv-muted">رمز الدخول يحدده الأدمن لهذه الوحدة فقط، ولا يغيّر كلمة مرور أو دخول البورد الأساسي.</p></div>'+
  '<div id="mvApp" class="hidden"><div id="mvAdminSettings" class="mv-section hidden"><h3>إعداد دخول الموظفين وربطهم بالبورد</h3><div id="mvStaffMapping" class="mv-muted"></div><div class="mv-form-grid"><select id="mvPinStaff"></select><input id="mvNewPin" inputmode="numeric" maxlength="12" placeholder="رمز جديد من 4 إلى 12 رقمًا"></div><button id="mvSavePin">حفظ رمز الدخول</button></div>'+
@@ -328,7 +328,7 @@ function setupProLayout(){
 
  if(adminPanel)workspace.append(adminPanel);
  content.append(welcome,stats,workspace);shell.append(side,content);header.after(shell);main.remove();
- side.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;side.querySelectorAll('.pro-nav').forEach(x=>x.classList.toggle('active',x===b));if(b.dataset.go==='merchantVisitsPanel')loadMerchantVisits();if(b.dataset.go==='targets'){const panel=$('adminTargetsPanel'),toggle=$('adminTargetsToggle');if(panel?.classList.contains('hidden')){panel.classList.remove('hidden');if(toggle)toggle.textContent='إخفاء لوحة التارجت';loadTargets();} $('adminTargets')?.scrollIntoView({behavior:'smooth',block:'start'});return;}const target=b.dataset.go==='top'?welcome:$(b.dataset.go);target?.scrollIntoView({behavior:'smooth',block:'start'});if(b.dataset.go==='admin'&&!admin&&!adminOpen){adminOpen=true;$('admin').classList.remove('hidden');$('adminToggle').textContent='إخفاء الدخول';}});
+ side.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;side.querySelectorAll('.pro-nav').forEach(x=>x.classList.toggle('active',x===b));const merchantMode=b.dataset.go==='merchantVisitsPanel';shell.classList.toggle('merchant-mode',merchantMode);merchantPanel.classList.toggle('hidden',!merchantMode);if(merchantMode){loadMerchantVisits();merchantPanel.scrollIntoView({behavior:'smooth',block:'start'});return;}if(b.dataset.go==='targets'){const panel=$('adminTargetsPanel'),toggle=$('adminTargetsToggle');if(panel?.classList.contains('hidden')){panel.classList.remove('hidden');if(toggle)toggle.textContent='إخفاء لوحة التارجت';loadTargets();} $('adminTargets')?.scrollIntoView({behavior:'smooth',block:'start'});return;}const target=b.dataset.go==='top'?welcome:$(b.dataset.go);target?.scrollIntoView({behavior:'smooth',block:'start'});if(b.dataset.go==='admin'&&!admin&&!adminOpen){adminOpen=true;$('admin').classList.remove('hidden');$('adminToggle').textContent='إخفاء الدخول';}});
  $('proDate').textContent=new Intl.DateTimeFormat('ar-EG',{weekday:'long',day:'numeric',month:'long'}).format(new Date());
 }
 function updateProStats(s){
