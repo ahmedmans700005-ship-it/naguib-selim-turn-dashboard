@@ -122,7 +122,9 @@ async function ensureMerchantTables(db){
   db.prepare("CREATE TABLE IF NOT EXISTS merchant_login_attempts(id INTEGER PRIMARY KEY AUTOINCREMENT,ip_hash TEXT NOT NULL,attempted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
   db.prepare("CREATE INDEX IF NOT EXISTS idx_merchant_login_attempts ON merchant_login_attempts(ip_hash,attempted_at)"),
   db.prepare("CREATE INDEX IF NOT EXISTS idx_merchants_staff ON merchants(assigned_staff_id,status)"),
-  db.prepare("CREATE INDEX IF NOT EXISTS idx_merchant_visits_merchant ON merchant_visits(merchant_id,created_at DESC)")
+  db.prepare("CREATE INDEX IF NOT EXISTS idx_merchant_visits_merchant ON merchant_visits(merchant_id,created_at DESC)"),
+  db.prepare("CREATE INDEX IF NOT EXISTS idx_merchant_visits_staff ON merchant_visits(performed_by_staff_id,created_at DESC)"),
+  db.prepare("CREATE INDEX IF NOT EXISTS idx_merchant_transfer_merchant ON merchant_transfer_log(merchant_id,created_at DESC)")
  ]);
  const employees=await db.prepare("SELECT id,name FROM employees").all(), ids=new Map((employees.results||[]).map(e=>[targetName(e.name),e.id]));
  for(const name of MERCHANT_NAMES)await db.prepare("INSERT INTO merchant_staff(display_name,normalized_name,employee_id) VALUES(?,?,?) ON CONFLICT(normalized_name) DO UPDATE SET employee_id=COALESCE(excluded.employee_id,merchant_staff.employee_id),active=1").bind(name,targetName(name),ids.get(targetName(name))||null).run();
