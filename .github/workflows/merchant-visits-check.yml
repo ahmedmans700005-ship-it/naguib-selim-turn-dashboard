@@ -3,6 +3,9 @@ on:
   push:
     branches:
       - "feature/merchant-visits"
+  pull_request:
+    branches:
+      - main
 jobs:
   syntax:
     runs-on: ubuntu-latest
