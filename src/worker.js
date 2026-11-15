@@ -473,6 +473,43 @@ async function handleApi(request, env) {
     if(digits.length>=7){const dup=await env.DB.prepare("SELECT id,name FROM merchants WHERE phone=? AND status='active'").bind(phone).first();if(dup)return json({error:"التاجر مسجل بالفعل: "+dup.name},409);}
     const r=await env.DB.prepare("INSERT INTO merchants(name,phone,area,address,notes,assigned_staff_id) VALUES(?,?,?,?,?,?)").bind(name,phone,String(x.area||""),String(x.address||""),String(x.notes||""),owner).run();return json({ok:true,id:r.meta.last_row_id});
   }
+
+  if(request.method==="POST"&&path==="/api/admin/merchant-visits/import"){
+    if(!madmin)return json({error:"الاستيراد للأدمن فقط"},401);
+    const x=await body(request),rows=Array.isArray(x.rows)?x.rows.slice(0,1500):[];
+    if(!rows.length)return json({error:"لا توجد صفوف للاستيراد"},400);
+    const staffRows=await env.DB.prepare("SELECT id,display_name,normalized_name FROM merchant_staff WHERE active=1").all();
+    const staffByName=new Map((staffRows.results||[]).map(s=>[s.normalized_name,s.id]));
+    const existing=await env.DB.prepare("SELECT id,phone FROM merchants WHERE status='active'").all();
+    const phones=new Set((existing.results||[]).map(m=>String(m.phone||"").replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/\\D/g,"").slice(-7)).filter(x=>x.length>=7));
+    let imported=0,skipped=0;const errors=[];
+    for(let i=0;i<rows.length;i++){
+      const row=rows[i],name=String(row.name||"").trim(),phone=String(row.phone||"").trim(),digits=phone.replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/\\D/g,"").slice(-7);
+      const staffId=Number(row.staffId)||staffByName.get(targetName(row.staff||""))||Number(x.defaultStaffId);
+      if(name.length<2||!staffByName.has(targetName((staffRows.results||[]).find(s=>s.id===staffId)?.display_name||""))){skipped++;errors.push({row:i+1,error:"اسم التاجر أو الموظف المسؤول غير صحيح"});continue;}
+      if(digits.length>=7&&phones.has(digits)){skipped++;errors.push({row:i+1,error:"رقم الهاتف مكرر"});continue;}
+      await env.DB.prepare("INSERT INTO merchants(name,phone,area,address,notes,assigned_staff_id) VALUES(?,?,?,?,?,?)").bind(name,phone,String(row.area||"").slice(0,120),String(row.address||"").slice(0,300),String(row.notes||"").slice(0,1000),staffId).run();
+      if(digits.length>=7)phones.add(digits);imported++;
+    }
+    await audit(env.DB,"admin","merchant_import",imported+" imported, "+skipped+" skipped");
+    return json({ok:true,imported,skipped,errors});
+  }
+  if(request.method==="POST"&&path==="/api/admin/merchant-visits/archive"){
+    if(!madmin)return json({error:"الأرشفة للأدمن فقط"},401);
+    const x=await body(request),id=Number(x.merchantId),r=await env.DB.prepare("UPDATE merchants SET status='archived',updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='active'").bind(id).run();
+    if(!r.meta.changes)return json({error:"التاجر غير موجود"},404);await audit(env.DB,"admin","merchant_archived",id);return json({ok:true});
+  }
+  if(request.method==="GET"&&path==="/api/merchant-visits/report"){
+    if(!madmin&&!mstaff)return json({error:"سجل دخولك أولًا"},401);
+    const from=url.searchParams.get("from")||"0000-01-01",to=url.searchParams.get("to")||"9999-12-31",staffId=Number(url.searchParams.get("staffId"))||0;
+    let sql="SELECT s.id AS staff_id,s.display_name,COUNT(v.id) AS total,SUM(CASE WHEN v.status='completed' THEN 1 ELSE 0 END) AS completed,SUM(CASE WHEN v.status='not_done' THEN 1 ELSE 0 END) AS not_done,SUM(CASE WHEN v.status='scheduled' THEN 1 ELSE 0 END) AS scheduled FROM merchant_staff s LEFT JOIN merchant_visits v ON v.performed_by_staff_id=s.id AND substr(COALESCE(v.visited_at,v.scheduled_for,v.created_at),1,10) BETWEEN ? AND ? LEFT JOIN merchants m ON m.id=v.merchant_id";
+    const binds=[from,to];
+    if(mstaff){sql+=" AND m.assigned_staff_id=?";binds.push(mstaff.id)}
+    else if(staffId){sql+=" AND v.performed_by_staff_id=?";binds.push(staffId)}
+    sql+=" WHERE s.active=1 GROUP BY s.id,s.display_name ORDER BY s.display_name";
+    const rows=await env.DB.prepare(sql).bind(...binds).all();return json({from,to,rows:rows.results||[]});
+  }
+
   if(request.method==="POST"&&path==="/api/merchant-visits/visit"){
     if(!madmin&&!mstaff)return json({error:"سجل دخولك أولًا"},401);
     const x=await body(request),mid=Number(x.merchantId),status=String(x.status||"");
