@@ -120,7 +120,10 @@ async function ensureMerchantTables(db){
   db.prepare("CREATE TABLE IF NOT EXISTS merchant_visits(id INTEGER PRIMARY KEY AUTOINCREMENT,merchant_id INTEGER NOT NULL REFERENCES merchants(id),performed_by_staff_id INTEGER NOT NULL REFERENCES merchant_staff(id),status TEXT NOT NULL CHECK(status IN ('completed','not_done','scheduled','cancelled')),scheduled_for TEXT,visited_at TEXT,result TEXT,notes TEXT,amount REAL CHECK (amount IS NULL OR amount>=0),follow_up_at TEXT,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
   db.prepare("CREATE TABLE IF NOT EXISTS merchant_transfer_log(id INTEGER PRIMARY KEY AUTOINCREMENT,merchant_id INTEGER NOT NULL REFERENCES merchants(id),from_staff_id INTEGER REFERENCES merchant_staff(id),to_staff_id INTEGER NOT NULL REFERENCES merchant_staff(id),actor TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
   db.prepare("CREATE TABLE IF NOT EXISTS merchant_login_attempts(id INTEGER PRIMARY KEY AUTOINCREMENT,ip_hash TEXT NOT NULL,attempted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
+  db.prepare("CREATE TABLE IF NOT EXISTS merchant_audit_log(id INTEGER PRIMARY KEY AUTOINCREMENT,actor TEXT NOT NULL,action TEXT NOT NULL,details TEXT,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
+  db.prepare("CREATE TABLE IF NOT EXISTS merchant_notifications(id INTEGER PRIMARY KEY AUTOINCREMENT,recipient_role TEXT NOT NULL DEFAULT 'admin',message TEXT NOT NULL,read_at TEXT,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
   db.prepare("CREATE INDEX IF NOT EXISTS idx_merchant_login_attempts ON merchant_login_attempts(ip_hash,attempted_at)"),
+  db.prepare("CREATE INDEX IF NOT EXISTS idx_merchant_notifications_unread ON merchant_notifications(recipient_role,read_at,created_at DESC)"),
   db.prepare("CREATE INDEX IF NOT EXISTS idx_merchants_staff ON merchants(assigned_staff_id,status)"),
   db.prepare("CREATE INDEX IF NOT EXISTS idx_merchant_visits_merchant ON merchant_visits(merchant_id,created_at DESC)"),
   db.prepare("CREATE INDEX IF NOT EXISTS idx_merchant_visits_staff ON merchant_visits(performed_by_staff_id,created_at DESC)"),
@@ -137,6 +140,7 @@ async function readMerchantStaff(request,secret,db){
  if(!p.exp||p.exp<Date.now()/1000)return null;
  const staff=await db.prepare("SELECT id,display_name,employee_id,session_version FROM merchant_staff WHERE id=? AND active=1").bind(p.sid).first();return staff&&Number(staff.session_version)===Number(p.sv)?{id:staff.id,display_name:staff.display_name,employee_id:staff.employee_id}:null;}catch{return null;}
 }
+async function merchantAudit(db,actor,action,details){await db.prepare("INSERT INTO merchant_audit_log(actor,action,details) VALUES(?,?,?)").bind(actor,action,String(details??"").slice(0,2000)).run();}
 async function merchantLoginCookie(id,sessionVersion,secret){const b=base64url(new TextEncoder().encode(JSON.stringify({sid:id,sv:sessionVersion,exp:Math.floor(Date.now()/1000)+SESSION_SECONDS})));return b+"."+await sign(b,secret);}
 
 async function ensureEmployeeProfiles(db) {
@@ -469,7 +473,11 @@ async function handleApi(request, env) {
     if(!Number.isSafeInteger(id)||!/^[0-9]{4,12}$/.test(pin))return json({error:"اختار الموظف واكتب رمزًا من 4 إلى 12 رقمًا"},400);
     const salt=base64url(crypto.getRandomValues(new Uint8Array(16))),hash=await passwordDigest(pin,salt);
     const r=await env.DB.prepare("UPDATE merchant_staff SET pin_salt=?,pin_hash=?,session_version=session_version+1 WHERE id=? AND active=1").bind(salt,hash,id).run();
-    if(!r.meta.changes)return json({error:"الموظف غير موجود"},404);await audit(env.DB,"admin","merchant_staff_pin_updated",id);return json({ok:true});
+    if(!r.meta.changes)return json({error:"الموظف غير موجود"},404);await merchantAudit(env.DB,"admin","merchant_staff_pin_updated",id);return json({ok:true});
+  }
+  if(request.method==="POST"&&path==="/api/admin/merchant-visits/notifications/read"){
+    if(!madmin)return json({error:"الإجراء للأدمن فقط"},401);
+    await env.DB.prepare("UPDATE merchant_notifications SET read_at=CURRENT_TIMESTAMP WHERE recipient_role='admin' AND read_at IS NULL").run();return json({ok:true});
   }
   if(request.method==="GET"&&path==="/api/merchant-visits/bootstrap"){
     if(!madmin&&!mstaff)return json({error:"سجل دخولك إلى وحدة زيارات التجار"},401);
@@ -480,8 +488,10 @@ async function handleApi(request, env) {
     const totals=madmin
       ? await env.DB.prepare("SELECT COUNT(DISTINCT m.id) AS merchants,SUM(CASE WHEN v.status='completed' THEN 1 ELSE 0 END) AS completed,SUM(CASE WHEN v.status='not_done' THEN 1 ELSE 0 END) AS not_done,SUM(CASE WHEN v.status='scheduled' THEN 1 ELSE 0 END) AS scheduled,SUM(CASE WHEN v.status='cancelled' THEN 1 ELSE 0 END) AS cancelled FROM merchants m LEFT JOIN merchant_visits v ON v.merchant_id=m.id WHERE m.status='active'").first()
       : await env.DB.prepare("SELECT COUNT(DISTINCT m.id) AS merchants,SUM(CASE WHEN v.status='completed' THEN 1 ELSE 0 END) AS completed,SUM(CASE WHEN v.status='not_done' THEN 1 ELSE 0 END) AS not_done,SUM(CASE WHEN v.status='scheduled' THEN 1 ELSE 0 END) AS scheduled,SUM(CASE WHEN v.status='cancelled' THEN 1 ELSE 0 END) AS cancelled FROM merchants m LEFT JOIN merchant_visits v ON v.merchant_id=m.id AND v.performed_by_staff_id=? WHERE m.status='active' AND m.assigned_staff_id=?").bind(mstaff.id,mstaff.id).first();
+    const moduleNotifications=madmin?await env.DB.prepare("SELECT id,message,read_at,created_at FROM merchant_notifications WHERE recipient_role='admin' ORDER BY id DESC LIMIT 50").all():{results:[]};
+    const moduleAudit=madmin?await env.DB.prepare("SELECT actor,action,details,created_at FROM merchant_audit_log ORDER BY id DESC LIMIT 100").all():{results:[]};
     const transfers=madmin?await env.DB.prepare("SELECT t.*,m.name AS merchant_name,f.display_name AS from_name,to_s.display_name AS to_name FROM merchant_transfer_log t JOIN merchants m ON m.id=t.merchant_id LEFT JOIN merchant_staff f ON f.id=t.from_staff_id JOIN merchant_staff to_s ON to_s.id=t.to_staff_id ORDER BY t.id DESC LIMIT 200").all():{results:[]};
-    return json({isAdmin:madmin,me:mstaff||null,staff:staff.results||[],merchants:merchants.results||[],visits:visits.results||[],transfers:transfers.results||[],totals:totals||{}});
+    return json({isAdmin:madmin,me:mstaff||null,staff:staff.results||[],merchants:merchants.results||[],visits:visits.results||[],transfers:transfers.results||[],notifications:moduleNotifications.results||[],audit:moduleAudit.results||[],totals:totals||{}});
   }
   if(request.method==="POST"&&path==="/api/merchant-visits/merchant"){
     if(!madmin&&!mstaff)return json({error:"سجل دخولك أولًا"},401);
@@ -490,7 +500,7 @@ async function handleApi(request, env) {
     if(!await env.DB.prepare("SELECT id FROM merchant_staff WHERE id=? AND active=1").bind(owner).first())return json({error:"اختار الموظف المسؤول"},400);
     const digits=phone.replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[^0-9]/g,"");
     if(digits.length>=10){const all=await env.DB.prepare("SELECT id,name,phone FROM merchants WHERE status='active'").all();const duplicate=(all.results||[]).find(m=>String(m.phone||"").replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[^0-9]/g,"").slice(-10)===digits.slice(-10));if(duplicate)return json({error:"التاجر موجود بالفعل باسم "+duplicate.name+" (رقم "+duplicate.id+"). راجعه بدل ما نكرر بياناته."},409);}
-    const r=await env.DB.prepare("INSERT INTO merchants(name,phone,area,address,notes,assigned_staff_id) VALUES(?,?,?,?,?,?)").bind(name,phone,String(x.area||"").slice(0,120),String(x.address||"").slice(0,300),String(x.notes||"").slice(0,1000),owner).run();if(mstaff){await env.DB.prepare("INSERT INTO notifications(recipient_role,recipient_employee_id,message) VALUES('admin',NULL,?)").bind("تمت إضافة تاجر جديد بواسطة "+mstaff.display_name+": "+name).run();await pushToRecipient(env.DB,env,"admin",null,"تاجر جديد في وحدة الزيارات",mstaff.display_name+" أضاف التاجر "+name,"merchant-added");await audit(env.DB,"merchant_staff:"+mstaff.id,"merchant_created",r.meta.last_row_id+":"+name);}else await audit(env.DB,"admin","merchant_created",r.meta.last_row_id+":"+name);return json({ok:true,id:r.meta.last_row_id});
+    const r=await env.DB.prepare("INSERT INTO merchants(name,phone,area,address,notes,assigned_staff_id) VALUES(?,?,?,?,?,?)").bind(name,phone,String(x.area||"").slice(0,120),String(x.address||"").slice(0,300),String(x.notes||"").slice(0,1000),owner).run();if(mstaff){await env.DB.prepare("INSERT INTO merchant_notifications(recipient_role,message) VALUES(?,?)").bind("admin","تمت إضافة تاجر جديد بواسطة "+mstaff.display_name+": "+name).run();await merchantAudit(env.DB,"merchant_staff:"+mstaff.id,"merchant_created",r.meta.last_row_id+":"+name);}else await merchantAudit(env.DB,"admin","merchant_created",r.meta.last_row_id+":"+name);return json({ok:true,id:r.meta.last_row_id});
   }
 
   if(request.method==="POST"&&path==="/api/admin/merchant-visits/import"){
@@ -510,13 +520,13 @@ async function handleApi(request, env) {
       await env.DB.prepare("INSERT INTO merchants(name,phone,area,address,notes,assigned_staff_id) VALUES(?,?,?,?,?,?)").bind(name,phone,String(row.area||"").slice(0,120),String(row.address||"").slice(0,300),String(row.notes||"").slice(0,1000),staffId).run();
       if(digits.length>=10)phones.add(digits);imported++;
     }
-    await audit(env.DB,"admin","merchant_import",imported+" imported, "+skipped+" skipped");
+    await merchantAudit(env.DB,"admin","merchant_import",imported+" imported, "+skipped+" skipped");
     return json({ok:true,imported,skipped,errors});
   }
   if(request.method==="POST"&&path==="/api/admin/merchant-visits/archive"){
     if(!madmin)return json({error:"الأرشفة للأدمن فقط"},401);
     const x=await body(request),id=Number(x.merchantId),r=await env.DB.prepare("UPDATE merchants SET status='archived',updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='active'").bind(id).run();
-    if(!r.meta.changes)return json({error:"التاجر غير موجود"},404);await audit(env.DB,"admin","merchant_archived",id);return json({ok:true});
+    if(!r.meta.changes)return json({error:"التاجر غير موجود"},404);await merchantAudit(env.DB,"admin","merchant_archived",id);return json({ok:true});
   }
   if(request.method==="POST"&&path==="/api/admin/merchant-visits/transfer-bulk"){
     if(!madmin)return json({error:"النقل الجماعي للأدمن فقط"},401);
@@ -525,7 +535,7 @@ async function handleApi(request, env) {
     const rows=await env.DB.prepare("SELECT id,assigned_staff_id FROM merchants WHERE status='active'").all(),byId=new Map((rows.results||[]).map(m=>[Number(m.id),m.assigned_staff_id]));
     const batch=[];
     for(const id of ids){if(!byId.has(id))continue;const from=byId.get(id);if(Number(from)===to)continue;batch.push(env.DB.prepare("INSERT INTO merchant_transfer_log(merchant_id,from_staff_id,to_staff_id,actor) VALUES(?,?,?,'admin')").bind(id,from,to),env.DB.prepare("UPDATE merchants SET assigned_staff_id=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(to,id));}
-    for(let i=0;i<batch.length;i+=80)await env.DB.batch(batch.slice(i,i+80));await audit(env.DB,"admin","merchant_bulk_transfer",ids.length+" selected -> "+to);return json({ok:true,transferred:batch.length/2});
+    for(let i=0;i<batch.length;i+=80)await env.DB.batch(batch.slice(i,i+80));await merchantAudit(env.DB,"admin","merchant_bulk_transfer",ids.length+" selected -> "+to);return json({ok:true,transferred:batch.length/2});
   }
   if(request.method==="POST"&&path==="/api/admin/merchant-visits/import-visits"){
     if(!madmin)return json({error:"استيراد سجل الزيارات للأدمن فقط"},401);
@@ -552,7 +562,7 @@ async function handleApi(request, env) {
       if(duplicate){skipped++;errors.push({row:i+1,error:"الزيارة مسجلة بالفعل"});continue;}
       await env.DB.prepare("INSERT INTO merchant_visits(merchant_id,performed_by_staff_id,status,scheduled_for,visited_at,result,notes,amount,follow_up_at) VALUES(?,?,?,?,?,?,?,?,?)").bind(merchantId,staffId,status,status==="scheduled"?scheduled:null,status==="scheduled"?null:when,resultText.slice(0,300),String(row.notes||"").slice(0,2000),amountRaw,String(row.followUpAt||row.follow_up_at||"").trim()||null).run();imported++;
     }
-    await audit(env.DB,"admin","merchant_visits_import",imported+" imported, "+skipped+" skipped");
+    await merchantAudit(env.DB,"admin","merchant_visits_import",imported+" imported, "+skipped+" skipped");
     return json({ok:true,imported,skipped,errors});
   }
   if(request.method==="GET"&&path==="/api/merchant-visits/export"){
@@ -583,13 +593,13 @@ async function handleApi(request, env) {
     if(!m)return json({error:"التاجر غير موجود"},404);if(mstaff&&Number(m.assigned_staff_id)!==Number(mstaff.id))return json({error:"التاجر مش ضمن قائمتك"},403);
     if(status==="not_done"&&!String(x.result||"").trim())return json({error:"اكتب سبب عدم تنفيذ الزيارة"},400);
     const by=mstaff?.id||Number(x.performedBy||m.assigned_staff_id);
-    const amount=x.amount===""||x.amount==null?null:Number(x.amount);if(amount!==null&&(!Number.isFinite(amount)||amount<0))return json({error:"قيمة العملية غير صحيحة"},400);const r=await env.DB.prepare("INSERT INTO merchant_visits(merchant_id,performed_by_staff_id,status,scheduled_for,visited_at,result,notes,amount,follow_up_at) VALUES(?,?,?,?,?,?,?,?,?)").bind(mid,by,status,status==="scheduled"?x.scheduledFor||null:null,status==="completed"||status==="not_done"?x.visitedAt||new Date().toISOString():null,String(x.result||"").slice(0,300),String(x.notes||"").slice(0,2000),amount,x.followUpAt||null).run();await audit(env.DB,mstaff?"merchant_staff:"+mstaff.id:"admin","merchant_visit_recorded",r.meta.last_row_id+":"+status);return json({ok:true,id:r.meta.last_row_id});
+    const amount=x.amount===""||x.amount==null?null:Number(x.amount);if(amount!==null&&(!Number.isFinite(amount)||amount<0))return json({error:"قيمة العملية غير صحيحة"},400);const r=await env.DB.prepare("INSERT INTO merchant_visits(merchant_id,performed_by_staff_id,status,scheduled_for,visited_at,result,notes,amount,follow_up_at) VALUES(?,?,?,?,?,?,?,?,?)").bind(mid,by,status,status==="scheduled"?x.scheduledFor||null:null,status==="completed"||status==="not_done"?x.visitedAt||new Date().toISOString():null,String(x.result||"").slice(0,300),String(x.notes||"").slice(0,2000),amount,x.followUpAt||null).run();await merchantAudit(env.DB,mstaff?"merchant_staff:"+mstaff.id:"admin","merchant_visit_recorded",r.meta.last_row_id+":"+status);return json({ok:true,id:r.meta.last_row_id});
   }
   if(request.method==="POST"&&path==="/api/admin/merchant-visits/transfer"){
     if(!madmin)return json({error:"النقل للأدمن فقط"},401);
     const x=await body(request),mid=Number(x.merchantId),to=Number(x.staffId),m=await env.DB.prepare("SELECT assigned_staff_id FROM merchants WHERE id=? AND status='active'").bind(mid).first(),s=await env.DB.prepare("SELECT id FROM merchant_staff WHERE id=? AND active=1").bind(to).first();
     if(!m||!s)return json({error:"اختار تاجرًا وموظفًا صحيحين"},400);if(Number(m.assigned_staff_id)===to)return json({error:"التاجر بالفعل مع الموظف المختار"},409);
-    await env.DB.batch([env.DB.prepare("INSERT INTO merchant_transfer_log(merchant_id,from_staff_id,to_staff_id,actor) VALUES(?,?,?,'admin')").bind(mid,m.assigned_staff_id,to),env.DB.prepare("UPDATE merchants SET assigned_staff_id=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(to,mid)]);await audit(env.DB,"admin","merchant_transfer",mid+":"+m.assigned_staff_id+"->"+to);return json({ok:true});
+    await env.DB.batch([env.DB.prepare("INSERT INTO merchant_transfer_log(merchant_id,from_staff_id,to_staff_id,actor) VALUES(?,?,?,'admin')").bind(mid,m.assigned_staff_id,to),env.DB.prepare("UPDATE merchants SET assigned_staff_id=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(to,mid)]);await merchantAudit(env.DB,"admin","merchant_transfer",mid+":"+m.assigned_staff_id+"->"+to);return json({ok:true});
   }
 
   if (request.method === "GET" && path === "/api/state") return json(await state(env.DB, session));
