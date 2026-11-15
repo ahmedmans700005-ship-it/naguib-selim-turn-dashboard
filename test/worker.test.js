@@ -410,6 +410,25 @@ test("merchant visits has an isolated five-person roster and separate PIN sessio
   assert.deepEqual(db.raw.prepare("SELECT id,name,active,frozen,turns,sort_order FROM employees ORDER BY id").all(), before);
 });
 
+test("admin cannot record a visit for an inactive or unknown performer", async () => {
+  const { db, call } = await setup();
+  await call("/api/state");
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const staff = (await call("/api/merchant-visits/staff-list")).data.staff;
+  const merchant = await call("/api/merchant-visits/merchant", {
+    method: "POST", body: { name: "تاجر اختبار المنفذ", staffId: staff[0].id }, cookie: admin.cookie
+  });
+  await db.raw.prepare("UPDATE merchant_staff SET active=0 WHERE id=?").run(staff[1].id);
+  const inactive = await call("/api/merchant-visits/visit", {
+    method: "POST", body: { merchantId: merchant.data.id, status: "completed", performedBy: staff[1].id }, cookie: admin.cookie
+  });
+  assert.equal(inactive.response.status, 400);
+  const unknown = await call("/api/merchant-visits/visit", {
+    method: "POST", body: { merchantId: merchant.data.id, status: "completed", performedBy: 999999 }, cookie: admin.cookie
+  });
+  assert.equal(unknown.response.status, 400);
+});
+
 test("merchant transfer preserves historical visit performer and restricts staff views", async () => {
   const { call, db } = await setup();
   await call("/api/state");
