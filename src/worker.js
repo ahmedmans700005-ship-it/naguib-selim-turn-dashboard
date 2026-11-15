@@ -111,9 +111,9 @@ let employeeProfilesReady = false;
 const MERCHANT_NAMES=["أحمد","طارق","عبدالله","إبراهيم","عبدالرحمن"], MCOOKIE="ns_merchant_session";
 const merchantSetCookie=t=>MCOOKIE+"="+encodeURIComponent(t)+"; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age="+SESSION_SECONDS;
 const merchantClearCookie=MCOOKIE+"=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0";
-let merchantTablesReady=false;
+const merchantTablesReady=new WeakSet();
 async function ensureMerchantTables(db){
- if(merchantTablesReady)return;
+ if(merchantTablesReady.has(db))return;
  await db.batch([
   db.prepare("CREATE TABLE IF NOT EXISTS merchant_staff(id INTEGER PRIMARY KEY AUTOINCREMENT,display_name TEXT NOT NULL,normalized_name TEXT NOT NULL UNIQUE,employee_id INTEGER,pin_salt TEXT,pin_hash TEXT,active INTEGER NOT NULL DEFAULT 1)"),
   db.prepare("CREATE TABLE IF NOT EXISTS merchants(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,phone TEXT,area TEXT,address TEXT,notes TEXT,assigned_staff_id INTEGER NOT NULL REFERENCES merchant_staff(id),status TEXT NOT NULL DEFAULT 'active',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
@@ -126,7 +126,7 @@ async function ensureMerchantTables(db){
  ]);
  const employees=await db.prepare("SELECT id,name FROM employees").all(), ids=new Map((employees.results||[]).map(e=>[targetName(e.name),e.id]));
  for(const name of MERCHANT_NAMES)await db.prepare("INSERT INTO merchant_staff(display_name,normalized_name,employee_id) VALUES(?,?,?) ON CONFLICT(normalized_name) DO UPDATE SET employee_id=COALESCE(excluded.employee_id,merchant_staff.employee_id),active=1").bind(name,targetName(name),ids.get(targetName(name))||null).run();
- merchantTablesReady=true;
+ merchantTablesReady.add(db);
 }
 async function readMerchantStaff(request,secret,db){
  const token=cookieValue(request,MCOOKIE),[b,s]=token.split(".");if(!b||!s)return null;
