@@ -617,6 +617,8 @@ test("issued invoices get unique printable numbers, searchable customer details 
   assert.match(html,/spellcheck="false"/);
   assert.match(html,/data-invoice-print/);
   assert.match(html,/invoicePrintArea/);
+  assert.match(html,/await loadInvoices\(\x27archive\x27\);printInvoice\(id\)/);
+  assert.match(html,/data-invoice-print/);
   assert.match(html,/السعر بعد الخصم/);
   assert.match(html,/غير مصرح بها من الفرع/);
 });
