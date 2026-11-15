@@ -517,7 +517,7 @@ let mvImportRows=[];
 $('mvImportFile').onchange=async()=>{try{
  const file=$('mvImportFile').files?.[0];mvImportRows=[];$('mvImportConfirm').disabled=true;if(!file)return;
  const rows=parseCsvRows(await file.text()).filter(r=>r.some(c=>String(c||'').trim()));if(rows.length<2)throw Error('الملف لا يحتوي على صفوف بيانات');
- const headers=rows[0].map(v=>String(v||'').replace(/^\\uFEFF/,'').trim().toLowerCase());
+ const headers=rows[0].map(v=>String(v||'').replace(String.fromCharCode(65279),'').trim().toLowerCase());
  const find=(aliases)=>headers.findIndex(h=>aliases.some(a=>h===a||h.includes(a)));
  const ix={name:find(['اسم التاجر','التاجر','name','merchant']),phone:find(['الهاتف','الموبايل','رقم الهاتف','phone','mobile']),area:find(['المنطقة','المنطقه','area']),address:find(['العنوان','address']),notes:find(['ملاحظات','notes']),staff:find(['الموظف','المسؤول','staff','employee'])};
  if(ix.name<0)throw Error('لازم يكون فيه عمود باسم التاجر');
