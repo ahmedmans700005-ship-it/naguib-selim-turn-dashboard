@@ -333,6 +333,7 @@ function setupProLayout(){
 }
 function updateProStats(s){
  if(!$('statEmployees'))return;
+ document.querySelectorAll('[data-admin-only]').forEach(el=>el.classList.toggle('hidden',!admin));
  $('proStats').classList.toggle('hidden',!admin);
  const targetNav=document.querySelector('.pro-target-nav');if(targetNav)targetNav.classList.toggle('hidden',!admin);
  $('statEmployees').textContent=(s.employees||[]).filter(e=>e.active).length;
