@@ -54,7 +54,7 @@
    $('chatMessageInput').disabled=d.room.status!=='active'||chatBlocked;$('chatSendButton').disabled=$('chatMessageInput').disabled;
    $('chatMessages').innerHTML=(d.messages||[]).map(m=>'<div class="chat-msg '+(m.sender_key===currentKey()?'mine':'')+'"><b>'+esc(m.sender_name)+'</b><div>'+esc(m.body)+'</div><small>'+esc(new Date(m.created_at.replace(' ','T')+'Z').toLocaleString('ar-EG'))+'</small></div>').join('')||'<div class="chat-empty">المحادثة دي لسه جديدة. ابعت أول رسالة.</div>';
    $('chatMessages').scrollTop=$('chatMessages').scrollHeight;
-   if(snapshot?.session?.role==='admin'){$('chatRoomTitle').innerHTML+='<div class="chat-room-actions">'+(d.room.room_type==='group'&&d.room.status==='active'?'<button class="secondary" data-end="'+activeRoom+'">إنهاء الجروب</button>':'')+'<button class="danger" data-delete="'+activeRoom+'">حذف المحادثة</button></div>'}
+   if(snapshot?.session?.role==='admin'){$('chatRoomTitle').innerHTML+='<div class="chat-room-actions">' +(d.room.status==='active'?'<button class="secondary" data-end="'+activeRoom+'">إنهاء المحادثة</button>':'<small>تم إنهاء المحادثة</small>')+'<button class="danger" data-delete="'+activeRoom+'">حذف المحادثة</button></div>'}
    await loadRooms();
   }catch(e){$('chatRoomTitle').textContent='تعذر فتح المحادثة';$('chatMessages').innerHTML='<div class="chat-empty">'+esc(e.message)+'</div>'}
  }
@@ -62,6 +62,11 @@
  async function openModal(){if(!snapshot?.session){notice('سجل الدخول أولًا');return}modal.classList.remove('hidden');nav.classList.add('active');await loadRooms();if(!badgeTimer)badgeTimer=setInterval(async()=>{if(!modal.classList.contains('hidden')&&!document.hidden){if(activeRoom)await openRoom(activeRoom);else await loadRooms()}else if(!document.hidden){try{const d=await api('/api/chat/rooms');const b=$('chatBadge');b.textContent=d.unread||0;b.classList.toggle('hidden',!(d.unread>0))}catch{}}},15000)}
  function closeModal(){modal.classList.add('hidden');nav.classList.remove('active');activeRoom=null;$('chatMessageInput').value=''}
  nav.addEventListener('click',openModal);$('chatClose').addEventListener('click',closeModal);
+ const pendingChatRoom=Number(new URLSearchParams(location.search).get('chatRoom')||0);
+ if(pendingChatRoom>0){
+  let attempts=0;const timer=setInterval(async()=>{attempts++;if(snapshot?.session){try{await openModal();await openRoom(pendingChatRoom);const url=new URL(location.href);url.searchParams.delete('chatRoom');history.replaceState({},'',url.pathname+url.search+url.hash)}catch{}clearInterval(timer)}else if(attempts>=240)clearInterval(timer)},500);
+ }
+
  modal.addEventListener('change',e=>{if(e.target.id==='chatSelectAll'){modal.querySelectorAll('[data-chat-employee]:not(:disabled)').forEach(x=>x.checked=e.target.checked)}else if(e.target.matches('[data-chat-employee]')){const all=[...modal.querySelectorAll('[data-chat-employee]:not(:disabled)')];$('chatSelectAll').checked=all.length>0&&all.every(x=>x.checked)}});
  modal.addEventListener('click',async e=>{
   const room=e.target.closest('[data-room]');if(room){await openRoom(room.dataset.room);return}
@@ -69,7 +74,7 @@
   const toAdmin=e.target.closest('[data-start-admin]');if(toAdmin){try{const r=await api('/api/chat/rooms',{target:'admin'});await loadRooms();await openRoom(r.id)}catch(err){notice(err.message)}return}
   const group=e.target.closest('#chatCreateGroup');if(group){const ids=[...modal.querySelectorAll('[data-chat-employee]:checked')].map(x=>Number(x.dataset.chatEmployee));if(!ids.length){notice('حدد موظفًا واحدًا على الأقل أو اختار تحديد الكل');return}try{const r=await api('/api/chat/rooms',{type:'group',title:$('chatGroupTitle').value,employeeIds:ids});await loadRooms();await openRoom(r.id);notice('تم إنشاء الجروب وإضافة الأدمن والموظفين المحددين')}catch(err){notice(err.message)}return}
   const block=e.target.closest('[data-block]');if(block){try{await api('/api/chat/admin-action',{action:block.dataset.action,employeeId:Number(block.dataset.block)});await loadRooms();notice(block.dataset.action==='block'?'تم حظر الموظف':'تم فك الحظر')}catch(err){notice(err.message)}return}
-  const end=e.target.closest('[data-end]');if(end){if(!confirm('إنهاء الجروب؟ لن يستطيع الأعضاء إرسال رسائل جديدة.'))return;try{await api('/api/chat/admin-action',{action:'end',roomId:Number(end.dataset.end)});await loadRooms();await openRoom(activeRoom)}catch(err){notice(err.message)}return}
+  const end=e.target.closest('[data-end]');if(end){if(!confirm('إنهاء المحادثة؟ الطرف الآخر لن يستطيع إرسال رسائل جديدة، ويمكن بدء محادثة جديدة لاحقًا.'))return;try{await api('/api/chat/admin-action',{action:'end',roomId:Number(end.dataset.end)});await loadRooms();await openRoom(activeRoom)}catch(err){notice(err.message)}return}
   const del=e.target.closest('[data-delete]');if(del){if(!confirm('حذف المحادثة وكل رسائلها نهائيًا؟'))return;try{await api('/api/chat/admin-action',{action:'delete',roomId:Number(del.dataset.delete)});activeRoom=null;await loadRooms();$('chatRoomTitle').textContent='اختار محادثة';$('chatMessages').innerHTML='<div class="chat-empty">تم حذف المحادثة.</div>'}catch(err){notice(err.message)}}
  });
  $('chatSendForm').addEventListener('submit',async e=>{e.preventDefault();const input=$('chatMessageInput'),message=input.value.trim();if(!message||!activeRoom)return;const button=$('chatSendButton');button.disabled=true;try{await api('/api/chat/send',{roomId:activeRoom,message});input.value='';await openRoom(activeRoom)}catch(err){notice(err.message)}finally{button.disabled=false;input.focus()}});
