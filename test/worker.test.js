@@ -178,11 +178,19 @@ test("the next employee gets the turn while the first employee is with a client"
   const current = await call("/api/state", { cookie: admin.cookie });
   assert.equal(current.data.current.employee_id, employees[1].id);
   assert.equal(current.data.clientDecisionsPending[0].employee_id, employees[0].id);
+  const repeatedReceive = await call("/api/employee/receive-turn", { method: "POST", cookie: first.cookie });
+  assert.equal(repeatedReceive.response.status, 409, "employee cannot receive another turn while their client is unresolved");
+  const repeatedRequest = await call("/api/employee/request", { method: "POST", body: { employeeId: employees[0].id }, cookie: first.cookie });
+  assert.equal(repeatedRequest.response.status, 409, "employee cannot rejoin the queue while their client is unresolved");
+  const stillNext = await call("/api/state", { cookie: admin.cookie });
+  assert.equal(stillNext.data.current.employee_id, employees[1].id, "the next employee keeps the turn while the first has an open client");
   db.raw.prepare("UPDATE shifts SET received_at='2026-11-14T09:00:00.000Z' WHERE COALESCE(assigned_employee_id,employee_id)=? AND resolved_at IS NULL AND received_at IS NOT NULL").run(employees[0].id);
   const finish = await call("/api/employee/finish", { method: "POST", body: { result: "failed" }, cookie: first.cookie });
   assert.equal(finish.response.status, 200);
   assert.equal(db.raw.prepare("SELECT turns FROM employees WHERE id=?").get(employees[0].id).turns, 1);
-  assert.equal((await call("/api/state", { cookie: admin.cookie })).data.current.employee_id, employees[1].id);
+  const afterDecision = await call("/api/state", { cookie: admin.cookie });
+  assert.equal(afterDecision.data.current.employee_id, employees[1].id, "employee returns at the end of the queue only after the decision");
+  assert.equal(afterDecision.data.clientDecisionsPending.length, 0);
 });
 
 test("a pending employee request cannot auto-enter the turn queue before approval", async () => {
