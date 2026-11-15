@@ -135,7 +135,7 @@ async function readMerchantStaff(request,secret,db){
  if(!constantEqual(s,await sign(b,secret)))return null;
  try{const raw=atob(b.replace(/-/g,"+").replace(/_/g,"/")),p=JSON.parse(new TextDecoder().decode(Uint8Array.from(raw,c=>c.charCodeAt(0))));
  if(!p.exp||p.exp<Date.now()/1000)return null;
- const staff=await db.prepare("SELECT id,display_name,employee_id,pin_hash FROM merchant_staff WHERE id=? AND active=1").bind(p.sid).first();return staff&&staff.pin_hash&&staff.pin_hash===p.ph?staff:null;}catch{return null;}
+ const staff=await db.prepare("SELECT id,display_name,employee_id,pin_hash FROM merchant_staff WHERE id=? AND active=1").bind(p.sid).first();return staff&&staff.pin_hash&&staff.pin_hash===p.ph?{id:staff.id,display_name:staff.display_name,employee_id:staff.employee_id}:null;}catch{return null;}
 }
 async function merchantLoginCookie(id,pinHash,secret){const b=base64url(new TextEncoder().encode(JSON.stringify({sid:id,ph:pinHash,exp:Math.floor(Date.now()/1000)+SESSION_SECONDS})));return b+"."+await sign(b,secret);}
 
