@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS merchant_staff (
   employee_id INTEGER,
   pin_salt TEXT,
   pin_hash TEXT,
+  session_version INTEGER NOT NULL DEFAULT 1,
   active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0,1))
 );
 
