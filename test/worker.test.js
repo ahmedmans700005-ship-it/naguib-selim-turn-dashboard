@@ -400,6 +400,9 @@ test("merchant visits has an isolated five-person roster and separate PIN sessio
   const refreshedOwn = await call("/api/merchant-visits/bootstrap", { cookie: login.cookie });
   assert.equal(refreshedOwn.data.merchants.length, 2);
   assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM merchant_notifications WHERE recipient_role='admin' AND message LIKE '%تاجر جديد%'").get().n, 1);
+  assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM notifications WHERE recipient_role='admin'").get().n, 0);
+  assert.ok(db.raw.prepare("SELECT COUNT(*) AS n FROM merchant_audit_log").get().n > 0);
+  assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action LIKE 'merchant_%'").get().n, 0);
   assert.equal((await call("/api/admin/merchant-visits/import", { method: "POST", body: { rows: [] }, cookie: login.cookie })).response.status, 401);
   assert.equal((await call("/api/state", { cookie: login.cookie })).data.session, null);
   assert.deepEqual(db.raw.prepare("SELECT id,name,active,frozen,turns,sort_order FROM employees ORDER BY id").all(), before);
