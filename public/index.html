@@ -408,7 +408,7 @@ async function loadInvoices(view){
   const s=snapshot, isAdmin=s?.session?.role==='admin';
   if(isAdmin&&view)invoiceAdminView=view;
   const selected=isAdmin?invoiceAdminView:'employee';
-  const data=await api('/api/invoices'+(isAdmin?'?view='+selected+'&q='+encodeURIComponent(invoiceSearchTerm):'?q='+encodeURIComponent(invoiceSearchTerm)));
+  const data=await api('/api/invoices'+(isAdmin?'?view='+selected:''));
   invoiceRows=data.rows||[];
   renderInvoices(data);
  }catch(e){notice(e.message)}finally{invoiceLoading=false}
