@@ -487,7 +487,7 @@ async function handleApi(request, env) {
     if(name.length<2||name.length>160)return json({error:"اكتب اسم التاجر"},400);
     if(!await env.DB.prepare("SELECT id FROM merchant_staff WHERE id=? AND active=1").bind(owner).first())return json({error:"اختار الموظف المسؤول"},400);
     const digits=phone.replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[^0-9]/g,"");
-    if(digits.length>=7){const all=await env.DB.prepare("SELECT id,name,phone FROM merchants WHERE status='active'").all();const duplicate=(all.results||[]).find(m=>String(m.phone||"").replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[^0-9]/g,"").slice(-7)===digits.slice(-7));if(duplicate)return json({error:"التاجر موجود بالفعل باسم "+duplicate.name+" (رقم "+duplicate.id+"). راجعه بدل ما نكرر بياناته."},409);}
+    if(digits.length>=10){const all=await env.DB.prepare("SELECT id,name,phone FROM merchants WHERE status='active'").all();const duplicate=(all.results||[]).find(m=>String(m.phone||"").replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[^0-9]/g,"").slice(-10)===digits.slice(-10));if(duplicate)return json({error:"التاجر موجود بالفعل باسم "+duplicate.name+" (رقم "+duplicate.id+"). راجعه بدل ما نكرر بياناته."},409);}
     const r=await env.DB.prepare("INSERT INTO merchants(name,phone,area,address,notes,assigned_staff_id) VALUES(?,?,?,?,?,?)").bind(name,phone,String(x.area||"").slice(0,120),String(x.address||"").slice(0,300),String(x.notes||"").slice(0,1000),owner).run();if(mstaff){await env.DB.prepare("INSERT INTO notifications(recipient_role,recipient_employee_id,message) VALUES('admin',NULL,?)").bind("تمت إضافة تاجر جديد بواسطة "+mstaff.display_name+": "+name).run();await pushToRecipient(env.DB,env,"admin",null,"تاجر جديد في وحدة الزيارات",mstaff.display_name+" أضاف التاجر "+name,"merchant-added");await audit(env.DB,"merchant_staff:"+mstaff.id,"merchant_created",r.meta.last_row_id+":"+name);}return json({ok:true,id:r.meta.last_row_id});
   }
 
@@ -498,15 +498,15 @@ async function handleApi(request, env) {
     const staffRows=await env.DB.prepare("SELECT id,display_name,normalized_name FROM merchant_staff WHERE active=1").all();
     const staffByName=new Map((staffRows.results||[]).map(s=>[s.normalized_name,s.id]));
     const existing=await env.DB.prepare("SELECT id,phone FROM merchants WHERE status='active'").all();
-    const phones=new Set((existing.results||[]).map(m=>String(m.phone||"").replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[^0-9]/g,"").slice(-7)).filter(x=>x.length>=7));
+    const phones=new Set((existing.results||[]).map(m=>String(m.phone||"").replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[^0-9]/g,"").slice(-10)).filter(x=>x.length>=10));
     let imported=0,skipped=0;const errors=[];
     for(let i=0;i<rows.length;i++){
-      const row=rows[i],name=String(row.name||"").trim(),phone=String(row.phone||"").trim(),digits=phone.replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[^0-9]/g,"").slice(-7);
+      const row=rows[i],name=String(row.name||"").trim(),phone=String(row.phone||"").trim(),digits=phone.replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[^0-9]/g,"").slice(-10);
       const staffId=Number(row.staffId)||staffByName.get(targetName(row.staff||""))||Number(x.defaultStaffId);
       if(name.length<2||!staffByName.has(targetName((staffRows.results||[]).find(s=>s.id===staffId)?.display_name||""))){skipped++;errors.push({row:i+1,error:"اسم التاجر أو الموظف المسؤول غير صحيح"});continue;}
-      if(digits.length>=7&&phones.has(digits)){skipped++;errors.push({row:i+1,error:"رقم الهاتف مكرر"});continue;}
+      if(digits.length>=10&&phones.has(digits)){skipped++;errors.push({row:i+1,error:"رقم الهاتف مكرر"});continue;}
       await env.DB.prepare("INSERT INTO merchants(name,phone,area,address,notes,assigned_staff_id) VALUES(?,?,?,?,?,?)").bind(name,phone,String(row.area||"").slice(0,120),String(row.address||"").slice(0,300),String(row.notes||"").slice(0,1000),staffId).run();
-      if(digits.length>=7)phones.add(digits);imported++;
+      if(digits.length>=10)phones.add(digits);imported++;
     }
     await audit(env.DB,"admin","merchant_import",imported+" imported, "+skipped+" skipped");
     return json({ok:true,imported,skipped,errors});
