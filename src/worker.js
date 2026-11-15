@@ -1,3 +1,4 @@
+import { handleChatApi } from "./chat.js";
 import { generateVapidKeys } from "@mmmike/web-push/vapid";
 import { sendPushNotification, isPushServiceEndpoint } from "@mmmike/web-push/send";
 const DEFAULT_EMPLOYEES = ["عبدالرحمن", "إبراهيم", "أحمد", "عبدالله", "محمد"];
@@ -445,6 +446,7 @@ async function handleApi(request, env) {
   }
   const adminOnly = () => session?.role === "admin";
   const employeeOnly = () => session?.role === "employee";
+  if (path.startsWith("/api/chat/")) return await handleChatApi(request,env,session);
 
   if (request.method === "GET" && path === "/api/push/config") {
     if(!session) return json({error:"سجل الدخول أولًا"},401);
