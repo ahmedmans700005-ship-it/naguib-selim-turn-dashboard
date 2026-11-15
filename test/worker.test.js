@@ -391,6 +391,13 @@ test("merchant visits has an isolated five-person roster and separate PIN sessio
   assert.deepEqual(own.data.merchants.map(x => x.name), ["تاجر أحمد"]);
   assert.equal(own.data.staff.length, 1);
   assert.equal(own.data.staff[0].display_name, "أحمد");
+  const employeeAdded = await call("/api/merchant-visits/merchant", {
+    method: "POST", body: { name: "تاجر أضافه أحمد", phone: "01234567890" }, cookie: login.cookie
+  });
+  assert.equal(employeeAdded.response.status, 200);
+  const refreshedOwn = await call("/api/merchant-visits/bootstrap", { cookie: login.cookie });
+  assert.equal(refreshedOwn.data.merchants.length, 2);
+  assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM notifications WHERE recipient_role='admin' AND message LIKE '%تاجر جديد%'").get().n, 1);
   assert.equal((await call("/api/admin/merchant-visits/import", { method: "POST", body: { rows: [] }, cookie: login.cookie })).response.status, 401);
   assert.equal((await call("/api/state", { cookie: login.cookie })).data.session, null);
   assert.deepEqual(db.raw.prepare("SELECT id,name,active,frozen,turns,sort_order FROM employees ORDER BY id").all(), before);
