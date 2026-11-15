@@ -589,7 +589,7 @@ async function handleApi(request, env) {
     if(!madmin)return json({error:"النقل للأدمن فقط"},401);
     const x=await body(request),mid=Number(x.merchantId),to=Number(x.staffId),m=await env.DB.prepare("SELECT assigned_staff_id FROM merchants WHERE id=? AND status='active'").bind(mid).first(),s=await env.DB.prepare("SELECT id FROM merchant_staff WHERE id=? AND active=1").bind(to).first();
     if(!m||!s)return json({error:"اختار تاجرًا وموظفًا صحيحين"},400);if(Number(m.assigned_staff_id)===to)return json({error:"التاجر بالفعل مع الموظف المختار"},409);
-    await env.DB.batch([env.DB.prepare("INSERT INTO merchant_transfer_log(merchant_id,from_staff_id,to_staff_id,actor) VALUES(?,?,?,'admin')").bind(mid,m.assigned_staff_id,to),env.DB.prepare("UPDATE merchants SET assigned_staff_id=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(to,mid)]);return json({ok:true});
+    await env.DB.batch([env.DB.prepare("INSERT INTO merchant_transfer_log(merchant_id,from_staff_id,to_staff_id,actor) VALUES(?,?,?,'admin')").bind(mid,m.assigned_staff_id,to),env.DB.prepare("UPDATE merchants SET assigned_staff_id=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(to,mid)]);await audit(env.DB,"admin","merchant_transfer",mid+":"+m.assigned_staff_id+"->"+to);return json({ok:true});
   }
 
   if (request.method === "GET" && path === "/api/state") return json(await state(env.DB, session));
