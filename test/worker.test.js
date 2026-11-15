@@ -295,6 +295,8 @@ test("admin employee controls add, rename, freeze, activate, reorder, and delete
   assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM employees WHERE id=?").get(temporary).n, 0);
   const employees = db.raw.prepare("SELECT id FROM employees ORDER BY id LIMIT 2").all().map(e => e.id);
   for (const employeeId of employees) await call("/api/employee/request", { method: "POST", body: { employeeId } });
+  const pending = (await call("/api/state", { cookie: admin.cookie })).data.pending;
+  for (const request of pending) await call("/api/admin/approve", { method: "POST", body: { requestId: request.id }, cookie: admin.cookie });
   const ids = employees.reverse();
   assert.equal((await call("/api/admin/reorder", { method: "POST", body: { ids }, cookie: admin.cookie })).response.status, 200);
 });
