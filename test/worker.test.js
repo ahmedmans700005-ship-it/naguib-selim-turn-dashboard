@@ -100,6 +100,9 @@ test("employee sessions cannot read admin archive or audit data", async () => {
   const employeeId = state.data.employees[0].id;
   const login = await call("/api/employee/request", { method: "POST", body: { employeeId } });
   assert.equal(login.response.status, 200);
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const request = (await call("/api/state", { cookie: admin.cookie })).data.pending[0];
+  await call("/api/admin/approve", { method: "POST", body: { requestId: request.id }, cookie: admin.cookie });
   const archive = await call("/api/admin/archive?period=day&date=2026-11-14", { cookie: login.cookie });
   const audit = await call("/api/admin/audit", { cookie: login.cookie });
   assert.equal(archive.response.status, 401);
@@ -374,3 +377,43 @@ test("service worker shows a background push and opens the board on click", asyn
   assert.deepEqual(opened, ["/"]);
 });
 
+
+
+test("rejected employee stays locked out and must receive fresh approval", async () => {
+  const { db, call } = await setup();
+  const employeeId = (await call("/api/state")).data.employees[0].id;
+  const firstLogin = await call("/api/employee/request", { method: "POST", body: { employeeId } });
+  assert.equal(firstLogin.data.requiresApproval, true);
+  assert.equal((await call("/api/state", { cookie: firstLogin.cookie })).data.session, null);
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const firstRequest = (await call("/api/state", { cookie: admin.cookie })).data.pending[0];
+  const rejected = await call("/api/admin/reject", { method: "POST", body: { requestId: firstRequest.id }, cookie: admin.cookie });
+  assert.equal(rejected.response.status, 200);
+  assert.equal((await call("/api/state", { cookie: firstLogin.cookie })).data.session, null);
+  assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM employee_presence WHERE employee_id=?").get(employeeId).n, 0);
+  assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM employee_day_sessions WHERE employee_id=?").get(employeeId).n, 0);
+  const secondLogin = await call("/api/employee/request", { method: "POST", body: { employeeId } });
+  assert.equal(secondLogin.data.requiresApproval, true);
+  assert.equal((await call("/api/state", { cookie: secondLogin.cookie })).data.session, null);
+  const secondRequest = (await call("/api/state", { cookie: admin.cookie })).data.pending[0];
+  const approved = await call("/api/admin/approve", { method: "POST", body: { requestId: secondRequest.id }, cookie: admin.cookie });
+  assert.equal(approved.response.status, 200);
+  assert.equal((await call("/api/state", { cookie: secondLogin.cookie })).data.session.role, "employee");
+  assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM shifts WHERE employee_id=? AND resolved_at IS NULL AND received_at IS NULL").get(employeeId).n, 1);
+});
+
+test("admin arrows reorder the actual current turn immediately", async () => {
+  const { call } = await setup();
+  const roster = (await call("/api/state")).data.employees.slice(0, 2);
+  const first = await call("/api/employee/request", { method: "POST", body: { employeeId: roster[0].id } });
+  const second = await call("/api/employee/request", { method: "POST", body: { employeeId: roster[1].id } });
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const pending = (await call("/api/state", { cookie: admin.cookie })).data.pending;
+  for (const request of pending) await call("/api/admin/approve", { method: "POST", body: { requestId: request.id }, cookie: admin.cookie });
+  assert.equal((await call("/api/state", { cookie: admin.cookie })).data.current.employee_id, roster[0].id);
+  const reordered = await call("/api/admin/reorder", { method: "POST", body: { ids: [roster[1].id, roster[0].id] }, cookie: admin.cookie });
+  assert.equal(reordered.response.status, 200);
+  assert.equal((await call("/api/state", { cookie: admin.cookie })).data.current.employee_id, roster[1].id);
+  assert.equal(first.response.status, 200);
+  assert.equal(second.response.status, 200);
+});
