@@ -501,17 +501,17 @@ async function handleApi(request, env) {
     await ensureInvoiceTables(env.DB);
     if (adminOnly()) {
       const view=url.searchParams.get("view")==="archive" || url.searchParams.get("view")==="reports" ? "archive" : "pending";
-      const q=String(url.searchParams.get("q")||"").trim().slice(0,120), like="%"+q+"%";
+      const q=String(url.searchParams.get("q")||"").trim().slice(0,120).replace(/[أإآ]/g,"ا").replace(/[ىي]/g,"ي").replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))), like="%"+q+"%";
       const rows=await env.DB.prepare(view==="archive"
-        ? "SELECT * FROM invoice_requests WHERE status='issued' AND (?='' OR customer_name LIKE ? OR phone LIKE ?) ORDER BY issued_at DESC,id DESC"
-        : "SELECT * FROM invoice_requests WHERE status IN ('pending','price_approved') AND (?='' OR customer_name LIKE ? OR phone LIKE ?) ORDER BY created_at ASC,id ASC").bind(q,like,like).all();
+        ? "SELECT * FROM invoice_requests WHERE status='issued' AND (?='' OR REPLACE(REPLACE(REPLACE(customer_name,'أ','ا'),'إ','ا'),'آ','ا') LIKE ? OR phone LIKE ?) ORDER BY issued_at DESC,id DESC"
+        : "SELECT * FROM invoice_requests WHERE status IN ('pending','price_approved') AND (?='' OR REPLACE(REPLACE(REPLACE(customer_name,'أ','ا'),'إ','ا'),'آ','ا') LIKE ? OR phone LIKE ?) ORDER BY created_at ASC,id ASC").bind(q,like,like).all();
       const summary=await env.DB.prepare("SELECT COUNT(*) AS count,COALESCE(SUM(price*(1-discount_percent/100)),0) AS total FROM invoice_requests WHERE status='issued'").first();
       const byEmployee=await env.DB.prepare("SELECT employee_name,COUNT(*) AS count,COALESCE(SUM(price*(1-discount_percent/100)),0) AS total FROM invoice_requests WHERE status='issued' GROUP BY employee_id,employee_name ORDER BY employee_name COLLATE NOCASE").all();
       return json({rows:rows.results||[],view,summary,byEmployee:byEmployee.results||[]});
     }
     if (!employeeOnly()) return json({error:"غير مسموح"},403);
-    const q=String(url.searchParams.get("q")||"").trim().slice(0,120), like="%"+q+"%";
-    const rows=await env.DB.prepare("SELECT * FROM invoice_requests WHERE employee_id=? AND status<>'deleted' AND (?='' OR customer_name LIKE ? OR phone LIKE ?) ORDER BY id DESC")
+    const q=String(url.searchParams.get("q")||"").trim().slice(0,120).replace(/[أإآ]/g,"ا").replace(/[ىي]/g,"ي").replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))), like="%"+q+"%";
+    const rows=await env.DB.prepare("SELECT * FROM invoice_requests WHERE employee_id=? AND status<>'deleted' AND (?='' OR REPLACE(REPLACE(REPLACE(customer_name,'أ','ا'),'إ','ا'),'آ','ا') LIKE ? OR phone LIKE ?) ORDER BY id DESC")
       .bind(session.employeeId,q,like,like).all();
     return json({rows:rows.results||[],view:"employee"});
   }
