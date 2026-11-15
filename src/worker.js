@@ -173,8 +173,16 @@ async function ensureTurnCounterOverrides(db) {
   await db.prepare("CREATE TABLE IF NOT EXISTS employee_turn_counter_overrides (employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE, day_key TEXT NOT NULL, turns INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(employee_id,day_key))").run();
 }
 
+async function touchTargetPresence(db, online=true) {
+  await db.prepare("CREATE TABLE IF NOT EXISTS target_presence (id INTEGER PRIMARY KEY CHECK(id=1), last_seen INTEGER NOT NULL DEFAULT 0)").run();
+  await db.prepare("INSERT INTO target_presence(id,last_seen) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET last_seen=excluded.last_seen").bind(online?Date.now():0).run();
+}
+
 async function state(db, session) {
-  if(session?.role==="target") return {employees:[],employeeProfile:{name:"طارق",turns:0,active:true,frozen:false},current:null,myClient:null,myLastClientDecision:null,pending:[],approvalPending:[],clientDecisionsPending:[],notifications:[],myRequest:null,myApproval:null,stats:[],presence:[],onlineCount:0,session:{role:"target",employeeId:null,name:"طارق"}};
+  if(session?.role==="target") {
+    await touchTargetPresence(db,true);
+    return {employees:[],employeeProfile:{name:"طارق",turns:0,active:true,frozen:false},current:null,myClient:null,myLastClientDecision:null,pending:[],approvalPending:[],clientDecisionsPending:[],notifications:[],stats:[],presence:[],onlineCount:0,session:{role:"target",employeeId:null,name:"طارق"}};
+  }
   await ensureEmployeePresence(db);
   if (session?.role === "employee") await touchEmployeePresence(db, session.employeeId);
   await ensureEmployeeProfiles(db);
@@ -211,6 +219,9 @@ async function state(db, session) {
   // Daily attendance is independent from device connectivity; closing the app must not remove an employee.
   const dayKey=cairoDay();
   const onlineCountRow=await db.prepare("SELECT COUNT(DISTINCT d.employee_id) AS n FROM employee_day_sessions d JOIN employees e ON e.id=d.employee_id LEFT JOIN employee_access_state x ON x.employee_id=e.id AND x.day_key=d.day_key WHERE d.day_key=? AND e.active=1 AND e.frozen=0 AND (x.status IS NULL OR x.status='active')").bind(dayKey).first();
+  let targetPresence=null;
+  if(session?.role==="admin") { try { targetPresence=await db.prepare("SELECT last_seen FROM target_presence WHERE id=1").first(); } catch {} }
+  const targetOnline=!!(targetPresence?.last_seen && Date.now()-Number(targetPresence.last_seen)<30000);
   const presence = session?.role === "admin"
     ? await db.prepare("SELECT e.id,e.name,e.sort_order,(SELECT COUNT(*) FROM shifts t WHERE COALESCE(t.assigned_employee_id,t.employee_id)=e.id AND t.day_key=d.day_key AND t.result IN ('success','failed')) AS turns,r.status AS request_status,p.last_seen FROM employee_day_sessions d JOIN employees e ON e.id=d.employee_id LEFT JOIN employee_presence p ON p.employee_id=e.id LEFT JOIN employee_access_state x ON x.employee_id=e.id AND x.day_key=d.day_key LEFT JOIN turn_requests r ON r.id=(SELECT MAX(q.id) FROM turn_requests q WHERE q.employee_id=e.id) WHERE d.day_key=? AND e.active=1 AND e.frozen=0 AND (x.status IS NULL OR x.status='active') ORDER BY CASE WHEN e.id=(SELECT COALESCE(c.assigned_employee_id,c.employee_id) FROM shifts c JOIN employees ce ON ce.id=COALESCE(c.assigned_employee_id,c.employee_id) LEFT JOIN employee_access_state cx ON cx.employee_id=ce.id AND cx.day_key=(SELECT day_key FROM active_day WHERE id=1) WHERE c.resolved_at IS NULL AND c.received_at IS NULL AND ce.active=1 AND ce.frozen=0 AND (cx.status IS NULL OR cx.status='active') ORDER BY ce.sort_order,ce.id,c.id LIMIT 1) THEN 0 ELSE 1 END,CASE WHEN EXISTS(SELECT 1 FROM employee_day_sessions d WHERE d.employee_id=e.id AND d.day_key=(SELECT day_key FROM active_day WHERE id=1)) THEN 0 ELSE 1 END,e.sort_order,e.id").bind(dayKey).all()
     : null;
@@ -218,7 +229,7 @@ async function state(db, session) {
     "SELECT COALESCE(assigned_employee_id,employee_id) AS employee_id, SUM(CASE WHEN day_key=(SELECT day_key FROM active_day WHERE id=1) AND result='success' THEN 1 ELSE 0 END) AS day_wins, SUM(CASE WHEN day_key=(SELECT day_key FROM active_day WHERE id=1) AND result='failed' THEN 1 ELSE 0 END) AS day_losses, SUM(CASE WHEN substr(day_key,1,7)=substr((SELECT day_key FROM active_day WHERE id=1),1,7) AND result='success' THEN 1 ELSE 0 END) AS month_wins, SUM(CASE WHEN substr(day_key,1,7)=substr((SELECT day_key FROM active_day WHERE id=1),1,7) AND result='failed' THEN 1 ELSE 0 END) AS month_losses, SUM(CASE WHEN substr(day_key,1,7)=substr((SELECT day_key FROM active_day WHERE id=1),1,7) THEN 1 ELSE 0 END) AS month_turns FROM shifts GROUP BY COALESCE(assigned_employee_id,employee_id)"
   ).all() : {results:[]};
   const visibleCurrent = session?.role === "employee" && Number(current?.employee_id) !== Number(session.employeeId) ? null : current || null;
-  return { employees: session?.role==="admin" ? employees.results.filter(e=>targetName(e.name)!=="طارق") : employees.results, employeeProfile: session?.role === "employee" ? (employees.results.find(e=>e.id===session.employeeId)||null) : null, current: visibleCurrent, myClient: myClient || null, myLastClientDecision: myLastClientDecision || null, pending: pending?.results || [], approvalPending: approvalPending?.results || [], clientDecisionsPending: clientDecisionsPending?.results || [], notifications: notifications?.results || [], myRequest: myRequest || null, myApproval: myApproval || null, stats: stats.results, presence: presence?.results || [], onlineCount: session?.role === "admin" ? Number(onlineCountRow?.n || 0) : 0, session: session ? { role: session.role, employeeId: session.employeeId || null } : null };
+  return { employees: session?.role==="admin" ? employees.results.filter(e=>targetName(e.name)!=="طارق") : employees.results, employeeProfile: session?.role === "employee" ? (employees.results.find(e=>e.id===session.employeeId)||null) : null, current: visibleCurrent, myClient: myClient || null, myLastClientDecision: myLastClientDecision || null, pending: pending?.results || [], approvalPending: approvalPending?.results || [], clientDecisionsPending: clientDecisionsPending?.results || [], notifications: notifications?.results || [], myRequest: myRequest || null, myApproval: myApproval || null, stats: stats.results, presence: presence?.results || [], onlineCount: session?.role === "admin" ? Number(onlineCountRow?.n || 0) : 0, targetOnline: session?.role === "admin" ? targetOnline : false, session: session ? { role: session.role, employeeId: session.employeeId || null } : null };
 }
 
 
@@ -742,6 +753,7 @@ async function handleApi(request, env) {
     }
     await env.DB.prepare("DELETE FROM target_login_attempts WHERE attempted_at<datetime('now','-1 day')").run();
     await env.DB.prepare("DELETE FROM target_login_attempts WHERE ip_hash=?").bind(ipHash).run();
+    await touchTargetPresence(env.DB,true);
     const token=await makeSession({role:"target",name:"طارق",dayKey:cairoDay()},env.SESSION_SECRET);
     return json({ok:true,name:"طارق"},200,{"set-cookie":setCookie(token)});
   }
@@ -805,6 +817,7 @@ async function handleApi(request, env) {
 
   if (request.method === "POST" && path === "/api/logout") {
     // Logging out clears only the browser session; attendance and queued turns remain intact.
+    if(session?.role==="target") await touchTargetPresence(env.DB,false);
     return json({ok:true,message:"تم تسجيل الخروج مع الاحتفاظ بالحضور والدور."},200,{"set-cookie":clearCookie});
   }
 
