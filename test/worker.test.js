@@ -592,3 +592,31 @@ test("invoice requests reject invalid delivery details and soft-delete while aud
   const audit=await call("/api/invoices/audit",{cookie:adminLogin.cookie});
   assert.ok(audit.data.rows.some(x=>x.action==="deleted"));
 });
+
+
+test("issued invoices get unique printable numbers, searchable customer details and live notifications", async () => {
+  const { call } = await setup();
+  const employeeId=(await call("/api/state")).data.employees[0].id;
+  const employeeLogin=await call("/api/employee/request",{method:"POST",body:{employeeId}});
+  const adminLogin=await call("/api/admin/login",{method:"POST",body:{password:"local-test-password"}});
+  const pending=(await call("/api/state",{cookie:adminLogin.cookie})).data.pending[0];
+  await call("/api/admin/approve",{method:"POST",body:{requestId:pending.id},cookie:adminLogin.cookie});
+  const created=await call("/api/invoices/create",{method:"POST",body:{customerName:"أحمد   اختبار",phone:"01055551234",items:"ثلاجة × 1\\nغسالة × 2",deliveryType:"branch",paymentMethod:"cash",discountPercent:20,price:500},cookie:employeeLogin.cookie});
+  assert.equal(created.response.status,200);
+  assert.equal((await call("/api/invoices?view=pending&q=احمد",{cookie:adminLogin.cookie})).data.rows.length,1);
+  assert.equal((await call("/api/invoices?q=01055551234",{cookie:employeeLogin.cookie})).data.rows.length,1);
+  await call("/api/admin/invoices/action",{method:"POST",body:{action:"approve_price",id:created.data.id,price:500},cookie:adminLogin.cookie});
+  const issued=await call("/api/admin/invoices/action",{method:"POST",body:{action:"issue",id:created.data.id},cookie:adminLogin.cookie});
+  assert.match(issued.data.invoiceNumber,/^NS-[0-9A-F]{10}$/);
+  const archived=(await call("/api/invoices?view=archive",{cookie:adminLogin.cookie})).data.rows[0];
+  assert.equal(archived.invoice_number,issued.data.invoiceNumber);
+  assert.equal(archived.price*(1-archived.discount_percent/100),400);
+  assert.equal((await call("/api/state",{cookie:adminLogin.cookie})).data.notifications.some(n=>n.message.includes("أحمد")),true);
+  assert.equal((await call("/api/state",{cookie:employeeLogin.cookie})).data.notifications.some(n=>n.message.includes(issued.data.invoiceNumber)),true);
+  const html=await readFile(new URL("../public/index.html",import.meta.url),"utf8");
+  assert.match(html,/spellcheck="false"/);
+  assert.match(html,/data-invoice-print/);
+  assert.match(html,/invoicePrintArea/);
+  assert.match(html,/السعر بعد الخصم/);
+  assert.match(html,/غير مصرح بها من الفرع/);
+});
