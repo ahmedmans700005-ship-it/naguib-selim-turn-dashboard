@@ -503,6 +503,33 @@ async function handleApi(request, env) {
     const x=await body(request),id=Number(x.merchantId),r=await env.DB.prepare("UPDATE merchants SET status='archived',updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='active'").bind(id).run();
     if(!r.meta.changes)return json({error:"التاجر غير موجود"},404);await audit(env.DB,"admin","merchant_archived",id);return json({ok:true});
   }
+  if(request.method==="POST"&&path==="/api/admin/merchant-visits/import-visits"){
+    if(!madmin)return json({error:"استيراد سجل الزيارات للأدمن فقط"},401);
+    const x=await body(request),rows=Array.isArray(x.rows)?x.rows.slice(0,2000):[];
+    if(!rows.length)return json({error:"لا توجد زيارات للاستيراد"},400);
+    const staffRows=await env.DB.prepare("SELECT id,display_name,normalized_name FROM merchant_staff WHERE active=1").all();
+    const staffByName=new Map((staffRows.results||[]).map(v=>[v.normalized_name,v.id]));
+    const merchantRows=await env.DB.prepare("SELECT id,name FROM merchants").all();
+    const byId=new Map((merchantRows.results||[]).map(v=>[Number(v.id),v.id]));
+    const byName=new Map();for(const m of merchantRows.results||[]){const k=targetName(m.name);if(!byName.has(k))byName.set(k,[]);byName.get(k).push(m.id)}
+    let imported=0,skipped=0;const errors=[];
+    for(let i=0;i<rows.length;i++){
+      const row=rows[i],mid=Number(row.merchantId||row.merchant_id)||0,name=targetName(row.merchantName||row.merchant_name||row.merchant||"");
+      const merchantId=byId.get(mid)||(byName.get(name)?.length===1?byName.get(name)[0]:0);
+      const staffId=Number(row.staffId||row.staff_id)||staffByName.get(targetName(row.staff||row.performed_by||""))||Number(x.defaultStaffId);
+      const rawStatus=String(row.status||"completed").trim().toLowerCase();
+      const status=({"تمت":"completed","لم تتم":"not_done","مجدولة":"scheduled","ملغاة":"cancelled","completed":"completed","not_done":"not_done","scheduled":"scheduled","cancelled":"cancelled"})[rawStatus];
+      const when=String(row.visitedAt||row.visited_at||row.date||"").trim(),scheduled=String(row.scheduledFor||row.scheduled_for||"").trim();
+      if(!merchantId||!staffByName.has(targetName((staffRows.results||[]).find(v=>v.id===staffId)?.display_name||""))||!status||((status==="completed"||status==="not_done")&&!when)|| (status==="scheduled"&&!scheduled)){
+        skipped++;errors.push({row:i+1,error:"التاجر أو الموظف أو الحالة أو التاريخ غير صحيح"});continue;
+      }
+      const duplicate=await env.DB.prepare("SELECT id FROM merchant_visits WHERE merchant_id=? AND performed_by_staff_id=? AND status=? AND COALESCE(visited_at,scheduled_for,'')=? LIMIT 1").bind(merchantId,staffId,status,status==="scheduled"?scheduled:when).first();
+      if(duplicate){skipped++;errors.push({row:i+1,error:"الزيارة مسجلة بالفعل"});continue;}
+      await env.DB.prepare("INSERT INTO merchant_visits(merchant_id,performed_by_staff_id,status,scheduled_for,visited_at,result,notes,amount,follow_up_at) VALUES(?,?,?,?,?,?,?,?,?)").bind(merchantId,staffId,status,status==="scheduled"?scheduled:null,status==="scheduled"?null:when,String(row.result||"").slice(0,300),String(row.notes||"").slice(0,2000),row.amount===""||row.amount==null?null:Number(row.amount),String(row.followUpAt||row.follow_up_at||"").trim()||null).run();imported++;
+    }
+    await audit(env.DB,"admin","merchant_visits_import",imported+" imported, "+skipped+" skipped");
+    return json({ok:true,imported,skipped,errors});
+  }
   if(request.method==="GET"&&path==="/api/merchant-visits/report"){
     if(!madmin&&!mstaff)return json({error:"سجل دخولك أولًا"},401);
     const from=url.searchParams.get("from")||"0000-01-01",to=url.searchParams.get("to")||"9999-12-31",staffId=Number(url.searchParams.get("staffId"))||0;
