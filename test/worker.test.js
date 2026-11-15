@@ -663,4 +663,13 @@ test("chat room creation and messages trigger background push for every recipien
   assert.equal(pushes[0][2], "💬 رسالة جديدة من الأدمن");
   assert.equal(pushes[0][3], "رسالة اختبار من الأدمن");
   assert.equal(pushes[0][4], "chat-room-" + room.id);
+  assert.equal(pushes[0][5], "/?chatRoom=" + room.id);
+  pushes.length = 0;
+  const ended = await handleChatApi(request("/api/chat/admin-action", { action: "end", roomId: room.id }), env, admin, push);
+  assert.equal(ended.status, 200);
+  assert.equal(pushes.length, 1);
+  assert.equal(pushes[0][2], "تم إنهاء المحادثة");
+  assert.equal(pushes[0][5], "/?chatRoom=" + room.id);
+  const denied = await handleChatApi(request("/api/chat/send", { roomId: room.id, message: "بعد الإنهاء" }), env, employee, push);
+  assert.equal(denied.status, 409);
 });

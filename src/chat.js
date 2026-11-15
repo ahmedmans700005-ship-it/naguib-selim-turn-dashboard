@@ -82,7 +82,7 @@ export async function handleChatApi(request,env,session,pushNotice=async()=>{}){
   const id=Number(created.meta.last_row_id);
   await db.batch(members.map(m=>db.prepare("INSERT INTO chat_members(room_id,member_key,role,employee_id) VALUES(?,?,?,?)").bind(id,m.member_key,m.role,m.employee_id)));
   const actor=await actorName(db,session);
-  for(const m of members)if(m.member_key!==key(session)){const message=type==="group"?"تمت إضافتك إلى غرفة جماعية: "+title:"رسالة محادثة جديدة من "+actor;await notice(db,m.role,m.employee_id,message);await pushNotice(m.role,m.employee_id,"رسالة جديدة في الشات",message,"chat-room-"+id).catch(()=>{});}
+  for(const m of members)if(m.member_key!==key(session)){const message=type==="group"?"تمت إضافتك إلى غرفة جماعية: "+title:"رسالة محادثة جديدة من "+actor;await notice(db,m.role,m.employee_id,message);await pushNotice(m.role,m.employee_id,"رسالة جديدة في الشات",message,"chat-room-"+id,"/?chatRoom="+id).catch(()=>{});}
   return json({ok:true,id});
  }
  if(request.method==="POST"&&path==="/api/chat/send"){
@@ -97,7 +97,7 @@ export async function handleChatApi(request,env,session,pushNotice=async()=>{}){
   const result=await db.prepare("INSERT INTO chat_messages(room_id,sender_key,sender_name,body) VALUES(?,?,?,?)").bind(id,sender,name,message).run();
   await db.prepare("UPDATE chat_members SET last_read_message_id=? WHERE room_id=? AND member_key=?").bind(Number(result.meta.last_row_id),id,sender).run();
   const recipients=await db.prepare("SELECT role,employee_id FROM chat_members WHERE room_id=? AND member_key<>?").bind(id,sender).all();
-  for(const r of recipients.results||[]){const preview=message.length>140?message.slice(0,137)+"...":message;await notice(db,r.role,r.employee_id,"رسالة جديدة من "+name);await pushNotice(r.role,r.employee_id,"💬 رسالة جديدة من "+name,preview,"chat-room-"+id).catch(()=>{});}
+  for(const r of recipients.results||[]){const preview=message.length>140?message.slice(0,137)+"...":message;await notice(db,r.role,r.employee_id,"رسالة جديدة من "+name);await pushNotice(r.role,r.employee_id,"💬 رسالة جديدة من "+name,preview,"chat-room-"+id,"/?chatRoom="+id).catch(()=>{});}
   return json({ok:true,id:Number(result.meta.last_row_id)});
  }
  if(request.method==="POST"&&path==="/api/chat/admin-action"){
@@ -111,7 +111,7 @@ export async function handleChatApi(request,env,session,pushNotice=async()=>{}){
    return json({ok:true});
   }
   const id=Number(input.roomId);if(!Number.isSafeInteger(id)||id<=0)return json({error:"الغرفة غير صحيحة"},400);
-  if(action==="end"){const group=await db.prepare("SELECT title FROM chat_rooms WHERE id=? AND room_type='group'").bind(id).first();if(!group)return json({error:"الغرفة الجماعية غير موجودة"},404);await db.prepare("UPDATE chat_rooms SET status='ended',ended_at=CURRENT_TIMESTAMP WHERE id=?").bind(id).run();const recipients=await db.prepare("SELECT role,employee_id FROM chat_members WHERE room_id=? AND member_key<>'admin'").bind(id).all();for(const r of recipients.results||[]){const message="أنهى الأدمن الغرفة الجماعية: "+(group.title||"غرفة جماعية");await notice(db,r.role,r.employee_id,message);await pushNotice(r.role,r.employee_id,"تحديث غرفة الشات",message,"chat-room-ended-"+id).catch(()=>{});}return json({ok:true});}
+  if(action==="end"){const room=await db.prepare("SELECT room_type,title,status FROM chat_rooms WHERE id=?").bind(id).first();if(!room)return json({error:"المحادثة غير موجودة"},404);if(room.status==="ended")return json({ok:true,alreadyEnded:true});await db.prepare("UPDATE chat_rooms SET status='ended',ended_at=CURRENT_TIMESTAMP WHERE id=?").bind(id).run();const recipients=await db.prepare("SELECT role,employee_id FROM chat_members WHERE room_id=? AND member_key<>'admin'").bind(id).all();const label=room.room_type==="group"?(room.title||"الجروب"):"المحادثة الخاصة";for(const r of recipients.results||[]){const message="أنهى الأدمن "+label+".";await notice(db,r.role,r.employee_id,message);await pushNotice(r.role,r.employee_id,"تم إنهاء المحادثة",message,"chat-room-ended-"+id,"/?chatRoom="+id).catch(()=>{});}return json({ok:true});}
   if(action==="delete"){await db.prepare("DELETE FROM chat_messages WHERE room_id=?").bind(id).run();await db.prepare("DELETE FROM chat_members WHERE room_id=?").bind(id).run();await db.prepare("DELETE FROM chat_rooms WHERE id=?").bind(id).run();return json({ok:true});}
   return json({error:"إجراء غير معروف"},400);
  }
