@@ -242,6 +242,8 @@ test("employee target access is limited to their row and Tarek remains target-on
     const employeeId = db.raw.prepare("SELECT id FROM employees ORDER BY id LIMIT 1").get().id;
     const employee = await call("/api/employee/request", { method: "POST", body: { employeeId } });
     const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+    const pending = (await call("/api/state", { cookie: admin.cookie })).data.pending[0];
+    await call("/api/admin/approve", { method: "POST", body: { requestId: pending.id }, cookie: admin.cookie });
     const own = await call("/api/targets?refresh=1", { cookie: employee.cookie });
     assert.equal(own.response.status, 200);
     assert.deepEqual(own.data.employees.map(row => row.name), ["عبدالرحمن"]);
