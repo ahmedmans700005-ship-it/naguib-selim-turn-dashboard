@@ -180,6 +180,10 @@ test("the next employee gets the turn while the first employee is with a client"
   assert.equal(current.data.clientDecisionsPending[0].employee_id, employees[0].id);
   const repeatedReceive = await call("/api/employee/receive-turn", { method: "POST", cookie: first.cookie });
   assert.equal(repeatedReceive.response.status, 409, "employee cannot receive another turn while their client is unresolved");
+  const repeatedAccept = await call("/api/employee/accept-turn", { method: "POST", cookie: first.cookie });
+  assert.equal(repeatedAccept.response.status, 409, "employee cannot accept an assignment while their client is unresolved");
+  const invalidApproval = await call("/api/employee/request-approval", { method: "POST", cookie: second.cookie });
+  assert.equal(invalidApproval.response.status, 409, "employee without an active received client cannot request client approval");
   const repeatedRequest = await call("/api/employee/request", { method: "POST", body: { employeeId: employees[0].id }, cookie: first.cookie });
   assert.equal(repeatedRequest.response.status, 409, "employee cannot rejoin the queue while their client is unresolved");
   const stillNext = await call("/api/state", { cookie: admin.cookie });

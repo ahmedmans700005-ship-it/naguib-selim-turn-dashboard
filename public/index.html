@@ -361,7 +361,7 @@ $('currentAdmin').classList.toggle('hidden',!admin||!s.current);
 $('cancelAssignment').classList.toggle('hidden',!s.current?.assignment_status||s.current.assignment_status!=='pending');
 $('assignEmployee').disabled=!admin;
 $('assignCurrent').disabled=!admin;
-$('employeeTurnActions').classList.toggle('hidden',s.session?.role!=='employee');
+$('employeeTurnActions').classList.toggle('hidden',s.session?.role!=='employee'||!!s.myClient);
 $('receiveClient').classList.toggle('hidden',!(s.session?.role==='employee' && s.employeeProfile?.active && !s.employeeProfile?.frozen && s.current?.employee_id===s.session.employeeId && s.current?.assignment_status!=='pending' && !s.myClient));
 $('clientWaiting').classList.toggle('hidden',!(s.session?.role==='employee' && !!s.myClient));
 $('receiveTurn').disabled=!!s.myClient;
