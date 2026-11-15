@@ -10,6 +10,7 @@ async function ensure(db){
   db.prepare("CREATE INDEX IF NOT EXISTS idx_chat_messages_room ON chat_messages(room_id,id)"),
   db.prepare("CREATE INDEX IF NOT EXISTS idx_chat_members_key ON chat_members(member_key,room_id)")
  ]);
+ await db.prepare("DELETE FROM chat_members WHERE member_key='admin' AND room_id IN (SELECT room_id FROM chat_rooms WHERE room_type='direct' AND (SELECT COUNT(*) FROM chat_members WHERE room_id=chat_rooms.id)>2 AND (SELECT COUNT(*) FROM chat_members WHERE room_id=chat_rooms.id AND role='employee')=2)").run();
 }
 const key=s=>s.role==="admin"?"admin":"employee:"+s.employeeId;
 const actorName=async(db,s)=>s.role==="admin"?"الأدمن":(await db.prepare("SELECT name FROM employees WHERE id=?").bind(s.employeeId).first())?.name||"موظف";
@@ -74,7 +75,7 @@ export async function handleChatApi(request,env,session){
    }else return json({error:"اختار جهة المحادثة"},400);
   }
   if(type==="direct"){
-   const existing=await db.prepare("SELECT r.id FROM chat_rooms r WHERE r.room_type='direct' AND r.status='active' AND EXISTS(SELECT 1 FROM chat_members a WHERE a.room_id=r.id AND a.member_key=?) AND EXISTS(SELECT 1 FROM chat_members b WHERE b.room_id=r.id AND b.member_key=?) LIMIT 1").bind(members[0].member_key,members[1].member_key).first();
+   const existing=await db.prepare("SELECT r.id FROM chat_rooms r WHERE r.room_type='direct' AND r.status='active' AND (SELECT COUNT(*) FROM chat_members c WHERE c.room_id=r.id)=2 AND EXISTS(SELECT 1 FROM chat_members a WHERE a.room_id=r.id AND a.member_key=?) AND EXISTS(SELECT 1 FROM chat_members b WHERE b.room_id=r.id AND b.member_key=?) LIMIT 1").bind(members[0].member_key,members[1].member_key).first();
    if(existing)return json({ok:true,id:existing.id,existing:true});
   }
   const created=await db.prepare("INSERT INTO chat_rooms(room_type,title,created_by_role,created_by_employee_id) VALUES(?,?,?,?)").bind(type,title,session.role,isEmployee?session.employeeId:null).run();
