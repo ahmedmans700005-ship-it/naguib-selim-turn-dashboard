@@ -368,6 +368,8 @@ test("merchant visits has an isolated five-person roster and separate PIN sessio
   assert.equal(names.includes("محمد"), false);
   const ahmed = listed.data.staff.find(x => x.display_name === "أحمد");
   const tarek = listed.data.staff.find(x => x.display_name === "طارق");
+  const originalAhmedId = db.raw.prepare("SELECT id FROM employees WHERE name='أحمد'").get().id;
+  assert.equal(db.raw.prepare("SELECT employee_id FROM merchant_staff WHERE normalized_name='احمد'").get().employee_id, originalAhmedId);
   const before = db.raw.prepare("SELECT id,name,active,frozen,turns,sort_order FROM employees ORDER BY id").all();
   for (const staff of [ahmed, tarek]) {
     const pin = await call("/api/admin/merchant-visits/staff-pin", {
