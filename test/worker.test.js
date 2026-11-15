@@ -673,3 +673,43 @@ test("chat room creation and messages trigger background push for every recipien
   const denied = await handleChatApi(request("/api/chat/send", { roomId: room.id, message: "بعد الإنهاء" }), env, employee, push);
   assert.equal(denied.status, 409);
 });
+
+
+test("Tarek PIN account sees only targets and can create/read invoices without turn access", async () => {
+  const { call } = await setup();
+  const denied = await call("/api/target/login", { method: "POST", body: { pin: "111111" } });
+  assert.equal(denied.response.status, 401);
+  const login = await call("/api/target/login", { method: "POST", body: { pin: "920739" } });
+  assert.equal(login.response.status, 200);
+  const state = await call("/api/state", { cookie: login.cookie });
+  assert.equal(state.data.session.role, "target");
+  assert.equal(state.data.session.name, "طارق");
+  assert.deepEqual(state.data.employees, []);
+  assert.equal(state.data.current, null);
+  const turnLogin = await call("/api/employee/request", {
+    method: "POST", body: { employeeId: 1 }, cookie: login.cookie
+  });
+  assert.equal(turnLogin.response.status, 403);
+  const created = await call("/api/invoices/create", {
+    method: "POST",
+    cookie: login.cookie,
+    body: {
+      customerName: "عميل اختبار طارق",
+      phone: "01000000000",
+      items: "قماش اختبار",
+      deliveryType: "branch",
+      deliveryDetails: "فرع الاختبار",
+      paymentMethod: "cash",
+      classification: "consumer",
+      discountPercent: 0,
+      price: 1500,
+      notes: "اختبار حساب طارق"
+    }
+  });
+  assert.equal(created.response.status, 200);
+  const invoices = await call("/api/invoices", { cookie: login.cookie });
+  assert.equal(invoices.response.status, 200);
+  assert.equal(invoices.data.rows.length, 1);
+  assert.equal(invoices.data.rows[0].employee_id, 0);
+  assert.equal(invoices.data.rows[0].employee_name, "طارق");
+});
