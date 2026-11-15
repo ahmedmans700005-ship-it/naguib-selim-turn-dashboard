@@ -356,3 +356,97 @@ test("service worker shows a background push and opens the board on click", asyn
   assert.deepEqual(opened, ["/"]);
 });
 
+
+
+test("merchant visits has an isolated five-person roster and separate PIN sessions", async () => {
+  const { db, call } = await setup();
+  await call("/api/state");
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const listed = await call("/api/merchant-visits/staff-list");
+  const names = listed.data.staff.map(x => x.display_name);
+  assert.deepEqual(names, ["أحمد", "طارق", "عبدالله", "إبراهيم", "عبدالرحمن"]);
+  assert.equal(names.includes("محمد"), false);
+  const ahmed = listed.data.staff.find(x => x.display_name === "أحمد");
+  const tarek = listed.data.staff.find(x => x.display_name === "طارق");
+  const before = db.raw.prepare("SELECT id,name,active,frozen,turns,sort_order FROM employees ORDER BY id").all();
+  for (const staff of [ahmed, tarek]) {
+    const pin = await call("/api/admin/merchant-visits/staff-pin", {
+      method: "POST", body: { staffId: staff.id, pin: "246810" }, cookie: admin.cookie
+    });
+    assert.equal(pin.response.status, 200);
+  }
+  const first = await call("/api/merchant-visits/merchant", {
+    method: "POST", body: { name: "تاجر أحمد", phone: "01012345678", staffId: ahmed.id }, cookie: admin.cookie
+  });
+  const second = await call("/api/merchant-visits/merchant", {
+    method: "POST", body: { name: "تاجر طارق", phone: "01112345678", staffId: tarek.id }, cookie: admin.cookie
+  });
+  assert.equal(first.response.status, 200);
+  assert.equal(second.response.status, 200);
+  const login = await call("/api/merchant-visits/login", {
+    method: "POST", body: { name: "احمد", pin: "246810" }
+  });
+  assert.equal(login.response.status, 200);
+  const own = await call("/api/merchant-visits/bootstrap", { cookie: login.cookie });
+  assert.deepEqual(own.data.merchants.map(x => x.name), ["تاجر أحمد"]);
+  assert.equal(own.data.staff.length, 1);
+  assert.equal(own.data.staff[0].display_name, "أحمد");
+  assert.equal((await call("/api/admin/merchant-visits/import", { method: "POST", body: { rows: [] }, cookie: login.cookie })).response.status, 401);
+  assert.equal((await call("/api/state", { cookie: login.cookie })).data.session, null);
+  assert.deepEqual(db.raw.prepare("SELECT id,name,active,frozen,turns,sort_order FROM employees ORDER BY id").all(), before);
+});
+
+test("merchant transfer preserves historical visit performer and restricts staff views", async () => {
+  const { call, db } = await setup();
+  await call("/api/state");
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const staff = (await call("/api/merchant-visits/staff-list")).data.staff;
+  const ahmed = staff.find(x => x.display_name === "أحمد");
+  const tarek = staff.find(x => x.display_name === "طارق");
+  for (const person of [ahmed, tarek]) {
+    await call("/api/admin/merchant-visits/staff-pin", {
+      method: "POST", body: { staffId: person.id, pin: "135790" }, cookie: admin.cookie
+    });
+  }
+  const created = await call("/api/merchant-visits/merchant", {
+    method: "POST", body: { name: "تاجر النقل", staffId: ahmed.id }, cookie: admin.cookie
+  });
+  const ahmedLogin = await call("/api/merchant-visits/login", {
+    method: "POST", body: { name: "أحمد", pin: "135790" }
+  });
+  const visit = await call("/api/merchant-visits/visit", {
+    method: "POST", body: { merchantId: created.data.id, status: "completed", result: "تمت الزيارة", visitedAt: "2026-11-14T12:00:00.000Z" }, cookie: ahmedLogin.cookie
+  });
+  assert.equal(visit.response.status, 200);
+  const transfer = await call("/api/admin/merchant-visits/transfer", {
+    method: "POST", body: { merchantId: created.data.id, staffId: tarek.id }, cookie: admin.cookie
+  });
+  assert.equal(transfer.response.status, 200);
+  const tarekLogin = await call("/api/merchant-visits/login", {
+    method: "POST", body: { name: "طارق", pin: "135790" }
+  });
+  const tarekView = await call("/api/merchant-visits/bootstrap", { cookie: tarekLogin.cookie });
+  assert.equal(tarekView.data.merchants.length, 1);
+  assert.equal(tarekView.data.visits.length, 1);
+  assert.equal(tarekView.data.visits[0].performed_by, "أحمد");
+  const ahmedView = await call("/api/merchant-visits/bootstrap", { cookie: ahmedLogin.cookie });
+  assert.equal(ahmedView.data.merchants.length, 0);
+  assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM merchant_transfer_log WHERE merchant_id=?").get(created.data.id).n, 1);
+  const adminView = await call("/api/merchant-visits/bootstrap", { cookie: admin.cookie });
+  assert.equal(adminView.data.visits[0].performed_by, "أحمد");
+});
+
+test("merchant PIN login is rate limited after repeated failures", async () => {
+  const { call } = await setup();
+  await call("/api/state");
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const staff = (await call("/api/merchant-visits/staff-list")).data.staff[0];
+  await call("/api/admin/merchant-visits/staff-pin", {
+    method: "POST", body: { staffId: staff.id, pin: "987654" }, cookie: admin.cookie
+  });
+  let last;
+  for (let i = 0; i < 5; i++) last = await call("/api/merchant-visits/login", { method: "POST", body: { name: staff.display_name, pin: "000000" } });
+  assert.equal(last.response.status, 401);
+  const locked = await call("/api/merchant-visits/login", { method: "POST", body: { name: staff.display_name, pin: "987654" } });
+  assert.equal(locked.response.status, 429);
+});
