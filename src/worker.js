@@ -888,6 +888,7 @@ async function handleApi(request, env) {
       const updated=await env.DB.prepare("UPDATE shifts SET result=?,resolved_at=CURRENT_TIMESTAMP WHERE id=? AND received_at IS NOT NULL AND resolved_at IS NULL").bind(result,shiftId).run();
       if (!updated.meta.changes) return json({error:"العميل اتسجلت نتيجته بالفعل"},409);
       await env.DB.prepare("UPDATE employee_turn_counter_overrides SET turns=turns+1,updated_at=CURRENT_TIMESTAMP WHERE employee_id=? AND day_key=(SELECT day_key FROM active_day WHERE id=1)").bind(client.employee_id).run();
+      await env.DB.prepare("UPDATE employees SET turns=turns+1 WHERE id=?").bind(client.employee_id).run();
       if(client.request_id) await env.DB.prepare("INSERT INTO shifts(employee_id,request_id,started_at,day_key) SELECT ?,?,CURRENT_TIMESTAMP,day_key FROM active_day WHERE id=1 AND EXISTS(SELECT 1 FROM turn_requests WHERE id=? AND employee_id=? AND status='approved') AND NOT EXISTS(SELECT 1 FROM shifts p WHERE p.employee_id=? AND p.received_at IS NOT NULL AND p.resolved_at IS NULL)").bind(client.employee_id,client.request_id,client.request_id,client.employee_id,client.employee_id).run();
       await audit(env.DB,"admin","resolve_client",result+":"+shiftId+":"+client.employee_id);
        await pushNextQueuedEmployee(env.DB,env);
@@ -902,6 +903,7 @@ async function handleApi(request, env) {
       if(!finalized.meta.changes)return json({error:"الدور اتسجلت نتيجته بالفعل؛ حدّث الصفحة"},409);
       if (result !== "skipped") {
         await env.DB.prepare("UPDATE employee_turn_counter_overrides SET turns=turns+1,updated_at=CURRENT_TIMESTAMP WHERE employee_id=? AND day_key=(SELECT day_key FROM active_day WHERE id=1)").bind(current.employee_id).run();
+      await env.DB.prepare("UPDATE employees SET turns=turns+1 WHERE id=?").bind(current.employee_id).run();
       }
       if(current.request_id) await env.DB.prepare("INSERT INTO shifts(employee_id,request_id,started_at,day_key) SELECT ?,?,CURRENT_TIMESTAMP,day_key FROM active_day WHERE id=1 AND EXISTS(SELECT 1 FROM turn_requests WHERE id=? AND employee_id=? AND status='approved') AND NOT EXISTS(SELECT 1 FROM shifts p WHERE p.employee_id=? AND p.received_at IS NOT NULL AND p.resolved_at IS NULL)").bind(current.employee_id,current.request_id,current.request_id,current.employee_id,current.employee_id).run();
       const max = await env.DB.prepare("SELECT COALESCE(MAX(sort_order),0)+1 AS n FROM employees").first();
@@ -939,6 +941,7 @@ async function handleApi(request, env) {
         const employee=await env.DB.prepare("SELECT id FROM employees WHERE id=?").bind(id).first();
         if(!employee)return json({error:"الموظف غير موجود؛ حدّث الصفحة"},404);
         await env.DB.prepare("INSERT INTO employee_turn_counter_overrides(employee_id,day_key,turns) VALUES(?,?,?) ON CONFLICT(employee_id,day_key) DO UPDATE SET turns=excluded.turns,updated_at=CURRENT_TIMESTAMP").bind(id,day,turns).run();
+        await env.DB.prepare("UPDATE employees SET turns=? WHERE id=?").bind(turns,id).run();
       } else if (input.action === "rename") {
         const name = String(input.name || "").trim().slice(0, 60);
         if (!name) return json({ error: "اكتب الاسم الجديد" }, 400);
@@ -978,10 +981,12 @@ async function handleApi(request, env) {
         if(!employee)return json({error:"الموظف غير موجود؛ حدّث الصفحة"},404);
         await ensureTurnCounterOverrides(env.DB);
         await env.DB.prepare("INSERT INTO employee_turn_counter_overrides(employee_id,day_key,turns) VALUES(?,?,0) ON CONFLICT(employee_id,day_key) DO UPDATE SET turns=0,updated_at=CURRENT_TIMESTAMP").bind(employeeId,cairoDay()).run();
+        await env.DB.prepare("UPDATE employees SET turns=0 WHERE id=?").bind(employeeId).run();
         await audit(env.DB, "admin", "reset_employee_turns", employeeId);
       } else {
         await ensureTurnCounterOverrides(env.DB);
         await env.DB.prepare("INSERT INTO employee_turn_counter_overrides(employee_id,day_key,turns) SELECT id,?,0 FROM employees WHERE 1 ON CONFLICT(employee_id,day_key) DO UPDATE SET turns=0,updated_at=CURRENT_TIMESTAMP").bind(cairoDay()).run();
+        await env.DB.prepare("UPDATE employees SET turns=0").run();
         await audit(env.DB, "admin", "reset_turns");
       }
       return json({ ok: true });
@@ -1079,6 +1084,7 @@ async function handleApi(request, env) {
     const finalized=await env.DB.prepare("UPDATE shifts SET result=?,resolved_at=CURRENT_TIMESTAMP WHERE id=? AND received_at IS NOT NULL AND resolved_at IS NULL").bind(input.result,current.id).run();
     if(!finalized.meta.changes)return json({error:"تم تسجيل نتيجة العميل بالفعل؛ حدّث الصفحة"},409);
     await env.DB.prepare("UPDATE employee_turn_counter_overrides SET turns=turns+1,updated_at=CURRENT_TIMESTAMP WHERE employee_id=? AND day_key=(SELECT day_key FROM active_day WHERE id=1)").bind(current.employee_id).run();
+      await env.DB.prepare("UPDATE employees SET turns=turns+1 WHERE id=?").bind(current.employee_id).run();
     if(current.request_id) await env.DB.prepare("INSERT INTO shifts(employee_id,request_id,started_at,day_key) SELECT ?,?,CURRENT_TIMESTAMP,day_key FROM active_day WHERE id=1 AND EXISTS(SELECT 1 FROM turn_requests WHERE id=? AND employee_id=? AND status='approved') AND NOT EXISTS(SELECT 1 FROM shifts p WHERE p.employee_id=? AND p.received_at IS NOT NULL AND p.resolved_at IS NULL)").bind(current.employee_id,current.request_id,current.request_id,current.employee_id,current.employee_id).run();
     await audit(env.DB,"employee:"+session.employeeId,"finish_turn",input.result+":"+current.id);
      await pushNextQueuedEmployee(env.DB,env);
