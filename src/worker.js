@@ -446,7 +446,7 @@ async function handleApi(request, env) {
   }
   const adminOnly = () => session?.role === "admin";
   const employeeOnly = () => session?.role === "employee";
-  if (path.startsWith("/api/chat/")) return await handleChatApi(request,env,session);
+  if (path.startsWith("/api/chat/")) return await handleChatApi(request,env,session,(role,employeeId,title,message,tag)=>pushToRecipient(env.DB,env,role,employeeId,title,message,tag));
 
   if (request.method === "GET" && path === "/api/push/config") {
     if(!session) return json({error:"سجل الدخول أولًا"},401);

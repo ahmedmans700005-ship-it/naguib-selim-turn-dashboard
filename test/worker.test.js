@@ -4,6 +4,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { runInNewContext, Script } from "node:vm";
 import worker from "../src/worker.js";
+import { handleChatApi } from "../src/chat.js";
 
 const RealDate = globalThis.Date;
 let testNow = RealDate.parse("2026-11-14T10:00:00.000Z"); // noon in Cairo
@@ -629,4 +630,37 @@ test("printable invoice includes official Naguib Selim brand logo", async () => 
   assert.match(html,/logo_ns-01_1\.png/);
   assert.match(html,/class="print-logo"/);
   assert.match(html,/alt="Naguib Selim"/);
+});
+
+
+test("chat room creation and messages trigger background push for every recipient", async () => {
+  const db = makeDb();
+  const files = (await readdir(new URL("../migrations/", import.meta.url))).filter(name => name.endsWith(".sql")).sort();
+  for (const file of files) db.raw.exec(await readFile(new URL(`../migrations/${file}`, import.meta.url), "utf8"));
+  db.raw.prepare("INSERT INTO employees(name,sort_order) VALUES(?,?)").run("موظف اختبار", 1);
+  const employeeId = Number(db.raw.prepare("SELECT id FROM employees WHERE name=?").get("موظف اختبار").id);
+  const env = { DB: db };
+  const pushes = [];
+  const push = async (...args) => { pushes.push(args); };
+  const admin = { role: "admin", employeeId: null };
+  const employee = { role: "employee", employeeId };
+  const request = (path, body) => new Request("https://local.test" + path, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body)
+  });
+  const created = await handleChatApi(request("/api/chat/rooms", { target: "employee:" + employeeId }), env, admin, push);
+  const room = await created.json();
+  assert.equal(created.status, 200);
+  assert.equal(pushes.length, 1);
+  assert.equal(pushes[0][0], "employee");
+  assert.equal(pushes[0][1], employeeId);
+  assert.match(pushes[0][3], /الأدمن/);
+  pushes.length = 0;
+  const sent = await handleChatApi(request("/api/chat/send", { roomId: room.id, message: "رسالة اختبار من الأدمن" }), env, admin, push);
+  assert.equal(sent.status, 200);
+  assert.equal(pushes.length, 1);
+  assert.equal(pushes[0][0], "employee");
+  assert.equal(pushes[0][1], employeeId);
+  assert.equal(pushes[0][2], "💬 رسالة جديدة من الأدمن");
+  assert.equal(pushes[0][3], "رسالة اختبار من الأدمن");
+  assert.equal(pushes[0][4], "chat-room-" + room.id);
 });
