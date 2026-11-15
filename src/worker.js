@@ -119,6 +119,8 @@ async function ensureMerchantTables(db){
   db.prepare("CREATE TABLE IF NOT EXISTS merchants(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,phone TEXT,area TEXT,address TEXT,notes TEXT,assigned_staff_id INTEGER NOT NULL REFERENCES merchant_staff(id),status TEXT NOT NULL DEFAULT 'active',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
   db.prepare("CREATE TABLE IF NOT EXISTS merchant_visits(id INTEGER PRIMARY KEY AUTOINCREMENT,merchant_id INTEGER NOT NULL REFERENCES merchants(id),performed_by_staff_id INTEGER NOT NULL REFERENCES merchant_staff(id),status TEXT NOT NULL CHECK(status IN ('completed','not_done','scheduled','cancelled')),scheduled_for TEXT,visited_at TEXT,result TEXT,notes TEXT,amount REAL,follow_up_at TEXT,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
   db.prepare("CREATE TABLE IF NOT EXISTS merchant_transfer_log(id INTEGER PRIMARY KEY AUTOINCREMENT,merchant_id INTEGER NOT NULL,from_staff_id INTEGER,to_staff_id INTEGER NOT NULL,actor TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
+  db.prepare("CREATE TABLE IF NOT EXISTS merchant_login_attempts(id INTEGER PRIMARY KEY AUTOINCREMENT,ip_hash TEXT NOT NULL,attempted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
+  db.prepare("CREATE INDEX IF NOT EXISTS idx_merchant_login_attempts ON merchant_login_attempts(ip_hash,attempted_at)"),
   db.prepare("CREATE INDEX IF NOT EXISTS idx_merchants_staff ON merchants(assigned_staff_id,status)"),
   db.prepare("CREATE INDEX IF NOT EXISTS idx_merchant_visits_merchant ON merchant_visits(merchant_id,created_at DESC)")
  ]);
@@ -445,9 +447,16 @@ async function handleApi(request, env) {
     const r=await env.DB.prepare("SELECT id,display_name FROM merchant_staff WHERE active=1 ORDER BY id").all();return json({staff:r.results||[]});
   }
   if(request.method==="POST"&&path==="/api/merchant-visits/login"){
-    const x=await body(request),name=targetName(x.name),pin=String(x.pin||"");
+    const x=await body(request),name=targetName(x.name),pin=String(x.pin||""),ip=request.headers.get("CF-Connecting-IP")||"unknown";
+    const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ip)),ipHash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+    const attempts=await env.DB.prepare("SELECT COUNT(*) AS n FROM merchant_login_attempts WHERE ip_hash=? AND attempted_at>=datetime('now','-15 minutes')").bind(ipHash).first();
+    if(Number(attempts?.n||0)>=5)return json({error:"محاولات دخول كثيرة؛ استنى 15 دقيقة وجرب تاني"},429);
     const staff=await env.DB.prepare("SELECT id,pin_salt,pin_hash FROM merchant_staff WHERE normalized_name=? AND active=1").bind(name).first();
-    if(!staff?.pin_hash||!constantEqual(await passwordDigest(pin,staff.pin_salt),staff.pin_hash))return json({error:"الاسم أو رمز الدخول غير صحيح، أو لم يضبط الأدمن رمزك بعد"},401);
+    if(!staff?.pin_hash||!constantEqual(await passwordDigest(pin,staff.pin_salt),staff.pin_hash)){
+      await env.DB.prepare("INSERT INTO merchant_login_attempts(ip_hash) VALUES(?)").bind(ipHash).run();
+      return json({error:"الاسم أو رمز الدخول غير صحيح، أو لم يضبط الأدمن رمزك بعد"},401);
+    }
+    await env.DB.prepare("DELETE FROM merchant_login_attempts WHERE ip_hash=?").bind(ipHash).run();
     return json({ok:true},200,{"set-cookie":merchantSetCookie(await merchantLoginCookie(staff.id,env.SESSION_SECRET))});
   }
   if(request.method==="POST"&&path==="/api/merchant-visits/logout")return json({ok:true},200,{"set-cookie":merchantClearCookie});
