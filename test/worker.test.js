@@ -426,3 +426,21 @@ test("admin arrows reorder the actual current turn immediately", async () => {
   assert.equal(first.response.status, 200);
   assert.equal(second.response.status, 200);
 });
+
+test("daily turn counter uses only completed turns from the active day while archive keeps yesterday", async () => {
+  testNow = RealDate.parse("2026-11-15T10:00:00.000Z");
+  const { db, call } = await setup();
+  await call("/api/state");
+  const employee = db.raw.prepare("SELECT id FROM employees ORDER BY id LIMIT 1").get();
+  db.raw.prepare("UPDATE employees SET turns=9 WHERE id=?").run(employee.id);
+  db.raw.prepare("INSERT INTO shifts(employee_id,started_at,day_key,result,resolved_at) VALUES(?,CURRENT_TIMESTAMP,'2026-11-14','success',CURRENT_TIMESTAMP),(?,CURRENT_TIMESTAMP,'2026-11-14','failed',CURRENT_TIMESTAMP),(?,CURRENT_TIMESTAMP,'2026-11-15','success',CURRENT_TIMESTAMP),(?,CURRENT_TIMESTAMP,'2026-11-15','skipped',CURRENT_TIMESTAMP)").run(employee.id,employee.id,employee.id,employee.id);
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const today = await call("/api/state", { cookie: admin.cookie });
+  const todayRow = today.data.employees.find(e => e.id === employee.id);
+  assert.equal(todayRow.turns, 1);
+  const yesterday = await call("/api/admin/archive?period=day&date=2026-11-14", { cookie: admin.cookie });
+  const yesterdayRow = yesterday.data.rows.find(e => e.employee_id === employee.id);
+  assert.equal(yesterdayRow.turns, 2);
+  assert.equal(yesterdayRow.wins, 1);
+  assert.equal(yesterdayRow.losses, 1);
+});
