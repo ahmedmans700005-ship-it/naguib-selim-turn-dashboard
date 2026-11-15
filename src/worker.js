@@ -541,7 +541,7 @@ async function handleApi(request, env) {
       const row=rows[i],mid=Number(row.merchantId||row.merchant_id)||0,name=targetName(row.merchantName||row.merchant_name||row.merchant||"");
       const merchantId=byId.get(mid)||(byName.get(name)?.length===1?byName.get(name)[0]:0);
       const staffId=Number(row.staffId||row.staff_id)||staffByName.get(targetName(row.staff||row.performed_by||""))||Number(x.defaultStaffId);
-      const rawStatus=String(row.status||"completed").trim().toLowerCase();
+      const rawStatus=String(row.status||"").trim().toLowerCase();
       const status=({"تمت":"completed","لم تتم":"not_done","مجدولة":"scheduled","ملغاة":"cancelled","completed":"completed","not_done":"not_done","scheduled":"scheduled","cancelled":"cancelled"})[rawStatus];
       const when=String(row.visitedAt||row.visited_at||row.date||"").trim(),scheduled=String(row.scheduledFor||row.scheduled_for||"").trim();
       const resultText=String(row.result||"").trim(),amountRaw=row.amount===""||row.amount==null?null:Number(row.amount);
