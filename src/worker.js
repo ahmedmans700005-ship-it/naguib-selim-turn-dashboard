@@ -369,7 +369,7 @@ const invoiceTablesReady = new WeakSet();
 async function ensureInvoiceTables(db) {
   if (invoiceTablesReady.has(db)) return;
   await db.batch([
-    db.prepare("CREATE TABLE IF NOT EXISTS invoice_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, employee_id INTEGER NOT NULL, employee_name TEXT NOT NULL, customer_name TEXT NOT NULL, phone TEXT NOT NULL, items TEXT NOT NULL, delivery_type TEXT NOT NULL CHECK(delivery_type IN ('branch','shipping')), delivery_details TEXT NOT NULL, payment_method TEXT NOT NULL DEFAULT 'cash' CHECK(payment_method IN ('cash','visa','instapay_wallet','installments')), classification TEXT, discount_percent REAL NOT NULL DEFAULT 0 CHECK(discount_percent>=0 AND discount_percent<=100), price REAL NOT NULL CHECK(price>=0), notes TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','price_approved','issued','deleted')), price_changed INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, price_approved_at TEXT, issued_at TEXT, deleted_at TEXT)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS invoice_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, employee_id INTEGER NOT NULL, employee_name TEXT NOT NULL, customer_name TEXT NOT NULL, phone TEXT NOT NULL, items TEXT NOT NULL, delivery_type TEXT NOT NULL CHECK(delivery_type IN ('branch','shipping')), delivery_details TEXT NOT NULL, payment_method TEXT NOT NULL DEFAULT 'cash' CHECK(payment_method IN ('cash','visa','instapay_wallet','installments')), classification TEXT, discount_percent REAL NOT NULL DEFAULT 0 CHECK(discount_percent>=0 AND discount_percent<=100), invoice_number TEXT, price REAL NOT NULL CHECK(price>=0), notes TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','price_approved','issued','deleted')), price_changed INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, price_approved_at TEXT, issued_at TEXT, deleted_at TEXT)"),
     db.prepare("CREATE INDEX IF NOT EXISTS idx_invoice_employee ON invoice_requests(employee_id,created_at DESC)"),
     db.prepare("CREATE INDEX IF NOT EXISTS idx_invoice_status ON invoice_requests(status,created_at DESC)"),
     db.prepare("CREATE TABLE IF NOT EXISTS invoice_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, invoice_id INTEGER NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, details TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
@@ -377,9 +377,20 @@ async function ensureInvoiceTables(db) {
   for (const sql of [
     "ALTER TABLE invoice_requests ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'cash' CHECK(payment_method IN ('cash','visa','instapay_wallet','installments'))",
     "ALTER TABLE invoice_requests ADD COLUMN classification TEXT",
-    "ALTER TABLE invoice_requests ADD COLUMN discount_percent REAL NOT NULL DEFAULT 0 CHECK(discount_percent>=0 AND discount_percent<=100)"
+    "ALTER TABLE invoice_requests ADD COLUMN discount_percent REAL NOT NULL DEFAULT 0 CHECK(discount_percent>=0 AND discount_percent<=100)",
+    "ALTER TABLE invoice_requests ADD COLUMN invoice_number TEXT"
   ]) { try { await db.prepare(sql).run(); } catch (error) { if (!String(error?.message||error).toLowerCase().includes("duplicate column")) throw error; } }
+  await db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_invoice_number_unique ON invoice_requests(invoice_number) WHERE invoice_number IS NOT NULL").run();
+  await db.prepare("UPDATE invoice_requests SET invoice_number='NS-'||upper(substr(hex(randomblob(5)),1,10)) WHERE status='issued' AND invoice_number IS NULL").run();
   invoiceTablesReady.add(db);
+}
+async function makeInvoiceNumber(db) {
+  for(let attempt=0;attempt<8;attempt++){
+    const bytes=crypto.getRandomValues(new Uint8Array(5));
+    const number="NS-"+Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("").toUpperCase();
+    if(!await db.prepare("SELECT id FROM invoice_requests WHERE invoice_number=?").bind(number).first()) return number;
+  }
+  throw new Error("تعذر إنشاء رقم فاتورة فريد. حاول مرة أخرى.");
 }
 async function invoiceAudit(db, invoiceId, actor, action, details = "") {
   await db.prepare("INSERT INTO invoice_audit(invoice_id,actor,action,details) VALUES(?,?,?,?)")
@@ -394,7 +405,7 @@ function invoiceText(value, max) {
   return String(value ?? "").trim().slice(0, max);
 }
 function invoiceInputValid(input) {
-  const customerName=invoiceText(input.customerName,120), phone=invoiceText(input.phone,40);
+  const customerName=invoiceText(input.customerName,120).replace(/[\u0640]/g,"").replace(/\s+/g," "), phone=invoiceText(input.phone,40);
   const items=invoiceText(input.items,4000), deliveryType=input.deliveryType, paymentMethod=input.paymentMethod;
   const classification=input.classification||"", discountPercent=input.discountPercent===""||input.discountPercent==null?0:Number(input.discountPercent);
   const deliveryDetails=invoiceText(input.deliveryDetails,1000), notes=invoiceText(input.notes,2000);
@@ -490,16 +501,18 @@ async function handleApi(request, env) {
     await ensureInvoiceTables(env.DB);
     if (adminOnly()) {
       const view=url.searchParams.get("view")==="archive" || url.searchParams.get("view")==="reports" ? "archive" : "pending";
+      const q=String(url.searchParams.get("q")||"").trim().slice(0,120), like="%"+q+"%";
       const rows=await env.DB.prepare(view==="archive"
-        ? "SELECT * FROM invoice_requests WHERE status='issued' ORDER BY issued_at DESC,id DESC"
-        : "SELECT * FROM invoice_requests WHERE status IN ('pending','price_approved') ORDER BY created_at ASC,id ASC").all();
-      const summary=await env.DB.prepare("SELECT COUNT(*) AS count,COALESCE(SUM(price),0) AS total FROM invoice_requests WHERE status='issued'").first();
-      const byEmployee=await env.DB.prepare("SELECT employee_name,COUNT(*) AS count,COALESCE(SUM(price),0) AS total FROM invoice_requests WHERE status='issued' GROUP BY employee_id,employee_name ORDER BY employee_name COLLATE NOCASE").all();
+        ? "SELECT * FROM invoice_requests WHERE status='issued' AND (?='' OR customer_name LIKE ? OR phone LIKE ?) ORDER BY issued_at DESC,id DESC"
+        : "SELECT * FROM invoice_requests WHERE status IN ('pending','price_approved') AND (?='' OR customer_name LIKE ? OR phone LIKE ?) ORDER BY created_at ASC,id ASC").bind(q,like,like).all();
+      const summary=await env.DB.prepare("SELECT COUNT(*) AS count,COALESCE(SUM(price*(1-discount_percent/100)),0) AS total FROM invoice_requests WHERE status='issued'").first();
+      const byEmployee=await env.DB.prepare("SELECT employee_name,COUNT(*) AS count,COALESCE(SUM(price*(1-discount_percent/100)),0) AS total FROM invoice_requests WHERE status='issued' GROUP BY employee_id,employee_name ORDER BY employee_name COLLATE NOCASE").all();
       return json({rows:rows.results||[],view,summary,byEmployee:byEmployee.results||[]});
     }
     if (!employeeOnly()) return json({error:"غير مسموح"},403);
-    const rows=await env.DB.prepare("SELECT * FROM invoice_requests WHERE employee_id=? AND status<>'deleted' ORDER BY id DESC")
-      .bind(session.employeeId).all();
+    const q=String(url.searchParams.get("q")||"").trim().slice(0,120), like="%"+q+"%";
+    const rows=await env.DB.prepare("SELECT * FROM invoice_requests WHERE employee_id=? AND status<>'deleted' AND (?='' OR customer_name LIKE ? OR phone LIKE ?) ORDER BY id DESC")
+      .bind(session.employeeId,q,like,like).all();
     return json({rows:rows.results||[],view:"employee"});
   }
   if (request.method === "GET" && path === "/api/invoices/audit") {
@@ -519,6 +532,7 @@ async function handleApi(request, env) {
       .bind(session.employeeId,employee.name,data.customerName,data.phone,data.items,data.deliveryType,data.deliveryDetails,data.paymentMethod,data.classification,data.discountPercent,data.price,data.notes).run();
     const id=Number(result.meta.last_row_id);
     await invoiceAudit(env.DB,id,"employee:"+session.employeeId,"created",JSON.stringify(data));
+    await env.DB.prepare("INSERT INTO notifications(recipient_role,recipient_employee_id,message) VALUES('admin',NULL,?)").bind("طلب فاتورة جديد من "+employee.name+" للعميل "+data.customerName).run();
     await pushToRecipient(env.DB,env,"admin",null,"طلب إصدار فاتورة جديد","طلب جديد من "+employee.name+" للعميل "+data.customerName,"invoice-request").catch(()=>{});
     return json({ok:true,id,message:"تم إرسال طلب إصدار الفاتورة للأدمن."});
   }
@@ -544,10 +558,12 @@ async function handleApi(request, env) {
     }
     if(action==="issue"){
       if(current.status!=="price_approved") return json({error:"اعتمد السعر أولًا قبل إصدار الفاتورة."},409);
-      await env.DB.prepare("UPDATE invoice_requests SET status='issued',issued_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='price_approved'").bind(id).run();
-      await invoiceAudit(env.DB,id,"admin","issued",JSON.stringify({customer:current.customer_name,price:current.price}));
-      await invoiceEmployeeNotice(env.DB,env,current.employee_id,"تم إصدار الفاتورة","تم إصدار الفاتورة للعميل "+current.customer_name+" بقيمة "+Number(current.price).toLocaleString("en-US")+" جنيه مصري.","invoice-issued");
-      return json({ok:true,message:"تم إصدار الفاتورة ونقلها للتقارير والأرشيف."});
+      const invoiceNumber=current.invoice_number||await makeInvoiceNumber(env.DB);
+      await env.DB.prepare("UPDATE invoice_requests SET status='issued',invoice_number=?,issued_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='price_approved'").bind(invoiceNumber,id).run();
+      const netPrice=Number(current.price)*(1-Number(current.discount_percent||0)/100);
+      await invoiceAudit(env.DB,id,"admin","issued",JSON.stringify({invoiceNumber,customer:current.customer_name,price:current.price,netPrice}));
+      await invoiceEmployeeNotice(env.DB,env,current.employee_id,"تم إصدار الفاتورة","تم إصدار الفاتورة رقم "+invoiceNumber+" للعميل "+current.customer_name+" بقيمة بعد الخصم "+netPrice.toLocaleString("en-US")+" جنيه مصري.","invoice-issued");
+      return json({ok:true,invoiceNumber,message:"تم إصدار الفاتورة ونقلها للتقارير والأرشيف."});
     }
     if(action==="edit"){
       const data=invoiceInputValid(input);
