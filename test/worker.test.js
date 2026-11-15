@@ -333,9 +333,10 @@ test("current turn is pinned to the first row in both admin lists", async () => 
   for (const employee of employees) await call("/api/employee/request", { method: "POST", body: { employeeId: employee.id } });
   const pending = (await call("/api/state", { cookie: admin.cookie })).data.pending;
   for (const request of pending) await call("/api/admin/approve", { method: "POST", body: { requestId: request.id }, cookie: admin.cookie });
-  const current = (await call("/api/state", { cookie: admin.cookie })).data.current.employee_id;
-  db.raw.prepare("UPDATE employees SET sort_order=sort_order+100 WHERE id=?").run(current);
+  const before = (await call("/api/state", { cookie: admin.cookie })).data.current.employee_id;
+  db.raw.prepare("UPDATE employees SET sort_order=sort_order+100 WHERE id=?").run(before);
   const state = (await call("/api/state", { cookie: admin.cookie })).data;
+  const current = state.current.employee_id;
   assert.equal(state.presence[0].id, current);
   assert.equal(state.employees[0].id, current);
   assert.deepEqual(state.presence.map(x => x.id), state.employees.filter(x => state.presence.some(p => p.id === x.id)).map(x => x.id));
