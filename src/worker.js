@@ -295,7 +295,7 @@ async function readTargets(env, force = false) {
   return value;
 }
 async function authorizedTargets(db, session, env, force = false) {
-  if(!session || !["admin","employee"].includes(session.role)) return json({error:"سجل الدخول أولًا"},401);
+  if(!session || !["admin","employee","target"].includes(session.role)) return json({error:"سجل الدخول أولًا"},401);
   try {
     const data=await readTargets(env, force);
     if(session.role==="admin") return json({...data,employees:data.employees});
