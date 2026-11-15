@@ -620,3 +620,11 @@ test("issued invoices get unique printable numbers, searchable customer details 
   assert.match(html,/السعر بعد الخصم/);
   assert.match(html,/غير مصرح بها من الفرع/);
 });
+
+
+test("printable invoice includes official Naguib Selim brand logo", async () => {
+  const html=await readFile(new URL("../public/index.html",import.meta.url),"utf8");
+  assert.match(html,/logo_ns-01_1\.png/);
+  assert.match(html,/class="print-logo"/);
+  assert.match(html,/alt="Naguib Selim"/);
+});
