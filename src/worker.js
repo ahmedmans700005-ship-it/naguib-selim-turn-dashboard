@@ -107,6 +107,31 @@ async function ensureActiveDay(db, env) {
   }
 }
 let employeeProfilesReady = false;
+
+const MERCHANT_NAMES=["أحمد","طارق","عبدالله","إبراهيم","عبدالرحمن"], MCOOKIE="ns_merchant_session";
+const merchantSetCookie=t=>MCOOKIE+"="+encodeURIComponent(t)+"; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age="+SESSION_SECONDS;
+const merchantClearCookie=MCOOKIE+"=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0";
+async function ensureMerchantTables(db){
+ await db.batch([
+  db.prepare("CREATE TABLE IF NOT EXISTS merchant_staff(id INTEGER PRIMARY KEY AUTOINCREMENT,display_name TEXT NOT NULL,normalized_name TEXT NOT NULL UNIQUE,employee_id INTEGER,pin_salt TEXT,pin_hash TEXT,active INTEGER NOT NULL DEFAULT 1)"),
+  db.prepare("CREATE TABLE IF NOT EXISTS merchants(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,phone TEXT,area TEXT,address TEXT,notes TEXT,assigned_staff_id INTEGER NOT NULL REFERENCES merchant_staff(id),status TEXT NOT NULL DEFAULT 'active',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
+  db.prepare("CREATE TABLE IF NOT EXISTS merchant_visits(id INTEGER PRIMARY KEY AUTOINCREMENT,merchant_id INTEGER NOT NULL REFERENCES merchants(id),performed_by_staff_id INTEGER NOT NULL REFERENCES merchant_staff(id),status TEXT NOT NULL CHECK(status IN ('completed','not_done','scheduled','cancelled')),scheduled_for TEXT,visited_at TEXT,result TEXT,notes TEXT,amount REAL,follow_up_at TEXT,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
+  db.prepare("CREATE TABLE IF NOT EXISTS merchant_transfer_log(id INTEGER PRIMARY KEY AUTOINCREMENT,merchant_id INTEGER NOT NULL,from_staff_id INTEGER,to_staff_id INTEGER NOT NULL,actor TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
+  db.prepare("CREATE INDEX IF NOT EXISTS idx_merchants_staff ON merchants(assigned_staff_id,status)"),
+  db.prepare("CREATE INDEX IF NOT EXISTS idx_merchant_visits_merchant ON merchant_visits(merchant_id,created_at DESC)")
+ ]);
+ const employees=await db.prepare("SELECT id,name FROM employees").all(), ids=new Map((employees.results||[]).map(e=>[targetName(e.name),e.id]));
+ for(const name of MERCHANT_NAMES)await db.prepare("INSERT INTO merchant_staff(display_name,normalized_name,employee_id) VALUES(?,?,?) ON CONFLICT(normalized_name) DO UPDATE SET employee_id=COALESCE(excluded.employee_id,merchant_staff.employee_id),active=1").bind(name,targetName(name),ids.get(targetName(name))||null).run();
+}
+async function readMerchantStaff(request,secret,db){
+ const token=cookieValue(request,MCOOKIE),[b,s]=token.split(".");if(!b||!s)return null;
+ if(!constantEqual(s,await sign(b,secret)))return null;
+ try{const raw=atob(b.replace(/-/g,"+").replace(/_/g,"/")),p=JSON.parse(new TextDecoder().decode(Uint8Array.from(raw,c=>c.charCodeAt(0))));
+ if(!p.exp||p.exp<Date.now()/1000)return null;
+ const staff=await db.prepare("SELECT id,display_name,employee_id FROM merchant_staff WHERE id=? AND active=1").bind(p.sid).first();return staff||null;}catch{return null;}
+}
+async function merchantLoginCookie(id,secret){const b=base64url(new TextEncoder().encode(JSON.stringify({sid:id,exp:Math.floor(Date.now()/1000)+SESSION_SECONDS})));return b+"."+await sign(b,secret);}
+
 async function ensureEmployeeProfiles(db) {
   if (employeeProfilesReady) return;
   await db.prepare("CREATE TABLE IF NOT EXISTS employee_profiles (employee_id INTEGER PRIMARY KEY REFERENCES employees(id) ON DELETE CASCADE, photo_data TEXT, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
@@ -410,6 +435,60 @@ async function handleApi(request, env) {
     // survives browser/app restarts; never mint a new session from an ID.
     return json({error:"انتهت جلسة الدخول. سجّل الدخول من جديد لحماية حسابك."},401);
   }
+
+  if(path.startsWith("/api/merchant-visits")||path.startsWith("/api/admin/merchant-visits"))await ensureMerchantTables(env.DB);
+  if(request.method==="GET"&&path==="/api/merchant-visits/staff-list"){
+    const r=await env.DB.prepare("SELECT id,display_name FROM merchant_staff WHERE active=1 ORDER BY id").all();return json({staff:r.results||[]});
+  }
+  if(request.method==="POST"&&path==="/api/merchant-visits/login"){
+    const x=await body(request),name=targetName(x.name),pin=String(x.pin||"");
+    const staff=await env.DB.prepare("SELECT id,pin_salt,pin_hash FROM merchant_staff WHERE normalized_name=? AND active=1").bind(name).first();
+    if(!staff?.pin_hash||!constantEqual(await passwordDigest(pin,staff.pin_salt),staff.pin_hash))return json({error:"الاسم أو رمز الدخول غير صحيح، أو لم يضبط الأدمن رمزك بعد"},401);
+    return json({ok:true},200,{"set-cookie":merchantSetCookie(await merchantLoginCookie(staff.id,env.SESSION_SECRET))});
+  }
+  if(request.method==="POST"&&path==="/api/merchant-visits/logout")return json({ok:true},200,{"set-cookie":merchantClearCookie});
+  const mstaff=await readMerchantStaff(request,env.SESSION_SECRET,env.DB),madmin=session?.role==="admin";
+  if(request.method==="POST"&&path==="/api/admin/merchant-visits/staff-pin"){
+    if(!madmin)return json({error:"يلزم دخول الأدمن"},401);
+    const x=await body(request),id=Number(x.staffId),pin=String(x.pin||"");
+    if(!Number.isSafeInteger(id)||!/^[0-9]{4,12}$/.test(pin))return json({error:"اختار الموظف واكتب رمزًا من 4 إلى 12 رقمًا"},400);
+    const salt=base64url(crypto.getRandomValues(new Uint8Array(16))),hash=await passwordDigest(pin,salt);
+    const r=await env.DB.prepare("UPDATE merchant_staff SET pin_salt=?,pin_hash=? WHERE id=? AND active=1").bind(salt,hash,id).run();
+    if(!r.meta.changes)return json({error:"الموظف غير موجود"},404);return json({ok:true});
+  }
+  if(request.method==="GET"&&path==="/api/merchant-visits/bootstrap"){
+    if(!madmin&&!mstaff)return json({error:"سجل دخولك إلى وحدة زيارات التجار"},401);
+    const staff=await env.DB.prepare("SELECT id,display_name,employee_id,CASE WHEN pin_hash IS NULL THEN 0 ELSE 1 END AS pin_ready FROM merchant_staff WHERE active=1 ORDER BY id").all();
+    const merchants=madmin?await env.DB.prepare("SELECT m.*,s.display_name AS staff_name FROM merchants m JOIN merchant_staff s ON s.id=m.assigned_staff_id ORDER BY m.status,m.name").all():await env.DB.prepare("SELECT m.*,s.display_name AS staff_name FROM merchants m JOIN merchant_staff s ON s.id=m.assigned_staff_id WHERE m.assigned_staff_id=? ORDER BY m.status,m.name").bind(mstaff.id).all();
+    const visits=madmin?await env.DB.prepare("SELECT v.*,m.name AS merchant_name,s.display_name AS performed_by FROM merchant_visits v JOIN merchants m ON m.id=v.merchant_id JOIN merchant_staff s ON s.id=v.performed_by_staff_id ORDER BY v.id DESC LIMIT 500").all():await env.DB.prepare("SELECT v.*,m.name AS merchant_name,s.display_name AS performed_by FROM merchant_visits v JOIN merchants m ON m.id=v.merchant_id JOIN merchant_staff s ON s.id=v.performed_by_staff_id WHERE m.assigned_staff_id=? ORDER BY v.id DESC LIMIT 300").bind(mstaff.id).all();
+    return json({isAdmin:madmin,me:mstaff||null,staff:staff.results||[],merchants:merchants.results||[],visits:visits.results||[]});
+  }
+  if(request.method==="POST"&&path==="/api/merchant-visits/merchant"){
+    if(!madmin&&!mstaff)return json({error:"سجل دخولك أولًا"},401);
+    const x=await body(request),name=String(x.name||"").trim(),phone=String(x.phone||"").trim(),owner=madmin?Number(x.staffId):mstaff.id;
+    if(name.length<2||name.length>160)return json({error:"اكتب اسم التاجر"},400);
+    if(!await env.DB.prepare("SELECT id FROM merchant_staff WHERE id=? AND active=1").bind(owner).first())return json({error:"اختار الموظف المسؤول"},400);
+    const digits=phone.replace(/[^0-9]/g,"");
+    if(digits.length>=7){const dup=await env.DB.prepare("SELECT id,name FROM merchants WHERE phone=? AND status='active'").bind(phone).first();if(dup)return json({error:"التاجر مسجل بالفعل: "+dup.name},409);}
+    const r=await env.DB.prepare("INSERT INTO merchants(name,phone,area,address,notes,assigned_staff_id) VALUES(?,?,?,?,?,?)").bind(name,phone,String(x.area||""),String(x.address||""),String(x.notes||""),owner).run();return json({ok:true,id:r.meta.last_row_id});
+  }
+  if(request.method==="POST"&&path==="/api/merchant-visits/visit"){
+    if(!madmin&&!mstaff)return json({error:"سجل دخولك أولًا"},401);
+    const x=await body(request),mid=Number(x.merchantId),status=String(x.status||"");
+    if(!["completed","not_done","scheduled","cancelled"].includes(status))return json({error:"حالة الزيارة غير صحيحة"},400);
+    const m=await env.DB.prepare("SELECT id,assigned_staff_id FROM merchants WHERE id=? AND status='active'").bind(mid).first();
+    if(!m)return json({error:"التاجر غير موجود"},404);if(mstaff&&Number(m.assigned_staff_id)!==Number(mstaff.id))return json({error:"التاجر مش ضمن قائمتك"},403);
+    if(status==="not_done"&&!String(x.result||"").trim())return json({error:"اكتب سبب عدم تنفيذ الزيارة"},400);
+    const by=mstaff?.id||Number(x.performedBy||m.assigned_staff_id);
+    const r=await env.DB.prepare("INSERT INTO merchant_visits(merchant_id,performed_by_staff_id,status,scheduled_for,visited_at,result,notes,amount,follow_up_at) VALUES(?,?,?,?,?,?,?,?,?)").bind(mid,by,status,status==="scheduled"?x.scheduledFor||null:null,status==="completed"||status==="not_done"?x.visitedAt||new Date().toISOString():null,String(x.result||""),String(x.notes||""),x.amount===""||x.amount==null?null:Number(x.amount),x.followUpAt||null).run();return json({ok:true,id:r.meta.last_row_id});
+  }
+  if(request.method==="POST"&&path==="/api/admin/merchant-visits/transfer"){
+    if(!madmin)return json({error:"النقل للأدمن فقط"},401);
+    const x=await body(request),mid=Number(x.merchantId),to=Number(x.staffId),m=await env.DB.prepare("SELECT assigned_staff_id FROM merchants WHERE id=? AND status='active'").bind(mid).first(),s=await env.DB.prepare("SELECT id FROM merchant_staff WHERE id=? AND active=1").bind(to).first();
+    if(!m||!s)return json({error:"اختار تاجرًا وموظفًا صحيحين"},400);if(Number(m.assigned_staff_id)===to)return json({error:"التاجر بالفعل مع الموظف المختار"},409);
+    await env.DB.batch([env.DB.prepare("INSERT INTO merchant_transfer_log(merchant_id,from_staff_id,to_staff_id,actor) VALUES(?,?,?,'admin')").bind(mid,m.assigned_staff_id,to),env.DB.prepare("UPDATE merchants SET assigned_staff_id=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(to,mid)]);return json({ok:true});
+  }
+
   if (request.method === "GET" && path === "/api/state") return json(await state(env.DB, session));
   if (request.method === "GET" && path === "/api/targets") return await authorizedTargets(env.DB, session, env, url.searchParams.get("refresh")==="1");
   if (request.method === "GET" && path === "/api/employee/profile-photo") {
