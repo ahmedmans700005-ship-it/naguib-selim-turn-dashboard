@@ -51,8 +51,25 @@ CREATE TABLE IF NOT EXISTS merchant_login_attempts (
   attempted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS merchant_audit_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  actor TEXT NOT NULL,
+  action TEXT NOT NULL,
+  details TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS merchant_notifications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  recipient_role TEXT NOT NULL DEFAULT 'admin',
+  message TEXT NOT NULL,
+  read_at TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE INDEX IF NOT EXISTS idx_merchants_staff ON merchants(assigned_staff_id,status);
 CREATE INDEX IF NOT EXISTS idx_merchant_visits_merchant ON merchant_visits(merchant_id,created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_merchant_visits_staff ON merchant_visits(performed_by_staff_id,created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_merchant_transfer_merchant ON merchant_transfer_log(merchant_id,created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_merchant_login_attempts ON merchant_login_attempts(ip_hash,attempted_at);
+CREATE INDEX IF NOT EXISTS idx_merchant_notifications_unread ON merchant_notifications(recipient_role,read_at,created_at DESC);
