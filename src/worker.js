@@ -917,6 +917,8 @@ async function handleApi(request, env) {
     if (!current || (current.assigned_employee_id && current.assignment_status==="pending") || (current.assigned_employee_id||current.employee_id)!==session.employeeId) return json({error:"مش دورك الحالي أو لم تؤكد التخصيص بعد"},403);
     const updated=await env.DB.prepare("UPDATE shifts SET received_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND received_at IS NULL AND resolved_at IS NULL").bind(current.id).run();
     if (!updated.meta.changes) return json({error:"تم استلام العميل بالفعل"},409);
+    // Reserve the employee's next place when the turn is taken, not when the deal result is entered.
+    await env.DB.prepare("UPDATE employees SET sort_order=(SELECT COALESCE(MAX(sort_order),0)+1 FROM employees) WHERE id=?").bind(session.employeeId).run();
     await audit(env.DB,"employee:"+session.employeeId,"receive_client",current.id);
     const employee=await env.DB.prepare("SELECT name FROM employees WHERE id=?").bind(session.employeeId).first();
     await pushToRecipient(env.DB,env,"employee",session.employeeId,"👻😎 عمّك الشبح بيقولك","العميل وصل يا "+(employee?.name||"يا بطل")+"! افتح البورد وشوف المفاجأة 😂","client-"+current.id);
