@@ -2,6 +2,7 @@ const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:
 const day=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 async function ensure(db){
  await db.batch([
+  db.prepare("CREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY AUTOINCREMENT,recipient_role TEXT NOT NULL CHECK(recipient_role IN ('admin','employee')),recipient_employee_id INTEGER,message TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,read_at TEXT)"),
   db.prepare("CREATE TABLE IF NOT EXISTS chat_rooms(id INTEGER PRIMARY KEY AUTOINCREMENT,room_type TEXT NOT NULL CHECK(room_type IN ('direct','group')),title TEXT,status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','ended')),created_by_role TEXT NOT NULL,created_by_employee_id INTEGER,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,ended_at TEXT)"),
   db.prepare("CREATE TABLE IF NOT EXISTS chat_members(room_id INTEGER NOT NULL REFERENCES chat_rooms(id) ON DELETE CASCADE,member_key TEXT NOT NULL,role TEXT NOT NULL CHECK(role IN ('admin','employee')),employee_id INTEGER,last_read_message_id INTEGER NOT NULL DEFAULT 0,joined_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(room_id,member_key))"),
   db.prepare("CREATE TABLE IF NOT EXISTS chat_messages(id INTEGER PRIMARY KEY AUTOINCREMENT,room_id INTEGER NOT NULL REFERENCES chat_rooms(id) ON DELETE CASCADE,sender_key TEXT NOT NULL,sender_name TEXT NOT NULL,body TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
@@ -54,6 +55,8 @@ export async function handleChatApi(request,env,session){
    const placeholders=ids.map(()=>"?").join(",");
    const found=await db.prepare(`SELECT id,name FROM employees WHERE active=1 AND frozen=0 AND id IN (${placeholders})`).bind(...ids).all();
    if(found.results.length!==ids.length)return json({error:"بعض الموظفين غير متاحين"},400);
+   const blockedIds=await db.prepare("SELECT employee_id FROM chat_blocks WHERE employee_id IN ("+placeholders+")").bind(...ids).all();
+   if(blockedIds.results.length)return json({error:"ارفع الحظر عن الموظفين المختارين أولًا"},400);
    for(const e of found.results)members.push({role:"employee",employee_id:e.id,member_key:"employee:"+e.id});
   }else{
    const target=String(input.target||"");
