@@ -16,7 +16,7 @@ const key=s=>s.role==="admin"?"admin":"employee:"+s.employeeId;
 const actorName=async(db,s)=>s.role==="admin"?"الأدمن":(await db.prepare("SELECT name FROM employees WHERE id=?").bind(s.employeeId).first())?.name||"موظف";
 async function blocked(db,s){return s.role==="employee" && !!(await db.prepare("SELECT 1 FROM chat_blocks WHERE employee_id=?").bind(s.employeeId).first());}
 async function member(db,roomId,s){return db.prepare("SELECT 1 FROM chat_members WHERE room_id=? AND member_key=?").bind(roomId,key(s)).first();}
-async function notice(db,role,employeeId,message){await db.prepare("INSERT INTO notifications(recipient_role,recipient_employee_id,message) VALUES(?,?,?)").bind(role,employeeId,message.slice(0,240)).run().catch(()=>{});}
+async function notice(db,role,employeeId,message){try{await db.prepare("INSERT INTO notifications(recipient_role,recipient_employee_id,message) VALUES(?,?,?)").bind(role,employeeId,message.slice(0,240)).run();}catch{}}
 export async function handleChatApi(request,env,session,pushNotice=async()=>{}){
  const db=env.DB,url=new URL(request.url),path=url.pathname;
  if(!session)return json({error:"سجل الدخول أولًا"},401);
