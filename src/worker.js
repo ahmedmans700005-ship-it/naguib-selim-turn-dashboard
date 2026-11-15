@@ -592,7 +592,7 @@ async function handleApi(request, env) {
       await markEmployeeDaySession(env.DB,employeeId);
       await touchEmployeePresence(env.DB,employeeId);
       return json({ok:true,pending:false,alreadyQueued:true},200,{"set-cookie":setCookie(token)});
-    } }
+    }
     const result = await env.DB.prepare("INSERT INTO turn_requests(employee_id) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM turn_requests r WHERE r.employee_id=? AND (r.status='pending' OR (r.status='approved' AND EXISTS(SELECT 1 FROM shifts s WHERE s.request_id=r.id AND s.resolved_at IS NULL))))").bind(employeeId,employeeId).run();
     const token = await makeSession({ role: "employee", employeeId, dayKey: cairoDay() }, env.SESSION_SECRET);
     if (!result.meta.changes) {
