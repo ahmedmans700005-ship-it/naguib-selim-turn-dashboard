@@ -333,6 +333,10 @@ test("dashboard script parses and contains the on-screen ghost animation states"
   assert.match(html, /class="ghost-smoke/);
   assert.match(html, /@keyframes ghostCelebrate/);
   assert.match(html, /يلا وريني هتعمل إيه يا بطل/);
+  assert.match(html, /data-go="merchantVisitsPanel"/);
+  assert.match(html, /merchantPanel\.className='card hidden'/);
+  assert.match(html, /shell\.classList\.toggle\('merchant-mode',merchantMode\)/);
+  assert.match(html, /mvLoginPin/);
 });
 
 test("service worker shows a background push and opens the board on click", async () => {
