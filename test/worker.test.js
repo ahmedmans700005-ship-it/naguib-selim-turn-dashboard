@@ -399,6 +399,8 @@ test("merchant visits has an isolated five-person roster and separate PIN sessio
   assert.equal(employeeAdded.response.status, 200);
   const refreshedOwn = await call("/api/merchant-visits/bootstrap", { cookie: login.cookie });
   assert.equal(refreshedOwn.data.merchants.length, 2);
+  assert.equal((await call("/api/merchant-visits/report?from=2026-11-01&to=2026-11-30", { cookie: login.cookie })).response.status, 403);
+  assert.equal((await call("/api/merchant-visits/export?kind=visits", { cookie: login.cookie })).response.status, 403);
   assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM merchant_notifications WHERE recipient_role='admin' AND message LIKE '%تاجر جديد%'").get().n, 1);
   assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM notifications WHERE recipient_role='admin'").get().n, 0);
   assert.ok(db.raw.prepare("SELECT COUNT(*) AS n FROM merchant_audit_log").get().n > 0);
