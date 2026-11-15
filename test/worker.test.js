@@ -496,3 +496,31 @@ test("admin merchant and visit CSV imports reject duplicates and feed period rep
   const row = report.data.rows.find(x => x.staff_id === staff.id);
   assert.equal(row.completed, 1);
 });
+
+
+test("archiving a merchant hides it from staff without deleting its visit history", async () => {
+  const { call } = await setup();
+  await call("/api/state");
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const staff = (await call("/api/merchant-visits/staff-list")).data.staff.find(x => x.display_name === "أحمد");
+  await call("/api/admin/merchant-visits/staff-pin", {
+    method: "POST", body: { staffId: staff.id, pin: "654321" }, cookie: admin.cookie
+  });
+  const merchant = await call("/api/merchant-visits/merchant", {
+    method: "POST", body: { name: "تاجر مؤرشف", staffId: staff.id }, cookie: admin.cookie
+  });
+  const login = await call("/api/merchant-visits/login", {
+    method: "POST", body: { name: "أحمد", pin: "654321" }
+  });
+  await call("/api/merchant-visits/visit", {
+    method: "POST", body: { merchantId: merchant.data.id, status: "completed", visitedAt: "2026-11-14T12:00:00.000Z" }, cookie: login.cookie
+  });
+  const archived = await call("/api/admin/merchant-visits/archive", {
+    method: "POST", body: { merchantId: merchant.data.id }, cookie: admin.cookie
+  });
+  assert.equal(archived.response.status, 200);
+  assert.equal((await call("/api/merchant-visits/bootstrap", { cookie: login.cookie })).data.merchants.length, 0);
+  const adminView = await call("/api/merchant-visits/bootstrap", { cookie: admin.cookie });
+  assert.equal(adminView.data.merchants[0].status, "archived");
+  assert.equal(adminView.data.visits.length, 1);
+});
