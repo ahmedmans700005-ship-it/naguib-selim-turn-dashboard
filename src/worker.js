@@ -594,6 +594,7 @@ async function handleApi(request, env) {
     if(!m)return json({error:"التاجر غير موجود"},404);if(mstaff&&Number(m.assigned_staff_id)!==Number(mstaff.id))return json({error:"التاجر مش ضمن قائمتك"},403);
     if(status==="not_done"&&!String(x.result||"").trim())return json({error:"اكتب سبب عدم تنفيذ الزيارة"},400);
     const by=mstaff?.id||Number(x.performedBy||m.assigned_staff_id);
+    const performer=await env.DB.prepare("SELECT id FROM merchant_staff WHERE id=? AND active=1").bind(by).first();if(!performer)return json({error:"الموظف المنفّذ غير موجود أو غير نشط"},400);
     const amount=x.amount===""||x.amount==null?null:Number(x.amount);if(amount!==null&&(!Number.isFinite(amount)||amount<0))return json({error:"قيمة العملية غير صحيحة"},400);const r=await env.DB.prepare("INSERT INTO merchant_visits(merchant_id,performed_by_staff_id,status,scheduled_for,visited_at,result,notes,amount,follow_up_at) VALUES(?,?,?,?,?,?,?,?,?)").bind(mid,by,status,status==="scheduled"?x.scheduledFor||null:null,status==="completed"||status==="not_done"?x.visitedAt||new Date().toISOString():null,String(x.result||"").slice(0,300),String(x.notes||"").slice(0,2000),amount,x.followUpAt||null).run();await merchantAudit(env.DB,mstaff?"merchant_staff:"+mstaff.id:"admin","merchant_visit_recorded",r.meta.last_row_id+":"+status);return json({ok:true,id:r.meta.last_row_id});
   }
   if(request.method==="POST"&&path==="/api/admin/merchant-visits/transfer"){
