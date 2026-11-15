@@ -761,7 +761,7 @@ async function handleApi(request, env) {
       if (!client) return json({error:"العميل اتسجلت نتيجته بالفعل أو غير موجود"},409);
       const updated=await env.DB.prepare("UPDATE shifts SET result=?,resolved_at=CURRENT_TIMESTAMP WHERE id=? AND received_at IS NOT NULL AND resolved_at IS NULL").bind(result,shiftId).run();
       if (!updated.meta.changes) return json({error:"العميل اتسجلت نتيجته بالفعل"},409);
-      await env.DB.prepare("UPDATE employees SET turns=turns+1,sort_order=(SELECT COALESCE(MAX(sort_order),0)+1 FROM employees) WHERE id=?").bind(client.employee_id).run();
+      await env.DB.prepare("UPDATE employees SET turns=turns+1 WHERE id=?").bind(client.employee_id).run();
       if(client.request_id) await env.DB.prepare("INSERT INTO shifts(employee_id,request_id,started_at,day_key) SELECT ?,?,CURRENT_TIMESTAMP,day_key FROM active_day WHERE id=1 AND EXISTS(SELECT 1 FROM turn_requests WHERE id=? AND employee_id=? AND status='approved') AND NOT EXISTS(SELECT 1 FROM shifts p WHERE p.employee_id=? AND p.received_at IS NOT NULL AND p.resolved_at IS NULL)").bind(client.employee_id,client.request_id,client.request_id,client.employee_id,client.employee_id).run();
       await audit(env.DB,"admin","resolve_client",result+":"+shiftId+":"+client.employee_id);
        await pushNextQueuedEmployee(env.DB,env);
@@ -917,6 +917,8 @@ async function handleApi(request, env) {
     if (!current || (current.assigned_employee_id && current.assignment_status==="pending") || (current.assigned_employee_id||current.employee_id)!==session.employeeId) return json({error:"مش دورك الحالي أو لم تؤكد التخصيص بعد"},403);
     const updated=await env.DB.prepare("UPDATE shifts SET received_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND received_at IS NULL AND resolved_at IS NULL").bind(current.id).run();
     if (!updated.meta.changes) return json({error:"تم استلام العميل بالفعل"},409);
+    // Reserve the employee's next place when the turn is taken, not when the deal result is entered.
+    await env.DB.prepare("UPDATE employees SET sort_order=(SELECT COALESCE(MAX(sort_order),0)+1 FROM employees) WHERE id=?").bind(session.employeeId).run();
     await audit(env.DB,"employee:"+session.employeeId,"receive_client",current.id);
     const employee=await env.DB.prepare("SELECT name FROM employees WHERE id=?").bind(session.employeeId).first();
     await pushToRecipient(env.DB,env,"employee",session.employeeId,"👻😎 عمّك الشبح بيقولك","العميل وصل يا "+(employee?.name||"يا بطل")+"! افتح البورد وشوف المفاجأة 😂","client-"+current.id);
@@ -934,7 +936,7 @@ async function handleApi(request, env) {
     if (age < 15 * 60 * 1000) return json({ error: "لسه بدري؛ اختيار نتيجة العميل هيظهر بعد 15 دقيقة من الاستلام" }, 409);
     const finalized=await env.DB.prepare("UPDATE shifts SET result=?,resolved_at=CURRENT_TIMESTAMP WHERE id=? AND received_at IS NOT NULL AND resolved_at IS NULL").bind(input.result,current.id).run();
     if(!finalized.meta.changes)return json({error:"تم تسجيل نتيجة العميل بالفعل؛ حدّث الصفحة"},409);
-    await env.DB.prepare("UPDATE employees SET turns=turns+1,sort_order=(SELECT COALESCE(MAX(sort_order),0)+1 FROM employees) WHERE id=?").bind(current.employee_id).run();
+    await env.DB.prepare("UPDATE employees SET turns=turns+1 WHERE id=?").bind(current.employee_id).run();
     if(current.request_id) await env.DB.prepare("INSERT INTO shifts(employee_id,request_id,started_at,day_key) SELECT ?,?,CURRENT_TIMESTAMP,day_key FROM active_day WHERE id=1 AND EXISTS(SELECT 1 FROM turn_requests WHERE id=? AND employee_id=? AND status='approved') AND NOT EXISTS(SELECT 1 FROM shifts p WHERE p.employee_id=? AND p.received_at IS NOT NULL AND p.resolved_at IS NULL)").bind(current.employee_id,current.request_id,current.request_id,current.employee_id,current.employee_id).run();
     await audit(env.DB,"employee:"+session.employeeId,"finish_turn",input.result+":"+current.id);
      await pushNextQueuedEmployee(env.DB,env);
