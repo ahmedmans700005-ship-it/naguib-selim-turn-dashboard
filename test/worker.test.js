@@ -444,3 +444,48 @@ test("daily turn counter uses only completed turns from the active day while arc
   assert.equal(yesterdayRow.wins, 1);
   assert.equal(yesterdayRow.losses, 1);
 });
+
+
+test("late employee finish preserves login priority after a later employee completes first", async () => {
+  const { db, call } = await setup();
+  const roster = (await call("/api/state")).data.employees.slice(0, 2);
+  const first = await call("/api/employee/request", { method: "POST", body: { employeeId: roster[0].id } });
+  const second = await call("/api/employee/request", { method: "POST", body: { employeeId: roster[1].id } });
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const pending = (await call("/api/state", { cookie: admin.cookie })).data.pending;
+  for (const request of pending) await call("/api/admin/approve", { method: "POST", body: { requestId: request.id }, cookie: admin.cookie });
+  const firstOrder = db.raw.prepare("SELECT sort_order FROM employees WHERE id=?").get(roster[0].id).sort_order;
+  const secondOrder = db.raw.prepare("SELECT sort_order FROM employees WHERE id=?").get(roster[1].id).sort_order;
+  assert.equal((await call("/api/employee/receive-turn", { method: "POST", cookie: first.cookie })).response.status, 200);
+  assert.equal((await call("/api/employee/receive-turn", { method: "POST", cookie: second.cookie })).response.status, 200);
+  db.raw.prepare("UPDATE shifts SET received_at='2026-11-14T09:00:00.000Z' WHERE employee_id=? AND resolved_at IS NULL AND received_at IS NOT NULL").run(roster[1].id);
+  const secondFinish = await call("/api/employee/finish", { method: "POST", body: { result: "success" }, cookie: second.cookie });
+  assert.equal(secondFinish.response.status, 200);
+  db.raw.prepare("UPDATE shifts SET received_at='2026-11-14T08:30:00.000Z' WHERE employee_id=? AND resolved_at IS NULL AND received_at IS NOT NULL").run(roster[0].id);
+  const firstFinish = await call("/api/employee/finish", { method: "POST", body: { result: "failed" }, cookie: first.cookie });
+  assert.equal(firstFinish.response.status, 200);
+  assert.equal(db.raw.prepare("SELECT sort_order FROM employees WHERE id=?").get(roster[0].id).sort_order, firstOrder);
+  assert.equal(db.raw.prepare("SELECT sort_order FROM employees WHERE id=?").get(roster[1].id).sort_order, secondOrder);
+  assert.equal((await call("/api/state", { cookie: admin.cookie })).data.current.employee_id, roster[0].id);
+});
+
+test("admin deal decision does not push the employee behind later logins", async () => {
+  const { db, call } = await setup();
+  const roster = (await call("/api/state")).data.employees.slice(0, 2);
+  const first = await call("/api/employee/request", { method: "POST", body: { employeeId: roster[0].id } });
+  const second = await call("/api/employee/request", { method: "POST", body: { employeeId: roster[1].id } });
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const pending = (await call("/api/state", { cookie: admin.cookie })).data.pending;
+  for (const request of pending) await call("/api/admin/approve", { method: "POST", body: { requestId: request.id }, cookie: admin.cookie });
+  const firstOrder = db.raw.prepare("SELECT sort_order FROM employees WHERE id=?").get(roster[0].id).sort_order;
+  const secondOrder = db.raw.prepare("SELECT sort_order FROM employees WHERE id=?").get(roster[1].id).sort_order;
+  assert.equal((await call("/api/employee/receive-turn", { method: "POST", cookie: first.cookie })).response.status, 200);
+  assert.equal((await call("/api/employee/receive-turn", { method: "POST", cookie: second.cookie })).response.status, 200);
+  const secondShift = db.raw.prepare("SELECT id FROM shifts WHERE employee_id=? AND received_at IS NOT NULL AND resolved_at IS NULL").get(roster[1].id);
+  const firstShift = db.raw.prepare("SELECT id FROM shifts WHERE employee_id=? AND received_at IS NOT NULL AND resolved_at IS NULL").get(roster[0].id);
+  assert.equal((await call("/api/admin/resolve-client", { method: "POST", body: { shiftId: secondShift.id, result: "success" }, cookie: admin.cookie })).response.status, 200);
+  assert.equal((await call("/api/admin/resolve-client", { method: "POST", body: { shiftId: firstShift.id, result: "failed" }, cookie: admin.cookie })).response.status, 200);
+  assert.equal(db.raw.prepare("SELECT sort_order FROM employees WHERE id=?").get(roster[0].id).sort_order, firstOrder);
+  assert.equal(db.raw.prepare("SELECT sort_order FROM employees WHERE id=?").get(roster[1].id).sort_order, secondOrder);
+  assert.equal((await call("/api/state", { cookie: admin.cookie })).data.current.employee_id, roster[0].id);
+});
