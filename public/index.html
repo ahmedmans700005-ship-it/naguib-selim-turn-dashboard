@@ -515,6 +515,14 @@ async function loadMerchantVisits(){
  }catch(e){$('mvApp').classList.add('hidden');$('mvLoginBox').classList.remove('hidden');if(!String(e.message).includes('وحدة زيارات'))notice(e.message)}
 }
 
+function mvNormalizeDate(value){
+ const s=String(value||"").trim();if(!s)return "";
+ let m=s.match(/^(\\d{1,2})[\\/.-](\\d{1,2})[\\/.-](\\d{4})(.*)$/);
+ if(m)return m[3]+"-"+m[2].padStart(2,"0")+"-"+m[1].padStart(2,"0")+m[4].replace(/^\\s+/,"T");
+ if(/^\\d{4}-\\d{2}-\\d{2}/.test(s))return s;
+ if(/^\\d+(\\.\\d+)?$/.test(s)){const d=new Date(Date.UTC(1899,11,30)+Number(s)*86400000);return d.toISOString().slice(0,10);}
+ return s;
+}
 let mvImportRows=[];
 $('mvImportFile').onchange=async()=>{try{
  const file=$('mvImportFile').files?.[0];mvImportRows=[];$('mvImportConfirm').disabled=true;if(!file)return;
@@ -539,7 +547,7 @@ $('mvVisitImportFile').onchange=async()=>{try{
  const find=aliases=>headers.findIndex(h=>aliases.some(a=>h===a||h.includes(a)));
  const ix={merchantId:find(['merchant_id','رقم التاجر','كود التاجر']),merchantName:find(['اسم التاجر','التاجر','merchant_name','merchant']),staff:find(['الموظف المنفذ','الموظف','performed_by','staff','employee']),status:find(['الحالة','status']),date:find(['تاريخ الزيارة','تاريخ التنفيذ','visited_at','date']),scheduled:find(['موعد الزيارة','scheduled_for']),result:find(['النتيجة','سبب عدم التنفيذ','result']),notes:find(['ملاحظات','notes']),amount:find(['القيمة','المبلغ','amount']),follow:find(['موعد المتابعة','follow_up_at'])};
  if(ix.merchantId<0&&ix.merchantName<0)throw Error('لازم يكون فيه عمود رقم التاجر أو اسم التاجر');
- mvVisitImportRows=rows.slice(1).map(r=>({merchantId:ix.merchantId>=0?r[ix.merchantId]||'':'',merchantName:ix.merchantName>=0?r[ix.merchantName]||'':'',staff:ix.staff>=0?r[ix.staff]||'':'',status:ix.status>=0?r[ix.status]||'completed':'completed',visitedAt:ix.date>=0?r[ix.date]||'':'',scheduledFor:ix.scheduled>=0?r[ix.scheduled]||'':'',result:ix.result>=0?r[ix.result]||'':'',notes:ix.notes>=0?r[ix.notes]||'':'',amount:ix.amount>=0?r[ix.amount]||'':'',followUpAt:ix.follow>=0?r[ix.follow]||'':''})).filter(x=>x.merchantId||x.merchantName);
+ mvVisitImportRows=rows.slice(1).map(r=>({merchantId:ix.merchantId>=0?r[ix.merchantId]||'':'',merchantName:ix.merchantName>=0?r[ix.merchantName]||'':'',staff:ix.staff>=0?r[ix.staff]||'':'',status:ix.status>=0?r[ix.status]||'completed':'completed',visitedAt:ix.date>=0?mvNormalizeDate(r[ix.date]):'',scheduledFor:ix.scheduled>=0?mvNormalizeDate(r[ix.scheduled]):'',result:ix.result>=0?r[ix.result]||'':'',notes:ix.notes>=0?r[ix.notes]||'':'',amount:ix.amount>=0?r[ix.amount]||'':'',followUpAt:ix.follow>=0?mvNormalizeDate(r[ix.follow]):''})).filter(x=>x.merchantId||x.merchantName);
  $('mvVisitImportPreview').innerHTML='<b>معاينة '+mvVisitImportRows.length+' زيارة</b><div class="mv-table-wrap"><table class="mv-table"><thead><tr><th>التاجر</th><th>الموظف</th><th>الحالة</th><th>التاريخ</th></tr></thead><tbody>'+mvVisitImportRows.slice(0,10).map(x=>'<tr><td>'+escapeHtml(x.merchantName||('#'+x.merchantId))+'</td><td>'+escapeHtml(x.staff||'الموظف الافتراضي')+'</td><td>'+escapeHtml(x.status)+'</td><td>'+escapeHtml(x.visitedAt||x.scheduledFor)+'</td></tr>').join('')+'</tbody></table></div>';
  $('mvVisitImportConfirm').disabled=!merchantSnapshot?.isAdmin||!mvVisitImportRows.length;
  }catch(e){notice(e.message)}};
