@@ -485,6 +485,20 @@ document.addEventListener('click',event=>{
  target?.scrollIntoView({behavior:'auto',block:'start'});
 },true);
 
+function openAdminTargetsRoute(){
+ if(!admin||snapshot?.session?.role!=='admin')return false;
+ activeProView='targets';
+ const button=document.querySelector('.pro-sidebar .pro-nav[data-go="targets"]');
+ document.querySelectorAll('.pro-sidebar .pro-nav').forEach(item=>item.classList.toggle('active',item===button));
+ applyProView();
+ const section=$('adminTargets'),panel=$('adminTargetsPanel');
+ if(section){section.classList.remove('hidden');section.style.setProperty('display','block','important');}
+ if(panel){panel.classList.remove('hidden');panel.style.setProperty('display','block','important');}
+ if($('adminTargetsToggle'))$('adminTargetsToggle').textContent='إخفاء لوحة التارجت';
+ loadTargets();
+ section?.scrollIntoView({behavior:'auto',block:'start'});
+ return true;
+}
 function updateProStats(s){
  if(!$('statEmployees'))return;
  $('proStats').classList.toggle('hidden',!admin||activeProView!=='home');
@@ -794,7 +808,7 @@ $('skipCurrent').onclick=async()=>{if(!confirm('تخطي الدور الحالي
 $('win').onclick=()=>finish('success');$('loss').onclick=()=>finish('failed');
 async function finish(result){try{await api('/api/employee/finish',{result});notice(result==='success'?'مبروك الصفقة! شغل ممتاز يا بطل 🥳':'ولا يهمك، كل عميل فرصة جديدة.. شد حيلك 💪');await refresh()}catch(e){notice(e.message)}}
 // Use native click bubbling so direct button handlers and delegated admin actions run exactly once.
-async function bootApp(){await refresh();timer=setInterval(()=>{if(!document.hidden)refresh()},5000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})}
+async function bootApp(){await refresh();const requestedView=new URLSearchParams(window.location.search).get('view');if(requestedView==='targets'&&admin)openAdminTargetsRoute();timer=setInterval(()=>{if(!document.hidden)refresh()},5000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})}
 setupProLayout();setupInvoiceUI();bootApp();
 </script>
 <script src="/chat.js" defer></script>
