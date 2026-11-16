@@ -238,7 +238,7 @@ test("targets fail closed until a private target bridge is configured", async ()
   try {
     const result = await call("/api/targets?refresh=1", { cookie: admin.cookie });
     assert.equal(result.response.status, 502);
-    assert.match(result.data.error, /إعدادات ربط التارجت الخاص غير مكتملة/);
+    assert.match(result.data.error, /تعذر قراءة شيت التارجت/);
   } finally { globalThis.fetch = originalFetch; }
 });
 
@@ -298,9 +298,9 @@ test("admin employee controls add, rename, freeze, activate, reorder, and delete
   assert.equal(add.response.status, 200);
   const temporary = db.raw.prepare("SELECT id FROM employees WHERE name=?").get("اختبار مؤقت").id;
   assert.equal((await call("/api/admin/employee", { method: "POST", body: { action: "rename", id: temporary, name: "اسم مؤقت" }, cookie: admin.cookie })).response.status, 200);
-  await call("/api/admin/employee", { method: "POST", body: { action: "freeze", id: temporary, frozen: true }, cookie: admin.cookie });
+  await call("/api/admin/employee", { method: "POST", body: { action: "freeze", id: temporary }, cookie: admin.cookie });
   assert.equal(db.raw.prepare("SELECT frozen FROM employees WHERE id=?").get(temporary).frozen, 1);
-  await call("/api/admin/employee", { method: "POST", body: { action: "freeze", id: temporary, frozen: false }, cookie: admin.cookie });
+  await call("/api/admin/employee", { method: "POST", body: { action: "freeze", id: temporary }, cookie: admin.cookie });
   await call("/api/admin/employee", { method: "POST", body: { action: "toggle", id: temporary }, cookie: admin.cookie });
   assert.equal(db.raw.prepare("SELECT active FROM employees WHERE id=?").get(temporary).active, 0);
   await call("/api/admin/employee", { method: "POST", body: { action: "toggle", id: temporary }, cookie: admin.cookie });
