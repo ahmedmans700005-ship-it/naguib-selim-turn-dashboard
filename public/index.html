@@ -418,17 +418,31 @@ function applyProView(){
  const view=activeProView;
  const isHome=view==='home',isTargets=view==='targets',isEmployeeTargets=view==='employeeTargets';
  const isInvoices=view==='invoices',isTargetOnly=view==='targetOnly';
- document.querySelector('.pro-welcome')?.classList.toggle('hidden',!isHome);
- $('proStats')?.classList.toggle('hidden',!isHome||!admin);
- document.querySelector('.pro-workspace')?.classList.toggle('hidden',!isHome);
- $('adminTargets')?.classList.toggle('hidden',!isTargets);
- $('adminTargetsPanel')?.classList.toggle('hidden',!isTargets);
- if(isEmployeeTargets)$('employeeTargetsPanel')?.classList.remove('hidden');
- else if(!isHome)$('employeeTargetsPanel')?.classList.add('hidden');
- $('invoicePanel')?.classList.toggle('hidden',!isInvoices);
- $('targetOnlyPanel')?.classList.toggle('hidden',!isTargetOnly);
- $('notifications')?.classList.toggle('hidden',snapshot?.session?.role!=='admin'||!isHome);
+ document.body.dataset.proView=view;
+ const show=(element,visible)=>{
+  if(!element)return;
+  element.classList.toggle('hidden',!visible);
+  if(visible)element.style.removeProperty('display');
+  else element.style.setProperty('display','none','important');
+ };
+ show(document.querySelector('.pro-welcome'),isHome);
+ show($('proStats'),isHome&&admin);
+ show(document.querySelector('.pro-workspace'),isHome);
+ show($('adminTargets'),isTargets&&admin);
+ show($('adminTargetsPanel'),isTargets&&admin);
+ show($('employeeTargetsPanel'),isEmployeeTargets&&snapshot?.session?.role==='employee');
+ show($('invoicePanel'),isInvoices);
+ show($('targetOnlyPanel'),isTargetOnly&&snapshot?.session?.role==='target');
+ show($('notifications'),isHome&&admin);
 }
+document.addEventListener('click',event=>{
+ const button=event.target.closest('.pro-sidebar .pro-nav[data-go]');
+ if(!button)return;
+ const view=button.dataset.go;
+ activeProView=view==='top'?'home':view;
+ applyProView();
+},true);
+
 function updateProStats(s){
  if(!$('statEmployees'))return;
  $('proStats').classList.toggle('hidden',!admin||activeProView!=='home');
