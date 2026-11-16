@@ -287,6 +287,41 @@ button.danger{background:linear-gradient(110deg,#d93e50,#ef6470);color:#fff;box-
 @media(max-width:600px){.online-employees{grid-template-columns:repeat(2,minmax(0,1fr))}.online-person{padding:7px 6px;column-gap:6px}.online-person .online-person-name{font-size:11px}.online-person button{padding:5px 6px!important;font-size:9px!important}}
 @media(max-width:380px){.online-employees{grid-template-columns:1fr}.online-person{padding:8px 9px}.online-person .online-person-name{font-size:12px}.online-person button{padding:6px 8px!important;font-size:10px!important}}
 
+
+/* Target sheet: clearer Excel-like grid without changing dashboard theme */
+.target-table{
+  font-family:Tahoma,Arial,sans-serif;
+  font-size:13px;
+  font-variant-numeric:tabular-nums;
+  border-collapse:collapse;
+  border-spacing:0;
+}
+.target-table th,
+.target-table td{
+  border:1px solid #d7e0ec;
+  line-height:1.55;
+  padding:10px 9px;
+}
+.target-table thead th{
+  border-color:#cbd8e9;
+  font-weight:800;
+}
+.target-table thead tr:first-child th{
+  border-bottom:2px solid #c3d3e8;
+}
+.target-table tbody td{
+  border-color:#dce4ef;
+}
+.target-table tbody tr:nth-child(even){background:#f7faff}
+.target-table tbody tr:hover{background:#eef5ff}
+.target-table td:first-child,.target-table th:first-child{
+  border-inline-start:1px solid #cbd8e9;
+}
+@media(max-width:600px){
+  .target-table{font-size:12px}
+  .target-table th,.target-table td{padding:9px 8px}
+}
+
 </style>
 </head>
 <body>
