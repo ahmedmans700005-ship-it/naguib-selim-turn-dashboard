@@ -729,7 +729,7 @@ test("admin freeze and disable states persist across repeated dashboard refreshe
 
   const freeze = await call("/api/admin/employee", {
     method: "POST",
-    body: { action: "freeze", id: employee.id },
+    body: { action: "freeze", id: employee.id, frozen: true },
     cookie: adminLogin.cookie
   });
   assert.equal(freeze.response.status, 200);
@@ -743,7 +743,7 @@ test("admin freeze and disable states persist across repeated dashboard refreshe
 
   const unfreeze = await call("/api/admin/employee", {
     method: "POST",
-    body: { action: "freeze", id: employee.id },
+    body: { action: "freeze", id: employee.id, frozen: false },
     cookie: adminLogin.cookie
   });
   assert.equal(unfreeze.response.status, 200);
@@ -771,4 +771,27 @@ test("admin freeze and disable states persist across repeated dashboard refreshe
   const finalEmployee = finalState.data.employees.find(item => item.id === employee.id);
   assert.equal(finalEmployee.active, 1);
   assert.equal(finalEmployee.frozen, 0);
+});
+
+
+test("freeze endpoint requires an explicit desired state and target data fails closed without a private bridge", async () => {
+  const { call } = await setup();
+  const adminLogin = await call("/api/admin/login", {
+    method: "POST",
+    body: { password: "local-test-password" }
+  });
+  assert.equal(adminLogin.response.status, 200);
+
+  const state = await call("/api/state", { cookie: adminLogin.cookie });
+  const employee = state.data.employees.find(row => row.name === "إبراهيم");
+  const invalidFreeze = await call("/api/admin/employee", {
+    method: "POST",
+    body: { action: "freeze", id: employee.id },
+    cookie: adminLogin.cookie
+  });
+  assert.equal(invalidFreeze.response.status, 400);
+
+  const targets = await call("/api/targets", { cookie: adminLogin.cookie });
+  assert.equal(targets.response.status, 502);
+  assert.match(targets.data.error, /إعدادات ربط التارجت الخاص غير مكتملة/);
 });
