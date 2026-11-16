@@ -10,6 +10,19 @@ self.addEventListener('fetch',event=>{
   return response;
  }).catch(()=>caches.match(request)));
 });
+self.addEventListener('pushsubscriptionchange',event=>{
+ event.waitUntil((async()=>{
+  try{
+   const configResponse=await fetch('/api/push/config',{credentials:'same-origin',cache:'no-store'});
+   if(!configResponse.ok)return;
+   const config=await configResponse.json();
+   const key=String(config.publicKey||'').replace(/-/g,'+').replace(/_/g,'/');
+   const applicationServerKey=Uint8Array.from(atob(key+'='.repeat((4-key.length%4)%4)),c=>c.charCodeAt(0));
+   const subscription=await self.registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey});
+   await fetch('/api/push/subscribe',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({subscription:subscription.toJSON()})});
+  }catch(error){console.error('Push subscription renewal failed',error);}
+ })());
+});
 self.addEventListener('push',event=>{
  let payload={title:'تنبيه من بورد نجيب سليم',body:'عندك تحديث جديد في توزيع الأدوار.',data:{url:'/'}};
  try{if(event.data){const parsed=event.data.json();payload={...payload,...parsed}}}catch{}
@@ -24,9 +37,15 @@ self.addEventListener('push',event=>{
 });
 self.addEventListener('notificationclick',event=>{
  event.notification.close();
- const target=event.notification.data?.url||'/';
- event.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(list=>{
-  for(const client of list){if('focus'in client){if('navigate'in client)client.navigate(target);return client.focus()}}
-  return self.clients.openWindow(target);
- }));
+ const rawTarget=event.notification.data?.url||'/';
+ const targetUrl=new URL(rawTarget,self.location.origin);
+ const target=targetUrl.origin===self.location.origin?targetUrl.pathname+targetUrl.search+targetUrl.hash:'/';
+ event.waitUntil((async()=>{
+  const list=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+  const client=list.find(item=>new URL(item.url).origin===self.location.origin);
+  if(client){
+   try{if('navigate'in client)await client.navigate(target);await client.focus();return;}catch{}
+  }
+  await self.clients.openWindow(target);
+ })());
 });
