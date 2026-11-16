@@ -389,6 +389,7 @@ document.addEventListener('click',async event=>{
  }
  finally{button.disabled=false;button.textContent='دخول طارق'}
 },true);
+let activeProView='home';
 function setupProLayout(){
  const header=document.querySelector('header'),main=document.querySelector('main.wrap');
  if(!header||!main||document.querySelector('.pro-shell'))return;
@@ -410,12 +411,27 @@ function setupProLayout(){
  if(adminPanel)workspace.append(adminPanel);
  const targetOnlyPanel=document.createElement('section');targetOnlyPanel.id='targetOnlyPanel';targetOnlyPanel.className='card target-admin-panel hidden';targetOnlyPanel.innerHTML='<div class="target-panel-heading"><div><span class="target-eyebrow">حساب مستقل</span><h2>🎯 تارجت طارق</h2><p class="muted">عرض بيانات التارجت الخاصة بك فقط.</p></div><button id="targetOnlyRefresh" class="secondary" type="button">↻ تحديث</button></div><div id="targetOnlyContent">جاري تحميل التارجت...</div><button id="targetOnlyLogout" class="danger" type="button">خروج من الحساب</button>';
  const adminTargetsSection=$('adminTargets');if(adminTargetsSection)adminTargetsSection.classList.add('hidden');const employeeTargetsSection=$('employeeTargetsPanel');if(employeeTargetsSection)employeeTargetsSection.classList.add('hidden');const invoicePanel=document.createElement('section');invoicePanel.id='invoicePanel';invoicePanel.className='card invoice-panel hidden';invoicePanel.innerHTML='<h2>🧾 طلبات إصدار الفواتير</h2><div id="invoicePanelContent"></div>';content.append(welcome,stats,workspace,adminTargetsSection,employeeTargetsSection,targetOnlyPanel,invoicePanel);shell.append(side,content);header.after(shell);main.remove();
- side.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;side.querySelectorAll('.pro-nav').forEach(x=>x.classList.toggle('active',x===b));const isInvoices=b.dataset.go==='invoices',isTargetOnly=b.dataset.go==='targetOnly',isTargets=b.dataset.go==='targets',isEmployeeTargets=b.dataset.go==='employeeTargets';if(snapshot?.session?.role==='target')targetOnlyView=isInvoices?'invoices':'targets';invoicePanel.classList.toggle('hidden',!isInvoices);targetOnlyPanel.classList.toggle('hidden',!isTargetOnly);adminTargetsSection?.classList.toggle('hidden',!isTargets);employeeTargetsSection?.classList.toggle('hidden',!isEmployeeTargets);welcome.classList.toggle('hidden',isInvoices||isTargetOnly||isTargets||isEmployeeTargets);stats.classList.toggle('hidden',isInvoices||isTargetOnly||isTargets||isEmployeeTargets);workspace.classList.toggle('hidden',isInvoices||isTargetOnly||isTargets||isEmployeeTargets);if(isInvoices){if(snapshot?.session?.role==='admin')invoiceAdminView='pending';loadInvoices();invoicePanel.scrollIntoView({behavior:'smooth',block:'start'});return;}if(isTargetOnly){loadTargets();targetOnlyPanel.scrollIntoView({behavior:'smooth',block:'start'});return;}if(isTargets){const panel=$('adminTargetsPanel'),toggle=$('adminTargetsToggle');panel?.classList.remove('hidden');if(toggle)toggle.textContent='إخفاء لوحة التارجت';loadTargets();adminTargetsSection?.scrollIntoView({behavior:'smooth',block:'start'});return;}if(isEmployeeTargets){loadTargets();employeeTargetsSection?.scrollIntoView({behavior:'smooth',block:'start'});return;}const target=b.dataset.go==='top'?welcome:$(b.dataset.go);target?.scrollIntoView({behavior:'smooth',block:'start'});if(b.dataset.go==='admin'&&!admin&&!adminOpen){adminOpen=true;$('admin').classList.remove('hidden');$('adminToggle').textContent='إخفاء الدخول';}});
+ side.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;activeProView=b.dataset.go==='top'?'home':b.dataset.go;side.querySelectorAll('.pro-nav').forEach(x=>x.classList.toggle('active',x===b));const isInvoices=b.dataset.go==='invoices',isTargetOnly=b.dataset.go==='targetOnly',isTargets=b.dataset.go==='targets',isEmployeeTargets=b.dataset.go==='employeeTargets';if(snapshot?.session?.role==='target')targetOnlyView=isInvoices?'invoices':'targets';invoicePanel.classList.toggle('hidden',!isInvoices);targetOnlyPanel.classList.toggle('hidden',!isTargetOnly);adminTargetsSection?.classList.toggle('hidden',!isTargets);employeeTargetsSection?.classList.toggle('hidden',!isEmployeeTargets);welcome.classList.toggle('hidden',isInvoices||isTargetOnly||isTargets||isEmployeeTargets);stats.classList.toggle('hidden',isInvoices||isTargetOnly||isTargets||isEmployeeTargets);workspace.classList.toggle('hidden',isInvoices||isTargetOnly||isTargets||isEmployeeTargets);applyProView();if(isInvoices){if(snapshot?.session?.role==='admin')invoiceAdminView='pending';loadInvoices();invoicePanel.scrollIntoView({behavior:'smooth',block:'start'});return;}if(isTargetOnly){loadTargets();targetOnlyPanel.scrollIntoView({behavior:'smooth',block:'start'});return;}if(isTargets){const panel=$('adminTargetsPanel'),toggle=$('adminTargetsToggle');panel?.classList.remove('hidden');if(toggle)toggle.textContent='إخفاء لوحة التارجت';loadTargets();adminTargetsSection?.scrollIntoView({behavior:'smooth',block:'start'});return;}if(isEmployeeTargets){loadTargets();employeeTargetsSection?.scrollIntoView({behavior:'smooth',block:'start'});return;}const target=b.dataset.go==='top'?welcome:$(b.dataset.go);target?.scrollIntoView({behavior:'smooth',block:'start'});if(b.dataset.go==='admin'&&!admin&&!adminOpen){adminOpen=true;$('admin').classList.remove('hidden');$('adminToggle').textContent='إخفاء الدخول';}});
  $('proDate').textContent=new Intl.DateTimeFormat('ar-EG',{weekday:'long',day:'numeric',month:'long'}).format(new Date());
+}
+function applyProView(){
+ const view=activeProView;
+ const isHome=view==='home',isTargets=view==='targets',isEmployeeTargets=view==='employeeTargets';
+ const isInvoices=view==='invoices',isTargetOnly=view==='targetOnly';
+ document.querySelector('.pro-welcome')?.classList.toggle('hidden',!isHome);
+ $('proStats')?.classList.toggle('hidden',!isHome||!admin);
+ document.querySelector('.pro-workspace')?.classList.toggle('hidden',!isHome);
+ $('adminTargets')?.classList.toggle('hidden',!isTargets);
+ $('adminTargetsPanel')?.classList.toggle('hidden',!isTargets);
+ if(isEmployeeTargets)$('employeeTargetsPanel')?.classList.remove('hidden');
+ else if(!isHome)$('employeeTargetsPanel')?.classList.add('hidden');
+ $('invoicePanel')?.classList.toggle('hidden',!isInvoices);
+ $('targetOnlyPanel')?.classList.toggle('hidden',!isTargetOnly);
+ $('notifications')?.classList.toggle('hidden',snapshot?.session?.role!=='admin'||!isHome);
 }
 function updateProStats(s){
  if(!$('statEmployees'))return;
- $('proStats').classList.toggle('hidden',!admin);
+ $('proStats').classList.toggle('hidden',!admin||activeProView!=='home');
  const targetNav=document.querySelector('.pro-target-nav');if(targetNav)targetNav.classList.toggle('hidden',!admin);
  $('statEmployees').textContent=(s.employees||[]).filter(e=>e.active).length;
  $('statPending').textContent=(s.pending||[]).length;
@@ -466,7 +482,7 @@ $('employeeTurnActions').classList.toggle('hidden',s.session?.role!=='employee'|
 $('receiveClient').classList.toggle('hidden',!(s.session?.role==='employee' && s.employeeProfile?.active && !s.employeeProfile?.frozen && s.current?.employee_id===s.session.employeeId && s.current?.assignment_status!=='pending' && !s.myClient));
 $('clientWaiting').classList.toggle('hidden',!(s.session?.role==='employee' && !!s.myClient));
 $('receiveTurn').disabled=!!s.myClient;
-$('notifications').classList.toggle('hidden',s.session?.role!=='admin');
+$('notifications').classList.toggle('hidden',s.session?.role!=='admin'||activeProView!=='home');
 $('notificationItems').innerHTML=(s.notifications||[]).map(n=>'<div class="row"><span>'+escapeHtml(n.message)+'</span><small>'+new Date(n.created_at).toLocaleString('ar-EG')+(n.read_at?'':' • جديد')+'</small></div>').join('')||'<p class="muted">لا توجد تنبيهات</p>';
 
 $('acceptAssignedTurn').classList.toggle('hidden',!(s.current?.assignment_status==='pending' && s.current.employee_id===s.session?.employeeId));
@@ -480,6 +496,7 @@ document.querySelector('.pro-activity')?.classList.toggle('hidden',s.session?.ro
 $('pending').innerHTML=(s.pending||[]).map(p=>'<div class="row"><span>'+escapeHtml(p.name)+'</span><span class="stack"><button data-approve="'+p.id+'">موافقة</button><button class="danger" data-reject="'+p.id+'">رفض</button></span></div>').join('')||'<p class="muted">مفيش طلبات معلقة</p>';
 const mine=s.myRequest;$('employeeStatus').textContent=mine?(mine.status==='pending'?'طلبك عند الأدمن، استنى الموافقة.':s.current?.employee_id===mine.employee_id?'دورك شغال.':'تمت الموافقة؛ تابع الدور.'):'اختار اسمك واطلب الدور.';
 const waitingForDecision=!!(s.myClient&&Date.now()-utcDate(s.myClient.received_at).getTime()>=900000);const decided=!s.myClient?s.myLastClientDecision:null;const ownTurn=!!(s.session?.role==='employee'&&s.current&&Number(s.current.employee_id)===Number(s.session.employeeId));const showGhost=s.session?.role==='employee'&&(!!s.myClient||!!decided||ownTurn);$('mans').classList.toggle('hidden',!showGhost);$('ghostActions').classList.toggle('hidden',!waitingForDecision);$('clientWaiting').classList.toggle('hidden',!!showGhost);if(ownTurn&&String(lastGhostTurnId)!==String(s.current.id)){lastGhostTurnId=String(s.current.id);animateGhost('dancing')}else if(!ownTurn)lastGhostTurnId=null;if(s.myClient&&String(lastGhostClientId)!==String(s.myClient.id)){lastGhostClientId=String(s.myClient.id);animateGhost('arriving')}else if(!s.myClient)lastGhostClientId=null;if(decided&&String(lastGhostDecisionId)!==String(decided.id)){lastGhostDecisionId=String(decided.id);animateGhost(decided.result==='success'?'celebrating':'dancing')}if(decided&&!s.myClient){$('clientGhostMessage').textContent=decided.result==='success'?'يا سلام يا نجم! الصفقة تمت والشبح هيعملك زغرودة إلكترونية! 🥳':'ولا يهمك يا '+(s.employeeProfile?.name||'بطل')+'، السوق يوم ليك ويوم عليك.. نرجع أقوى! 💪'}else if(s.myClient){$('clientGhostMessage').textContent=ghostMessage(s,waitingForDecision);}else if(ownTurn){$('clientGhostMessage').textContent='يلا وريني هتعمل إيه يا بطل! الدور جه عليك 👀'}else{$('clientGhostMessage').textContent='يا بطل، الشبح مستني حكاية نجاح جديدة منك! ✨'}
+applyProView();
 }
 
 
@@ -620,7 +637,7 @@ function targetAdminTable(data){
   ['أيام الدورة',data.periodDays],
   ['اليوم الحالي',data.currentDay],
   ['الأيام المتبقية',data.remainingDays],
-  ['زيادة الكوميتمنت',String(data.commitmentIncrease)+'%']
+  ['زيادة الكوميتمنت',data.commitmentIncrease==null?'—':String(data.commitmentIncrease)+'%']
  ].map(([label,value])=>'<div class="target-pro-meta-card"><span>'+label+'</span><b>'+escapeHtml(value??'—')+'</b></div>').join('');
  const overviewHtml=overview.map(([label,value,note,kind])=>'<div class="target-pro-overview-card '+kind+'"><span>'+label+'</span><b>'+money(value)+'</b><small>'+note+'</small></div>').join('');
  const breakdown=(label,obj)=>'<div class="target-pro-breakdown-item"><strong>'+label+'</strong><div><span>استهلاكي <b>'+money(obj?.consumer)+'</b></span><span>تجاري <b>'+money(obj?.commercial)+'</b></span><span>الإجمالي <b>'+money(obj?.total)+'</b></span></div></div>';
