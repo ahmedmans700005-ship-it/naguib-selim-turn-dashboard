@@ -56,7 +56,8 @@
    $('chatMessages').scrollTop=$('chatMessages').scrollHeight;
    if(snapshot?.session?.role==='admin'){$('chatRoomTitle').innerHTML+='<div class="chat-room-actions">' +(d.room.status==='active'?'<button class="secondary" data-end="'+activeRoom+'">إنهاء المحادثة</button>':'<small>تم إنهاء المحادثة</small>')+'<button class="danger" data-delete="'+activeRoom+'">حذف المحادثة</button></div>'}
    await loadRooms();
-  }catch(e){$('chatRoomTitle').textContent='تعذر فتح المحادثة';$('chatMessages').innerHTML='<div class="chat-empty">'+esc(e.message)+'</div>'}
+   return true;
+  }catch(e){$('chatRoomTitle').textContent='تعذر فتح المحادثة';$('chatMessages').innerHTML='<div class="chat-empty">'+esc(e.message)+'</div>';return false}
  }
  async function openDirect(id){try{const r=await api('/api/chat/rooms',{target:'employee:'+id});await loadRooms();await openRoom(r.id)}catch(e){notice(e.message)}}
  async function openModal(){if(!snapshot?.session){notice('سجل الدخول أولًا');return}modal.classList.remove('hidden');nav.classList.add('active');await loadRooms();if(!badgeTimer)badgeTimer=setInterval(async()=>{if(!modal.classList.contains('hidden')&&!document.hidden){if(activeRoom)await openRoom(activeRoom);else await loadRooms()}else if(!document.hidden){try{const d=await api('/api/chat/rooms');const b=$('chatBadge');b.textContent=d.unread||0;b.classList.toggle('hidden',!(d.unread>0))}catch{}}},15000)}
@@ -72,8 +73,8 @@
     busy=true;
     try{
      await openModal();
-     await openRoom(pendingChatRoom);
-     if(Number(activeRoom)===pendingChatRoom&&!$('chatRoomTitle').textContent.includes('تعذر فتح المحادثة')){
+     const opened=await openRoom(pendingChatRoom);
+     if(opened&&Number(activeRoom)===pendingChatRoom){
       const url=new URL(location.href);url.searchParams.delete('chatRoom');
       history.replaceState({},'',url.pathname+url.search+url.hash);
       clearInterval(timer);
