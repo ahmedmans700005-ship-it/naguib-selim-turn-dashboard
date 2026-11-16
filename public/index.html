@@ -287,58 +287,6 @@ button.danger{background:linear-gradient(110deg,#d93e50,#ef6470);color:#fff;box-
 @media(max-width:600px){.online-employees{grid-template-columns:repeat(2,minmax(0,1fr))}.online-person{padding:7px 6px;column-gap:6px}.online-person .online-person-name{font-size:11px}.online-person button{padding:5px 6px!important;font-size:9px!important}}
 @media(max-width:380px){.online-employees{grid-template-columns:1fr}.online-person{padding:8px 9px}.online-person .online-person-name{font-size:12px}.online-person button{padding:6px 8px!important;font-size:10px!important}}
 
-
-
-
-/* TARGET DASHBOARD PRO — readable employee cards, no horizontal mega-table */
-.target-pro-dashboard{display:grid;gap:18px}
-.target-pro-meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-.target-pro-meta-card{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;background:#f3f7fe;border:1px solid #e2ebf8;border-radius:13px;color:#647894;font-size:12px}
-.target-pro-meta-card b{color:#123e7b;font-size:15px;white-space:nowrap}
-.target-pro-overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-.target-pro-overview-card{display:grid;gap:8px;padding:16px;border-radius:15px;border:1px solid #e0e9f5;background:linear-gradient(145deg,#fff,#f8fbff);box-shadow:0 5px 16px #123d800b;min-width:0}
-.target-pro-overview-card>span{color:#71819b;font-size:12px;font-weight:800}
-.target-pro-overview-card>b{font-size:clamp(17px,2vw,23px);color:#123f80;overflow-wrap:anywhere}
-.target-pro-overview-card>small{color:#8292a9;font-size:10px}
-.target-pro-overview-card.sales{background:linear-gradient(145deg,#f1fbf6,#fff);border-color:#d8f0e3}
-.target-pro-overview-card.gap{background:linear-gradient(145deg,#fff8f0,#fff);border-color:#f5e6d5}
-.target-pro-section-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:4px}
-.target-pro-section-title h3{margin:0;color:#12396f;font-size:18px}
-.target-pro-section-title p{margin:5px 0 0;color:#7b8ca5;font-size:11px}
-.target-pro-section-title>span{background:#edf4ff;color:#1756a0;border-radius:20px;padding:7px 11px;font-size:11px;font-weight:900;white-space:nowrap}
-.target-pro-staff-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-.target-pro-staff-card{min-width:0;padding:16px;border:1px solid #e0e9f5;border-radius:16px;background:#fff;box-shadow:0 5px 18px #123d800b}
-.target-pro-staff-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.target-pro-staff-person{display:flex;align-items:center;gap:10px;min-width:0}
-.target-pro-rank{display:grid;place-items:center;width:35px;height:35px;flex:0 0 35px;border-radius:11px;background:#edf4ff;color:#1456a8;font-weight:900}
-.target-pro-staff-person h3{margin:0;color:#123d78;font-size:15px}
-.target-pro-staff-person small{display:block;margin-top:4px;color:#8292a9;font-size:10px}
-.target-pro-score{color:#1264c8;font-size:21px;font-weight:900;text-align:left;white-space:nowrap}
-.target-pro-score small{display:block;color:#8292a9;font-size:9px;font-weight:700}
-.target-pro-progress{height:8px;margin:14px 0;background:#edf2f9;border-radius:20px;overflow:hidden}
-.target-pro-progress i{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#1769e8,#22b879)}
-.target-pro-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.target-pro-kpis>div{min-width:0;padding:10px;background:#f7f9fd;border:1px solid #edf1f7;border-radius:11px}
-.target-pro-kpis span{display:block;color:#7a8aa1;font-size:10px;font-weight:800;margin-bottom:6px}
-.target-pro-kpis b{display:block;color:#173f78;font-size:13px;overflow-wrap:anywhere}
-.target-pro-details{margin-top:12px;border-top:1px solid #edf1f7;padding-top:10px}
-.target-pro-details summary{cursor:pointer;color:#1456a8;font-size:11px;font-weight:900;list-style:none}
-.target-pro-details summary::-webkit-details-marker{display:none}
-.target-pro-details summary:after{content:"＋";float:left;color:#1769e8;font-size:16px}
-.target-pro-details[open] summary:after{content:"−"}
-.target-pro-breakdown-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
-.target-pro-breakdown-item{padding:10px;border:1px solid #e7edf6;border-radius:11px;background:#fbfcfe;min-width:0}
-.target-pro-breakdown-item>strong{display:block;color:#37577f;font-size:10px;margin-bottom:8px}
-.target-pro-breakdown-item>div{display:grid;gap:5px}
-.target-pro-breakdown-item span{display:flex;align-items:center;justify-content:space-between;gap:6px;color:#7c8da5;font-size:9px}
-.target-pro-breakdown-item span b{color:#173f78;font-size:10px;white-space:nowrap}
-.target-pro-commit{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin-top:12px;color:#667b97;font-size:11px;font-weight:800}
-.target-pro-commit>b{color:#1456a8}
-.target-pro-commit>div{grid-column:1/-1;height:6px;background:#edf2f9;border-radius:20px;overflow:hidden}
-.target-pro-commit i{display:block;height:100%;background:linear-gradient(90deg,#6b63d9,#a090f3);border-radius:20px}
-#adminTargets{width:100%;min-width:0}
-@media(max-width:1000px){.target-pro-overview{grid-template-columns:repeat(2,minmax(0,1fr))}.target-pro-staff-grid{grid-template-columns:1fr}}
-@media(max-width:600px){.target-pro-dashboard{gap:13px}.target-pro-meta{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.target-pro-meta-card{padding:9px;font-size:10px}.target-pro-meta-card b{font-size:12px}.target-pro-overview{gap:7px}.target-pro-overview-card{padding:11px;gap:6px}.target-pro-overview-card>span{font-size:10px}.target-pro-overview-card>b{font-size:16px}.target-pro-overview-card>small{font-size:9px}.target-pro-staff-card{padding:12px}.target-pro-breakdown-grid{grid-template-columns:1fr}.target-pro-section-title h3{font-size:16px}.target-pro-section-title p{max-width:250px;line-height:1.5}}
 </style>
 </head>
 <body>
@@ -389,7 +337,6 @@ document.addEventListener('click',async event=>{
  }
  finally{button.disabled=false;button.textContent='دخول طارق'}
 },true);
-let activeProView='home';
 function setupProLayout(){
  const header=document.querySelector('header'),main=document.querySelector('main.wrap');
  if(!header||!main||document.querySelector('.pro-shell'))return;
@@ -397,7 +344,7 @@ function setupProLayout(){
  const toggle=$('adminToggle');header.innerHTML='';header.append(brand,toggle);
  const shell=document.createElement('div');shell.className='pro-shell';
  const side=document.createElement('aside');side.className='pro-sidebar';
- side.innerHTML='<div class="pro-side-title">القائمة الرئيسية</div><button class="pro-nav active employee-nav-hide" data-go="top"><span class="nav-ico">⌂</span>الرئيسية</button><button class="pro-nav employee-nav-hide" data-go="employeesCard"><span class="nav-ico">♟</span>الموظفون</button><button class="pro-nav employee-nav-hide" data-go="currentCard"><span class="nav-ico">★</span>الأدوار</button><button class="pro-nav employee-nav-hide" data-go="admin"><span class="nav-ico">▤</span>لوحة الإدارة</button><button class="pro-nav pro-target-nav hidden employee-nav-hide" data-go="targets"><span class="nav-ico">🎯</span>لوحة التارجت</button><button class="pro-nav employee-target-nav hidden" data-go="employeeTargets"><span class="nav-ico">🎯</span>تارجتي الشهري</button><button class="pro-nav target-access-nav hidden" data-go="targetOnly"><span class="nav-ico">🎯</span>تارجتي</button><button class="pro-nav invoice-nav" data-go="invoices"><span class="nav-ico">🧾</span>طلب إصدار فاتورة جديدة</button><div class="pro-sidebar-foot">نظام نجيب سليم<br>إدارة الفواتير والدور</div>';
+ side.innerHTML='<div class="pro-side-title">القائمة الرئيسية</div><button class="pro-nav active employee-nav-hide" data-go="top"><span class="nav-ico">⌂</span>الرئيسية</button><button class="pro-nav employee-nav-hide" data-go="employeesCard"><span class="nav-ico">♟</span>الموظفون</button><button class="pro-nav employee-nav-hide" data-go="currentCard"><span class="nav-ico">★</span>الأدوار</button><button class="pro-nav employee-nav-hide" data-go="admin"><span class="nav-ico">▤</span>لوحة الإدارة</button><button class="pro-nav pro-target-nav hidden employee-nav-hide" data-go="targets"><span class="nav-ico">🎯</span>لوحة التارجت</button><button class="pro-nav target-access-nav hidden" data-go="targetOnly"><span class="nav-ico">🎯</span>تارجتي</button><button class="pro-nav invoice-nav" data-go="invoices"><span class="nav-ico">🧾</span>طلب إصدار فاتورة جديدة</button><div class="pro-sidebar-foot">نظام نجيب سليم<br>إدارة الفواتير والدور</div>';
  const content=document.createElement('div');content.className='pro-main';
  const welcome=document.createElement('div');welcome.className='pro-welcome';welcome.innerHTML='<div><h2>لوحة التحكم الرئيسية</h2><p>متابعة حركة الدور والموظفين لحظة بلحظة</p></div><div class="muted" id="proDate"></div>';
  const stats=document.createElement('section');stats.className='pro-stats';stats.id='proStats';
@@ -410,101 +357,13 @@ function setupProLayout(){
  const activity=document.createElement('section');activity.className='card pro-activity';activity.innerHTML='<h2>⚡ آخر التحديثات</h2><div class="muted">يتم تحديث بيانات الدور والموظفين تلقائيًا كل عدة ثوانٍ.</div><div class="row"><span>حالة النظام</span><b style="color:#15945c">● متصل</b></div><div class="row"><span>تحديث البيانات</span><b>تلقائي</b></div>';workspace.append(activity);
  if(adminPanel)workspace.append(adminPanel);
  const targetOnlyPanel=document.createElement('section');targetOnlyPanel.id='targetOnlyPanel';targetOnlyPanel.className='card target-admin-panel hidden';targetOnlyPanel.innerHTML='<div class="target-panel-heading"><div><span class="target-eyebrow">حساب مستقل</span><h2>🎯 تارجت طارق</h2><p class="muted">عرض بيانات التارجت الخاصة بك فقط.</p></div><button id="targetOnlyRefresh" class="secondary" type="button">↻ تحديث</button></div><div id="targetOnlyContent">جاري تحميل التارجت...</div><button id="targetOnlyLogout" class="danger" type="button">خروج من الحساب</button>';
- const adminTargetsSection=$('adminTargets');if(adminTargetsSection)adminTargetsSection.classList.add('hidden');const employeeTargetsSection=$('employeeTargetsPanel');if(employeeTargetsSection)employeeTargetsSection.classList.add('hidden');const invoicePanel=document.createElement('section');invoicePanel.id='invoicePanel';invoicePanel.className='card invoice-panel hidden';invoicePanel.innerHTML='<h2>🧾 طلبات إصدار الفواتير</h2><div id="invoicePanelContent"></div>';content.append(welcome,stats,workspace,adminTargetsSection,employeeTargetsSection,targetOnlyPanel,invoicePanel);shell.append(side,content);header.after(shell);main.remove();
- // Navigation is handled centrally in capture phase to avoid duplicate/stale route state.
+ const invoicePanel=document.createElement('section');invoicePanel.id='invoicePanel';invoicePanel.className='card invoice-panel hidden';invoicePanel.innerHTML='<h2>🧾 طلبات إصدار الفواتير</h2><div id="invoicePanelContent"></div>';content.append(welcome,stats,workspace,targetOnlyPanel,invoicePanel);shell.append(side,content);header.after(shell);main.remove();
+ side.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;side.querySelectorAll('.pro-nav').forEach(x=>x.classList.toggle('active',x===b));const isInvoices=b.dataset.go==='invoices',isTargetOnly=b.dataset.go==='targetOnly';if(snapshot?.session?.role==='target')targetOnlyView=isInvoices?'invoices':'targets';invoicePanel.classList.toggle('hidden',!isInvoices);targetOnlyPanel.classList.toggle('hidden',!isTargetOnly);welcome.classList.toggle('hidden',isInvoices||isTargetOnly);stats.classList.toggle('hidden',isInvoices||isTargetOnly);workspace.classList.toggle('hidden',isInvoices||isTargetOnly);if(isInvoices){if(snapshot?.session?.role==='admin')invoiceAdminView='pending';loadInvoices();invoicePanel.scrollIntoView({behavior:'smooth',block:'start'});return;}if(isTargetOnly){loadTargets();targetOnlyPanel.scrollIntoView({behavior:'smooth',block:'start'});return;}if(b.dataset.go==='targets'){const panel=$('adminTargetsPanel'),toggle=$('adminTargetsToggle');if(panel?.classList.contains('hidden')){panel.classList.remove('hidden');if(toggle)toggle.textContent='إخفاء لوحة التارجت';loadTargets();} $('adminTargets')?.scrollIntoView({behavior:'smooth',block:'start'});return;}const target=b.dataset.go==='top'?welcome:$(b.dataset.go);target?.scrollIntoView({behavior:'smooth',block:'start'});if(b.dataset.go==='admin'&&!admin&&!adminOpen){adminOpen=true;$('admin').classList.remove('hidden');$('adminToggle').textContent='إخفاء الدخول';}});
  $('proDate').textContent=new Intl.DateTimeFormat('ar-EG',{weekday:'long',day:'numeric',month:'long'}).format(new Date());
-}
-function applyProView(){
- // Keep the selected sidebar route authoritative across refresh/render cycles.
- const selectedRoute=document.querySelector('.pro-sidebar .pro-nav.active[data-go]')?.dataset.go;
- if(selectedRoute==='targets'||selectedRoute==='employeeTargets'||selectedRoute==='invoices'||selectedRoute==='targetOnly')activeProView=selectedRoute;
- const view=activeProView;
- const isHome=view==='home',isTargets=view==='targets',isEmployeeTargets=view==='employeeTargets';
- const isInvoices=view==='invoices',isTargetOnly=view==='targetOnly';
- document.body.dataset.proView=view;
- const show=(element,visible)=>{
-  if(!element)return;
-  element.classList.toggle('hidden',!visible);
-  if(visible)element.style.removeProperty('display');
-  else element.style.setProperty('display','none','important');
- };
- show(document.querySelector('.pro-welcome'),isHome);
- show($('proStats'),isHome&&admin);
- show(document.querySelector('.pro-workspace'),isHome);
- show($('adminTargets'),isTargets&&admin);
- show($('adminTargetsPanel'),isTargets&&admin);
- show($('employeeTargetsPanel'),isEmployeeTargets&&snapshot?.session?.role==='employee');
- show($('invoicePanel'),isInvoices);
- show($('targetOnlyPanel'),isTargetOnly&&snapshot?.session?.role==='target');
- show($('notifications'),isHome&&admin);
-}
-document.addEventListener('click',event=>{
- const button=event.target?.closest?.('.pro-sidebar .pro-nav[data-go]');
- if(!button)return;
- event.preventDefault();
- event.stopPropagation();
- const view=button.dataset.go;
- const isAdminTarget=view==='targets';
- const isEmployeeTarget=view==='employeeTargets';
- const isTargetOnly=view==='targetOnly';
- const isInvoice=view==='invoices';
- activeProView=(view==='top'||(!isAdminTarget&&!isEmployeeTarget&&!isTargetOnly&&!isInvoice))?'home':view;
- document.querySelectorAll('.pro-sidebar .pro-nav').forEach(item=>item.classList.toggle('active',item===button));
- applyProView();
- if(isAdminTarget){
-  const section=$('adminTargets'),panel=$('adminTargetsPanel');
-  if(section){section.classList.remove('hidden');section.style.setProperty('display','block','important');}
-  if(panel){panel.classList.remove('hidden');panel.style.setProperty('display','block','important');}
-  if($('adminTargetsToggle'))$('adminTargetsToggle').textContent='إخفاء لوحة التارجت';
-  loadTargets();
-  section?.scrollIntoView({behavior:'auto',block:'start'});
-  return;
- }
- if(isEmployeeTarget){
-  const section=$('employeeTargetsPanel');
-  if(section){section.classList.remove('hidden');section.style.setProperty('display','block','important');}
-  loadTargets();
-  section?.scrollIntoView({behavior:'auto',block:'start'});
-  return;
- }
- if(isTargetOnly){
-  loadTargets();
-  $('targetOnlyPanel')?.scrollIntoView({behavior:'auto',block:'start'});
-  return;
- }
- if(isInvoice){
-  if(snapshot?.session?.role==='admin')invoiceAdminView='pending';
-  if(snapshot?.session?.role==='target')targetOnlyView='invoices';
-  loadInvoices();
-  $('invoicePanel')?.scrollIntoView({behavior:'auto',block:'start'});
-  return;
- }
- if(view==='admin'&&!admin&&!adminOpen){
-  adminOpen=true;
-  $('admin')?.classList.remove('hidden');
-  $('adminToggle').textContent='إخفاء الدخول';
- }
- const target=view==='top'?document.querySelector('.pro-welcome'):$(view);
- target?.scrollIntoView({behavior:'auto',block:'start'});
-},true);
-
-function openAdminTargetsRoute(){
- if(!admin||snapshot?.session?.role!=='admin')return false;
- activeProView='targets';
- const button=document.querySelector('.pro-sidebar .pro-nav[data-go="targets"]');
- document.querySelectorAll('.pro-sidebar .pro-nav').forEach(item=>item.classList.toggle('active',item===button));
- applyProView();
- const section=$('adminTargets'),panel=$('adminTargetsPanel');
- if(section){section.classList.remove('hidden');section.style.setProperty('display','block','important');}
- if(panel){panel.classList.remove('hidden');panel.style.setProperty('display','block','important');}
- if($('adminTargetsToggle'))$('adminTargetsToggle').textContent='إخفاء لوحة التارجت';
- loadTargets();
- section?.scrollIntoView({behavior:'auto',block:'start'});
- return true;
 }
 function updateProStats(s){
  if(!$('statEmployees'))return;
- $('proStats').classList.toggle('hidden',!admin||activeProView!=='home');
+ $('proStats').classList.toggle('hidden',!admin);
  const targetNav=document.querySelector('.pro-target-nav');if(targetNav)targetNav.classList.toggle('hidden',!admin);
  $('statEmployees').textContent=(s.employees||[]).filter(e=>e.active).length;
  $('statPending').textContent=(s.pending||[]).length;
@@ -555,7 +414,7 @@ $('employeeTurnActions').classList.toggle('hidden',s.session?.role!=='employee'|
 $('receiveClient').classList.toggle('hidden',!(s.session?.role==='employee' && s.employeeProfile?.active && !s.employeeProfile?.frozen && s.current?.employee_id===s.session.employeeId && s.current?.assignment_status!=='pending' && !s.myClient));
 $('clientWaiting').classList.toggle('hidden',!(s.session?.role==='employee' && !!s.myClient));
 $('receiveTurn').disabled=!!s.myClient;
-$('notifications').classList.toggle('hidden',s.session?.role!=='admin'||activeProView!=='home');
+$('notifications').classList.toggle('hidden',s.session?.role!=='admin');
 $('notificationItems').innerHTML=(s.notifications||[]).map(n=>'<div class="row"><span>'+escapeHtml(n.message)+'</span><small>'+new Date(n.created_at).toLocaleString('ar-EG')+(n.read_at?'':' • جديد')+'</small></div>').join('')||'<p class="muted">لا توجد تنبيهات</p>';
 
 $('acceptAssignedTurn').classList.toggle('hidden',!(s.current?.assignment_status==='pending' && s.current.employee_id===s.session?.employeeId));
@@ -564,12 +423,11 @@ $('requestInterviewApproval').textContent=s.myApproval?.status==='pending'?'طل
 $('approvalPending').innerHTML=(s.approvalPending||[]).map(p=>'<div class="row"><span>'+escapeHtml(p.name)+' — '+escapeHtml(p.note||'طلب اعتماد استلام العميل')+'</span><span class="stack"><button data-approval-yes="'+p.id+'">اعتماد</button><button class="danger" data-approval-no="'+p.id+'">رفض</button></span></div>').join('')||'<p class="muted">لا توجد طلبات اعتماد معلقة</p>';
 $('adminPanel').classList.toggle('hidden',!admin);$('loginBox').classList.toggle('hidden',admin);$('admin').classList.toggle('hidden',!admin&&!adminOpen);$('adminToggle').classList.remove('hidden');
 $('adminToggle').textContent=s.session?.role==='employee'?'دوامك محفوظ لمنتصف الليل':admin?'لوحة الأدمن':adminOpen?'إخفاء الدخول':'دخول الأدمن';
-document.querySelector('.pro-sidebar')?.classList.remove('hidden');document.querySelectorAll('.employee-nav-hide').forEach(el=>el.classList.toggle('hidden',s.session?.role==='employee'));document.querySelector('.employee-target-nav')?.classList.toggle('hidden',s.session?.role!=='employee');
+document.querySelector('.pro-sidebar')?.classList.remove('hidden');document.querySelectorAll('.employee-nav-hide').forEach(el=>el.classList.toggle('hidden',s.session?.role==='employee'));
 document.querySelector('.pro-activity')?.classList.toggle('hidden',s.session?.role==='employee');
 $('pending').innerHTML=(s.pending||[]).map(p=>'<div class="row"><span>'+escapeHtml(p.name)+'</span><span class="stack"><button data-approve="'+p.id+'">موافقة</button><button class="danger" data-reject="'+p.id+'">رفض</button></span></div>').join('')||'<p class="muted">مفيش طلبات معلقة</p>';
 const mine=s.myRequest;$('employeeStatus').textContent=mine?(mine.status==='pending'?'طلبك عند الأدمن، استنى الموافقة.':s.current?.employee_id===mine.employee_id?'دورك شغال.':'تمت الموافقة؛ تابع الدور.'):'اختار اسمك واطلب الدور.';
 const waitingForDecision=!!(s.myClient&&Date.now()-utcDate(s.myClient.received_at).getTime()>=900000);const decided=!s.myClient?s.myLastClientDecision:null;const ownTurn=!!(s.session?.role==='employee'&&s.current&&Number(s.current.employee_id)===Number(s.session.employeeId));const showGhost=s.session?.role==='employee'&&(!!s.myClient||!!decided||ownTurn);$('mans').classList.toggle('hidden',!showGhost);$('ghostActions').classList.toggle('hidden',!waitingForDecision);$('clientWaiting').classList.toggle('hidden',!!showGhost);if(ownTurn&&String(lastGhostTurnId)!==String(s.current.id)){lastGhostTurnId=String(s.current.id);animateGhost('dancing')}else if(!ownTurn)lastGhostTurnId=null;if(s.myClient&&String(lastGhostClientId)!==String(s.myClient.id)){lastGhostClientId=String(s.myClient.id);animateGhost('arriving')}else if(!s.myClient)lastGhostClientId=null;if(decided&&String(lastGhostDecisionId)!==String(decided.id)){lastGhostDecisionId=String(decided.id);animateGhost(decided.result==='success'?'celebrating':'dancing')}if(decided&&!s.myClient){$('clientGhostMessage').textContent=decided.result==='success'?'يا سلام يا نجم! الصفقة تمت والشبح هيعملك زغرودة إلكترونية! 🥳':'ولا يهمك يا '+(s.employeeProfile?.name||'بطل')+'، السوق يوم ليك ويوم عليك.. نرجع أقوى! 💪'}else if(s.myClient){$('clientGhostMessage').textContent=ghostMessage(s,waitingForDecision);}else if(ownTurn){$('clientGhostMessage').textContent='يلا وريني هتعمل إيه يا بطل! الدور جه عليك 👀'}else{$('clientGhostMessage').textContent='يا بطل، الشبح مستني حكاية نجاح جديدة منك! ✨'}
-applyProView();
 }
 
 
@@ -698,35 +556,10 @@ function targetEmployeeCard(e){
  '</div>';
 }
 function targetAdminTable(data){
- const employees=Array.isArray(data.employees)?data.employees:[];
- const totalOf=key=>employees.reduce((sum,e)=>sum+Number(e[key]?.total||0),0);
- const overview=[
-  ['إجمالي التارجت',totalOf('target'),'المستهدف لكل الموظفين','goal'],
-  ['المبيعات المحققة',totalOf('sales'),'إجمالي المبيعات المسجلة','sales'],
-  ['الجاب المتبقي',totalOf('gap'),'المتبقي من المستهدف','gap'],
-  ['الفواتير المعلقة',totalOf('pendingInvoices'),'قيمة الفواتير المعلقة','pending']
- ];
- const meta=[
-  ['أيام الدورة',data.periodDays],
-  ['اليوم الحالي',data.currentDay],
-  ['الأيام المتبقية',data.remainingDays],
-  ['زيادة الكوميتمنت',data.commitmentIncrease==null?'—':String(data.commitmentIncrease)+'%']
- ].map(([label,value])=>'<div class="target-pro-meta-card"><span>'+label+'</span><b>'+escapeHtml(value??'—')+'</b></div>').join('');
- const overviewHtml=overview.map(([label,value,note,kind])=>'<div class="target-pro-overview-card '+kind+'"><span>'+label+'</span><b>'+money(value)+'</b><small>'+note+'</small></div>').join('');
- const breakdown=(label,obj)=>'<div class="target-pro-breakdown-item"><strong>'+label+'</strong><div><span>استهلاكي <b>'+money(obj?.consumer)+'</b></span><span>تجاري <b>'+money(obj?.commercial)+'</b></span><span>الإجمالي <b>'+money(obj?.total)+'</b></span></div></div>';
- const staff=employees.map((e,index)=>{
-  const targetPct=Number(e.targetPercent)||0,commitPct=Number(e.commitmentPercent)||0;
-  const progress=Math.max(0,Math.min(100,targetPct));
-  return '<article class="target-pro-staff-card">'+
-   '<div class="target-pro-staff-head"><div class="target-pro-staff-person"><span class="target-pro-rank">'+(index+1)+'</span><div><h3>'+escapeHtml(e.name)+'</h3><small>ملخص أداء الموظف</small></div></div><div class="target-pro-score">'+targetPct.toFixed(1)+'<small>% تحقيق التارجت</small></div></div>'+
-   '<div class="target-pro-progress"><i style="width:'+progress+'%"></i></div>'+
-   '<div class="target-pro-kpis"><div><span>التارجت الأساسي</span><b>'+money(e.target?.total)+'</b></div><div><span>المبيعات المحققة</span><b>'+money(e.sales?.total)+'</b></div><div><span>الجاب المتبقي</span><b>'+money(e.gap?.total)+'</b></div><div><span>التارجت اليومي</span><b>'+money(e.daily?.total)+'</b></div></div>'+
-   '<details class="target-pro-details"><summary>عرض تفاصيل الاستهلاكي والتجاري والفواتير</summary><div class="target-pro-breakdown-grid">'+
-    breakdown('التارجت الأساسي',e.target)+breakdown('الكوميتمنت',e.commitment)+breakdown('المبيعات المحققة',e.sales)+breakdown('الجاب المتبقي',e.gap)+breakdown('الديلي تارجت',e.daily)+breakdown('الفواتير المعلقة',e.pendingInvoices)+
-   '</div><div class="target-pro-commit"><span>تحقيق الكوميتمنت</span><b>'+commitPct.toFixed(1)+'%</b><div><i style="width:'+Math.max(0,Math.min(100,commitPct))+'%"></i></div></div></details>'+
-  '</article>';
- }).join('');
- return '<div class="target-pro-dashboard"><div class="target-pro-meta">'+meta+'</div><div class="target-pro-overview">'+overviewHtml+'</div><div class="target-pro-section-title"><div><h3>أداء الموظفين</h3><p>اضغط على تفاصيل أي موظف لعرض الاستهلاكي والتجاري والإجمالي لكل بند</p></div><span>'+employees.length+' موظف</span></div><div class="target-pro-staff-grid">'+(staff||'<p class="muted">لا توجد بيانات موظفين في التقرير.</p>')+'</div></div>';
+ const fmt=n=>money(n);
+ const cells=obj=>fmt(obj.consumer)+'</td><td>'+fmt(obj.commercial)+'</td><td>'+fmt(obj.total)+'</td>';
+ const rows=data.employees.map(e=>'<tr><td>'+escapeHtml(e.name)+'</td><td>'+cells(e.target)+'</td><td>'+cells(e.commitment)+'</td><td>'+cells(e.sales)+'</td><td>'+cells(e.gap)+'</td><td>'+cells(e.daily)+'</td><td>'+cells(e.pendingInvoices)+'</td><td>'+Number(e.targetPercent||0).toFixed(1)+'%</td><td>'+Number(e.commitmentPercent||0).toFixed(1)+'%</td></tr>').join('');
+ return '<div class="target-admin-meta"><span>أيام الدورة: <b>'+data.periodDays+'</b></span><span>زيادة الكوميتمنت: <b>'+data.commitmentIncrease+'%</b></span><span>اليوم الحالي: <b>'+data.currentDay+'</b></span><span>الأيام المتبقية: <b>'+data.remainingDays+'</b></span></div><div class="target-table-wrap"><table class="target-table"><thead><tr><th rowspan="2">الموظف</th><th colspan="3">التارجت الأساسي</th><th colspan="3">الكوميتمنت</th><th colspan="3">المبيعات المحققة</th><th colspan="3">الجاب المتبقي</th><th colspan="3">الديلي تارجت</th><th colspan="3">الفواتير المعلقة</th><th rowspan="2">تحقيق التارجت</th><th rowspan="2">تحقيق الكوميتمنت</th></tr><tr>'+('<th>استهلاكي</th><th>تجاري</th><th>الإجمالي</th>').repeat(6)+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
 }
 async function loadTargets(force=false){
  const cacheKey=snapshot?.session?.role==='admin'?'admin':'employee:'+String(snapshot?.session?.employeeId||'');
@@ -811,7 +644,7 @@ $('skipCurrent').onclick=async()=>{if(!confirm('تخطي الدور الحالي
 $('win').onclick=()=>finish('success');$('loss').onclick=()=>finish('failed');
 async function finish(result){try{await api('/api/employee/finish',{result});notice(result==='success'?'مبروك الصفقة! شغل ممتاز يا بطل 🥳':'ولا يهمك، كل عميل فرصة جديدة.. شد حيلك 💪');await refresh()}catch(e){notice(e.message)}}
 // Use native click bubbling so direct button handlers and delegated admin actions run exactly once.
-async function bootApp(){await refresh();const requestedView=new URLSearchParams(window.location.search).get('view');if(requestedView==='targets'&&admin)openAdminTargetsRoute();timer=setInterval(()=>{if(!document.hidden)refresh()},5000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})}
+async function bootApp(){await refresh();timer=setInterval(()=>{if(!document.hidden)refresh()},5000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})}
 setupProLayout();setupInvoiceUI();bootApp();
 </script>
 <script src="/chat.js" defer></script>
