@@ -64,7 +64,25 @@
  nav.addEventListener('click',openModal);$('chatClose').addEventListener('click',closeModal);
  const pendingChatRoom=Number(new URLSearchParams(location.search).get('chatRoom')||0);
  if(pendingChatRoom>0){
-  let attempts=0;const timer=setInterval(async()=>{attempts++;if(snapshot?.session){try{await openModal();await openRoom(pendingChatRoom);const url=new URL(location.href);url.searchParams.delete('chatRoom');history.replaceState({},'',url.pathname+url.search+url.hash)}catch{}clearInterval(timer)}else if(attempts>=240)clearInterval(timer)},500);
+  let attempts=0,busy=false;
+  const timer=setInterval(async()=>{
+   if(busy)return;
+   attempts++;
+   if(snapshot?.session){
+    busy=true;
+    try{
+     await openModal();
+     await openRoom(pendingChatRoom);
+     if(Number(activeRoom)===pendingChatRoom&&!$('chatRoomTitle').textContent.includes('تعذر فتح المحادثة')){
+      const url=new URL(location.href);url.searchParams.delete('chatRoom');
+      history.replaceState({},'',url.pathname+url.search+url.hash);
+      clearInterval(timer);
+     }
+    }catch(error){console.warn('Chat deep-link retry',error)}
+    finally{busy=false}
+   }
+   if(attempts>=240)clearInterval(timer);
+  },1000);
  }
 
  modal.addEventListener('change',e=>{if(e.target.id==='chatSelectAll'){modal.querySelectorAll('[data-chat-employee]:not(:disabled)').forEach(x=>x.checked=e.target.checked)}else if(e.target.matches('[data-chat-employee]')){const all=[...modal.querySelectorAll('[data-chat-employee]:not(:disabled)')];$('chatSelectAll').checked=all.length>0&&all.every(x=>x.checked)}});
