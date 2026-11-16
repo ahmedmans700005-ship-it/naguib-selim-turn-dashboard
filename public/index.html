@@ -289,6 +289,56 @@ button.danger{background:linear-gradient(110deg,#d93e50,#ef6470);color:#fff;box-
 
 
 
+
+/* TARGET DASHBOARD PRO — readable employee cards, no horizontal mega-table */
+.target-pro-dashboard{display:grid;gap:18px}
+.target-pro-meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.target-pro-meta-card{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;background:#f3f7fe;border:1px solid #e2ebf8;border-radius:13px;color:#647894;font-size:12px}
+.target-pro-meta-card b{color:#123e7b;font-size:15px;white-space:nowrap}
+.target-pro-overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.target-pro-overview-card{display:grid;gap:8px;padding:16px;border-radius:15px;border:1px solid #e0e9f5;background:linear-gradient(145deg,#fff,#f8fbff);box-shadow:0 5px 16px #123d800b;min-width:0}
+.target-pro-overview-card>span{color:#71819b;font-size:12px;font-weight:800}
+.target-pro-overview-card>b{font-size:clamp(17px,2vw,23px);color:#123f80;overflow-wrap:anywhere}
+.target-pro-overview-card>small{color:#8292a9;font-size:10px}
+.target-pro-overview-card.sales{background:linear-gradient(145deg,#f1fbf6,#fff);border-color:#d8f0e3}
+.target-pro-overview-card.gap{background:linear-gradient(145deg,#fff8f0,#fff);border-color:#f5e6d5}
+.target-pro-section-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:4px}
+.target-pro-section-title h3{margin:0;color:#12396f;font-size:18px}
+.target-pro-section-title p{margin:5px 0 0;color:#7b8ca5;font-size:11px}
+.target-pro-section-title>span{background:#edf4ff;color:#1756a0;border-radius:20px;padding:7px 11px;font-size:11px;font-weight:900;white-space:nowrap}
+.target-pro-staff-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.target-pro-staff-card{min-width:0;padding:16px;border:1px solid #e0e9f5;border-radius:16px;background:#fff;box-shadow:0 5px 18px #123d800b}
+.target-pro-staff-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.target-pro-staff-person{display:flex;align-items:center;gap:10px;min-width:0}
+.target-pro-rank{display:grid;place-items:center;width:35px;height:35px;flex:0 0 35px;border-radius:11px;background:#edf4ff;color:#1456a8;font-weight:900}
+.target-pro-staff-person h3{margin:0;color:#123d78;font-size:15px}
+.target-pro-staff-person small{display:block;margin-top:4px;color:#8292a9;font-size:10px}
+.target-pro-score{color:#1264c8;font-size:21px;font-weight:900;text-align:left;white-space:nowrap}
+.target-pro-score small{display:block;color:#8292a9;font-size:9px;font-weight:700}
+.target-pro-progress{height:8px;margin:14px 0;background:#edf2f9;border-radius:20px;overflow:hidden}
+.target-pro-progress i{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#1769e8,#22b879)}
+.target-pro-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.target-pro-kpis>div{min-width:0;padding:10px;background:#f7f9fd;border:1px solid #edf1f7;border-radius:11px}
+.target-pro-kpis span{display:block;color:#7a8aa1;font-size:10px;font-weight:800;margin-bottom:6px}
+.target-pro-kpis b{display:block;color:#173f78;font-size:13px;overflow-wrap:anywhere}
+.target-pro-details{margin-top:12px;border-top:1px solid #edf1f7;padding-top:10px}
+.target-pro-details summary{cursor:pointer;color:#1456a8;font-size:11px;font-weight:900;list-style:none}
+.target-pro-details summary::-webkit-details-marker{display:none}
+.target-pro-details summary:after{content:"＋";float:left;color:#1769e8;font-size:16px}
+.target-pro-details[open] summary:after{content:"−"}
+.target-pro-breakdown-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.target-pro-breakdown-item{padding:10px;border:1px solid #e7edf6;border-radius:11px;background:#fbfcfe;min-width:0}
+.target-pro-breakdown-item>strong{display:block;color:#37577f;font-size:10px;margin-bottom:8px}
+.target-pro-breakdown-item>div{display:grid;gap:5px}
+.target-pro-breakdown-item span{display:flex;align-items:center;justify-content:space-between;gap:6px;color:#7c8da5;font-size:9px}
+.target-pro-breakdown-item span b{color:#173f78;font-size:10px;white-space:nowrap}
+.target-pro-commit{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin-top:12px;color:#667b97;font-size:11px;font-weight:800}
+.target-pro-commit>b{color:#1456a8}
+.target-pro-commit>div{grid-column:1/-1;height:6px;background:#edf2f9;border-radius:20px;overflow:hidden}
+.target-pro-commit i{display:block;height:100%;background:linear-gradient(90deg,#6b63d9,#a090f3);border-radius:20px}
+#adminTargets{width:100%;min-width:0}
+@media(max-width:1000px){.target-pro-overview{grid-template-columns:repeat(2,minmax(0,1fr))}.target-pro-staff-grid{grid-template-columns:1fr}}
+@media(max-width:600px){.target-pro-dashboard{gap:13px}.target-pro-meta{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.target-pro-meta-card{padding:9px;font-size:10px}.target-pro-meta-card b{font-size:12px}.target-pro-overview{gap:7px}.target-pro-overview-card{padding:11px;gap:6px}.target-pro-overview-card>span{font-size:10px}.target-pro-overview-card>b{font-size:16px}.target-pro-overview-card>small{font-size:9px}.target-pro-staff-card{padding:12px}.target-pro-breakdown-grid{grid-template-columns:1fr}.target-pro-section-title h3{font-size:16px}.target-pro-section-title p{max-width:250px;line-height:1.5}}
 </style>
 </head>
 <body>
@@ -359,8 +409,8 @@ function setupProLayout(){
  const activity=document.createElement('section');activity.className='card pro-activity';activity.innerHTML='<h2>⚡ آخر التحديثات</h2><div class="muted">يتم تحديث بيانات الدور والموظفين تلقائيًا كل عدة ثوانٍ.</div><div class="row"><span>حالة النظام</span><b style="color:#15945c">● متصل</b></div><div class="row"><span>تحديث البيانات</span><b>تلقائي</b></div>';workspace.append(activity);
  if(adminPanel)workspace.append(adminPanel);
  const targetOnlyPanel=document.createElement('section');targetOnlyPanel.id='targetOnlyPanel';targetOnlyPanel.className='card target-admin-panel hidden';targetOnlyPanel.innerHTML='<div class="target-panel-heading"><div><span class="target-eyebrow">حساب مستقل</span><h2>🎯 تارجت طارق</h2><p class="muted">عرض بيانات التارجت الخاصة بك فقط.</p></div><button id="targetOnlyRefresh" class="secondary" type="button">↻ تحديث</button></div><div id="targetOnlyContent">جاري تحميل التارجت...</div><button id="targetOnlyLogout" class="danger" type="button">خروج من الحساب</button>';
- const invoicePanel=document.createElement('section');invoicePanel.id='invoicePanel';invoicePanel.className='card invoice-panel hidden';invoicePanel.innerHTML='<h2>🧾 طلبات إصدار الفواتير</h2><div id="invoicePanelContent"></div>';content.append(welcome,stats,workspace,targetOnlyPanel,invoicePanel);shell.append(side,content);header.after(shell);main.remove();
- side.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;side.querySelectorAll('.pro-nav').forEach(x=>x.classList.toggle('active',x===b));const isInvoices=b.dataset.go==='invoices',isTargetOnly=b.dataset.go==='targetOnly';if(snapshot?.session?.role==='target')targetOnlyView=isInvoices?'invoices':'targets';invoicePanel.classList.toggle('hidden',!isInvoices);targetOnlyPanel.classList.toggle('hidden',!isTargetOnly);welcome.classList.toggle('hidden',isInvoices||isTargetOnly);stats.classList.toggle('hidden',isInvoices||isTargetOnly);workspace.classList.toggle('hidden',isInvoices||isTargetOnly);if(isInvoices){if(snapshot?.session?.role==='admin')invoiceAdminView='pending';loadInvoices();invoicePanel.scrollIntoView({behavior:'smooth',block:'start'});return;}if(isTargetOnly){loadTargets();targetOnlyPanel.scrollIntoView({behavior:'smooth',block:'start'});return;}if(b.dataset.go==='targets'){const panel=$('adminTargetsPanel'),toggle=$('adminTargetsToggle');if(panel?.classList.contains('hidden')){panel.classList.remove('hidden');if(toggle)toggle.textContent='إخفاء لوحة التارجت';loadTargets();} $('adminTargets')?.scrollIntoView({behavior:'smooth',block:'start'});return;}const target=b.dataset.go==='top'?welcome:$(b.dataset.go);target?.scrollIntoView({behavior:'smooth',block:'start'});if(b.dataset.go==='admin'&&!admin&&!adminOpen){adminOpen=true;$('admin').classList.remove('hidden');$('adminToggle').textContent='إخفاء الدخول';}});
+ const adminTargetsSection=$('adminTargets');if(adminTargetsSection)adminTargetsSection.classList.add('hidden');const invoicePanel=document.createElement('section');invoicePanel.id='invoicePanel';invoicePanel.className='card invoice-panel hidden';invoicePanel.innerHTML='<h2>🧾 طلبات إصدار الفواتير</h2><div id="invoicePanelContent"></div>';content.append(welcome,stats,workspace,adminTargetsSection,targetOnlyPanel,invoicePanel);shell.append(side,content);header.after(shell);main.remove();
+ side.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;side.querySelectorAll('.pro-nav').forEach(x=>x.classList.toggle('active',x===b));const isInvoices=b.dataset.go==='invoices',isTargetOnly=b.dataset.go==='targetOnly',isTargets=b.dataset.go==='targets';if(snapshot?.session?.role==='target')targetOnlyView=isInvoices?'invoices':'targets';invoicePanel.classList.toggle('hidden',!isInvoices);targetOnlyPanel.classList.toggle('hidden',!isTargetOnly);adminTargetsSection?.classList.toggle('hidden',!isTargets);welcome.classList.toggle('hidden',isInvoices||isTargetOnly||isTargets);stats.classList.toggle('hidden',isInvoices||isTargetOnly||isTargets);workspace.classList.toggle('hidden',isInvoices||isTargetOnly||isTargets);if(isInvoices){if(snapshot?.session?.role==='admin')invoiceAdminView='pending';loadInvoices();invoicePanel.scrollIntoView({behavior:'smooth',block:'start'});return;}if(isTargetOnly){loadTargets();targetOnlyPanel.scrollIntoView({behavior:'smooth',block:'start'});return;}if(isTargets){const panel=$('adminTargetsPanel'),toggle=$('adminTargetsToggle');panel?.classList.remove('hidden');if(toggle)toggle.textContent='إخفاء لوحة التارجت';loadTargets();adminTargetsSection?.scrollIntoView({behavior:'smooth',block:'start'});return;}const target=b.dataset.go==='top'?welcome:$(b.dataset.go);target?.scrollIntoView({behavior:'smooth',block:'start'});if(b.dataset.go==='admin'&&!admin&&!adminOpen){adminOpen=true;$('admin').classList.remove('hidden');$('adminToggle').textContent='إخفاء الدخول';}});
  $('proDate').textContent=new Intl.DateTimeFormat('ar-EG',{weekday:'long',day:'numeric',month:'long'}).format(new Date());
 }
 function updateProStats(s){
@@ -558,10 +608,35 @@ function targetEmployeeCard(e){
  '</div>';
 }
 function targetAdminTable(data){
- const fmt=n=>money(n);
- const cells=obj=>fmt(obj.consumer)+'</td><td>'+fmt(obj.commercial)+'</td><td>'+fmt(obj.total)+'</td>';
- const rows=data.employees.map(e=>'<tr><td>'+escapeHtml(e.name)+'</td><td>'+cells(e.target)+'</td><td>'+cells(e.commitment)+'</td><td>'+cells(e.sales)+'</td><td>'+cells(e.gap)+'</td><td>'+cells(e.daily)+'</td><td>'+cells(e.pendingInvoices)+'</td><td>'+Number(e.targetPercent||0).toFixed(1)+'%</td><td>'+Number(e.commitmentPercent||0).toFixed(1)+'%</td></tr>').join('');
- return '<div class="target-admin-meta"><span>أيام الدورة: <b>'+data.periodDays+'</b></span><span>زيادة الكوميتمنت: <b>'+data.commitmentIncrease+'%</b></span><span>اليوم الحالي: <b>'+data.currentDay+'</b></span><span>الأيام المتبقية: <b>'+data.remainingDays+'</b></span></div><div class="target-table-wrap"><table class="target-table"><thead><tr><th rowspan="2">الموظف</th><th colspan="3">التارجت الأساسي</th><th colspan="3">الكوميتمنت</th><th colspan="3">المبيعات المحققة</th><th colspan="3">الجاب المتبقي</th><th colspan="3">الديلي تارجت</th><th colspan="3">الفواتير المعلقة</th><th rowspan="2">تحقيق التارجت</th><th rowspan="2">تحقيق الكوميتمنت</th></tr><tr>'+('<th>استهلاكي</th><th>تجاري</th><th>الإجمالي</th>').repeat(6)+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
+ const employees=Array.isArray(data.employees)?data.employees:[];
+ const totalOf=key=>employees.reduce((sum,e)=>sum+Number(e[key]?.total||0),0);
+ const overview=[
+  ['إجمالي التارجت',totalOf('target'),'المستهدف لكل الموظفين','goal'],
+  ['المبيعات المحققة',totalOf('sales'),'إجمالي المبيعات المسجلة','sales'],
+  ['الجاب المتبقي',totalOf('gap'),'المتبقي من المستهدف','gap'],
+  ['الفواتير المعلقة',totalOf('pendingInvoices'),'قيمة الفواتير المعلقة','pending']
+ ];
+ const meta=[
+  ['أيام الدورة',data.periodDays],
+  ['اليوم الحالي',data.currentDay],
+  ['الأيام المتبقية',data.remainingDays],
+  ['زيادة الكوميتمنت',String(data.commitmentIncrease)+'%']
+ ].map(([label,value])=>'<div class="target-pro-meta-card"><span>'+label+'</span><b>'+escapeHtml(value??'—')+'</b></div>').join('');
+ const overviewHtml=overview.map(([label,value,note,kind])=>'<div class="target-pro-overview-card '+kind+'"><span>'+label+'</span><b>'+money(value)+'</b><small>'+note+'</small></div>').join('');
+ const breakdown=(label,obj)=>'<div class="target-pro-breakdown-item"><strong>'+label+'</strong><div><span>استهلاكي <b>'+money(obj?.consumer)+'</b></span><span>تجاري <b>'+money(obj?.commercial)+'</b></span><span>الإجمالي <b>'+money(obj?.total)+'</b></span></div></div>';
+ const staff=employees.map((e,index)=>{
+  const targetPct=Number(e.targetPercent)||0,commitPct=Number(e.commitmentPercent)||0;
+  const progress=Math.max(0,Math.min(100,targetPct));
+  return '<article class="target-pro-staff-card">'+
+   '<div class="target-pro-staff-head"><div class="target-pro-staff-person"><span class="target-pro-rank">'+(index+1)+'</span><div><h3>'+escapeHtml(e.name)+'</h3><small>ملخص أداء الموظف</small></div></div><div class="target-pro-score">'+targetPct.toFixed(1)+'<small>% تحقيق التارجت</small></div></div>'+
+   '<div class="target-pro-progress"><i style="width:'+progress+'%"></i></div>'+
+   '<div class="target-pro-kpis"><div><span>التارجت الأساسي</span><b>'+money(e.target?.total)+'</b></div><div><span>المبيعات المحققة</span><b>'+money(e.sales?.total)+'</b></div><div><span>الجاب المتبقي</span><b>'+money(e.gap?.total)+'</b></div><div><span>التارجت اليومي</span><b>'+money(e.daily?.total)+'</b></div></div>'+
+   '<details class="target-pro-details"><summary>عرض تفاصيل الاستهلاكي والتجاري والفواتير</summary><div class="target-pro-breakdown-grid">'+
+    breakdown('التارجت الأساسي',e.target)+breakdown('الكوميتمنت',e.commitment)+breakdown('المبيعات المحققة',e.sales)+breakdown('الجاب المتبقي',e.gap)+breakdown('الديلي تارجت',e.daily)+breakdown('الفواتير المعلقة',e.pendingInvoices)+
+   '</div><div class="target-pro-commit"><span>تحقيق الكوميتمنت</span><b>'+commitPct.toFixed(1)+'%</b><div><i style="width:'+Math.max(0,Math.min(100,commitPct))+'%"></i></div></div></details>'+
+  '</article>';
+ }).join('');
+ return '<div class="target-pro-dashboard"><div class="target-pro-meta">'+meta+'</div><div class="target-pro-overview">'+overviewHtml+'</div><div class="target-pro-section-title"><div><h3>أداء الموظفين</h3><p>اضغط على تفاصيل أي موظف لعرض الاستهلاكي والتجاري والإجمالي لكل بند</p></div><span>'+employees.length+' موظف</span></div><div class="target-pro-staff-grid">'+(staff||'<p class="muted">لا توجد بيانات موظفين في التقرير.</p>')+'</div></div>';
 }
 async function loadTargets(force=false){
  const cacheKey=snapshot?.session?.role==='admin'?'admin':'employee:'+String(snapshot?.session?.employeeId||'');
