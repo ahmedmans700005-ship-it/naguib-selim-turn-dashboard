@@ -129,11 +129,11 @@ async function ensureSeed(db) {
     }
     return;
   }
-  // Restore the two core staff entries if they were removed or accidentally disabled.
-  // Existing turn counters, IDs, shifts, and request history are preserved on conflict.
+  // Ensure the core staff entries exist without overwriting admin-managed active/frozen status.
+  // Existing IDs, sort order, counters, shifts, and request history remain untouched.
   await db.batch([
-    db.prepare("INSERT INTO employees(name,sort_order,active,frozen) VALUES('إبراهيم',1,1,0) ON CONFLICT(name) DO UPDATE SET active=1,frozen=0"),
-    db.prepare("INSERT INTO employees(name,sort_order,active,frozen) VALUES('محمد',4,1,0) ON CONFLICT(name) DO UPDATE SET active=1,frozen=0")
+    db.prepare("INSERT INTO employees(name,sort_order,active,frozen) VALUES('إبراهيم',1,1,0) ON CONFLICT(name) DO NOTHING"),
+    db.prepare("INSERT INTO employees(name,sort_order,active,frozen) VALUES('محمد',4,1,0) ON CONFLICT(name) DO NOTHING")
   ]);
   // Tarek is a target-report-only person and must never enter employee login or turn rotation.
   const roster=await db.prepare("SELECT id,name FROM employees").all();

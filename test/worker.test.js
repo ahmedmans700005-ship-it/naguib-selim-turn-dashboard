@@ -713,3 +713,62 @@ test("Tarek PIN account sees only targets and can create/read invoices without t
   assert.equal(invoices.data.rows[0].employee_id, 0);
   assert.equal(invoices.data.rows[0].employee_name, "طارق");
 });
+
+
+test("admin freeze and disable states persist across repeated dashboard refreshes", async () => {
+  const { call } = await setup();
+  const adminLogin = await call("/api/admin/login", {
+    method: "POST",
+    body: { password: "local-test-password" }
+  });
+  assert.equal(adminLogin.response.status, 200);
+
+  const initial = await call("/api/state", { cookie: adminLogin.cookie });
+  const employee = initial.data.employees.find(row => row.name === "إبراهيم");
+  assert.ok(employee, "core employee should exist");
+
+  const freeze = await call("/api/admin/employee", {
+    method: "POST",
+    body: { action: "freeze", id: employee.id },
+    cookie: adminLogin.cookie
+  });
+  assert.equal(freeze.response.status, 200);
+  assert.equal(freeze.data.employee.frozen, 1);
+
+  for (let i = 0; i < 3; i++) {
+    const refreshed = await call("/api/state", { cookie: adminLogin.cookie });
+    const row = refreshed.data.employees.find(item => item.id === employee.id);
+    assert.equal(row.frozen, 1, "refresh must not undo the admin freeze");
+  }
+
+  const unfreeze = await call("/api/admin/employee", {
+    method: "POST",
+    body: { action: "freeze", id: employee.id },
+    cookie: adminLogin.cookie
+  });
+  assert.equal(unfreeze.response.status, 200);
+  assert.equal(unfreeze.data.employee.frozen, 0);
+
+  const disable = await call("/api/admin/employee", {
+    method: "POST",
+    body: { action: "toggle", id: employee.id },
+    cookie: adminLogin.cookie
+  });
+  assert.equal(disable.response.status, 200);
+  for (let i = 0; i < 3; i++) {
+    const refreshed = await call("/api/state", { cookie: adminLogin.cookie });
+    const row = refreshed.data.employees.find(item => item.id === employee.id);
+    assert.equal(row.active, 0, "refresh must not undo the admin disable");
+  }
+
+  const enable = await call("/api/admin/employee", {
+    method: "POST",
+    body: { action: "toggle", id: employee.id },
+    cookie: adminLogin.cookie
+  });
+  assert.equal(enable.response.status, 200);
+  const finalState = await call("/api/state", { cookie: adminLogin.cookie });
+  const finalEmployee = finalState.data.employees.find(item => item.id === employee.id);
+  assert.equal(finalEmployee.active, 1);
+  assert.equal(finalEmployee.frozen, 0);
+});
