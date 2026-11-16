@@ -248,7 +248,7 @@ function targetName(value) {
     .toLowerCase();
 }
 async function readTargets(env, force = false) {
-  if(!force && targetsCache.value && Date.now()-targetsCache.at<60*60*1000) return targetsCache.value;
+  if(!force && targetsCache.value && Date.now()-targetsCache.at<60*1000) return targetsCache.value;
   if(!env.TARGETS_API_URL || !env.TARGETS_API_TOKEN) {
     throw new Error("إعدادات ربط التارجت الخاص غير مكتملة؛ تم إيقاف القراءة العامة لحماية البيانات.");
   }
