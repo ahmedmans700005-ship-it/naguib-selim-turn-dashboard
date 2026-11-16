@@ -232,21 +232,7 @@ async function state(db, session) {
 }
 
 
-const TARGETS_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRBMW7PuAbngO76gc_GX33CRdqzLtsE-xDd4ry162raT34RNWfm5BBFn7t6cGCmkg/pub?output=csv";
 let targetsCache = { at: 0, value: null };
-function parseCsvRows(text) {
-  const rows=[]; let row=[], cell="", quoted=false;
-  for(let i=0;i<text.length;i++){
-    const c=text[i];
-    if(quoted){ if(c==='"'&&text[i+1]==='"'){cell+='"';i++;} else if(c==='"') quoted=false; else cell+=c; }
-    else if(c==='"') quoted=true;
-    else if(c===","){row.push(cell);cell="";}
-    else if(c==="\n"){row.push(cell.replace(/\r$/,""));rows.push(row);row=[];cell="";}
-    else cell+=c;
-  }
-  if(cell.length||row.length){row.push(cell.replace(/\r$/,""));rows.push(row);}
-  return rows;
-}
 function targetNumber(value) {
   const s=String(value??"").replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[٬،]/g,",").replace(/,/g,"").replace(/[^0-9.%-]/g,"");
   const n=Number(s.replace("%",""));
@@ -263,25 +249,18 @@ function targetName(value) {
 }
 async function readTargets(env, force = false) {
   if(!force && targetsCache.value && Date.now()-targetsCache.at<60*60*1000) return targetsCache.value;
-  let rows;
-  if(env.TARGETS_API_URL && env.TARGETS_API_TOKEN) {
-    const response=await fetch(env.TARGETS_API_URL,{
-      method:"POST",
-      headers:{"content-type":"application/json","accept":"application/json"},
-      body:JSON.stringify({token:env.TARGETS_API_TOKEN})
-    });
-    if(!response.ok) throw new Error("تعذر الاتصال بربط Google Sheets الخاص");
-    const payload=await response.json();
-    if(!Array.isArray(payload.data) || !payload.data.length) throw new Error("ربط Google Sheets لم يرجع بيانات صحيحة");
-    rows=payload.data;
-  } else {
-    // Temporary fallback only: remove the public CSV publishing after the private bridge is verified.
-    const response=await fetch(TARGETS_CSV_URL,{headers:{accept:"text/csv"}});
-    if(!response.ok) throw new Error("تعذر قراءة شيت التارجت من Google Sheets");
-    const csv=await response.text();
-    if(!csv || csv.length<30) throw new Error("ملف التارجت المنشور فارغ");
-    rows=parseCsvRows(csv);
+  if(!env.TARGETS_API_URL || !env.TARGETS_API_TOKEN) {
+    throw new Error("إعدادات ربط التارجت الخاص غير مكتملة؛ تم إيقاف القراءة العامة لحماية البيانات.");
   }
+  const response=await fetch(env.TARGETS_API_URL,{
+    method:"POST",
+    headers:{"content-type":"application/json","accept":"application/json"},
+    body:JSON.stringify({token:env.TARGETS_API_TOKEN})
+  });
+  if(!response.ok) throw new Error("تعذر الاتصال بربط Google Sheets الخاص");
+  const payload=await response.json();
+  if(!Array.isArray(payload.data) || !payload.data.length) throw new Error("ربط Google Sheets لم يرجع بيانات صحيحة");
+  const rows=payload.data;
   const meta=rows[3]||[];
   const employees=[];
   for(const r of rows.slice(6)){
@@ -445,8 +424,7 @@ function invoiceInputValid(input) {
 }
 
 async function handleApi(request, env) {
-  // Accept the previously created misspelled secret as a compatibility fallback.
-  const adminPassword = env.ADMIN_PASSWORD || env.DMIN_PASSWORD;
+  const adminPassword = env.ADMIN_PASSWORD;
   if (!env.DB || !adminPassword || !env.SESSION_SECRET || env.SESSION_SECRET.length < 32) {
     return json({ error: "الإعدادات الأساسية غير مكتملة. راجع أسرار Worker وربط قاعدة D1." }, 503);
   }
@@ -1017,7 +995,8 @@ async function handleApi(request, env) {
         if(!changed.meta.changes)return json({error:"الموظف غير موجود؛ حدّث الصفحة"},404);
       } else if (input.action === "freeze") {
         if(!Number.isSafeInteger(id)||id<1)return json({error:"رقم الموظف غير صحيح"},400);
-        const changed=await env.DB.prepare("UPDATE employees SET frozen=CASE WHEN COALESCE(frozen,0)=1 THEN 0 ELSE 1 END WHERE id=?").bind(id).run();
+        if(typeof input.frozen!=="boolean")return json({error:"حالة التجميد غير صحيحة"},400);
+        const changed=await env.DB.prepare("UPDATE employees SET frozen=? WHERE id=?").bind(input.frozen?1:0,id).run();
         if(!changed.meta.changes)return json({error:"الموظف غير موجود؛ حدّث الصفحة"},404);
       } else if (input.action === "turns") {
         const turns = Math.max(0, Math.min(100000, Number(input.turns)));
