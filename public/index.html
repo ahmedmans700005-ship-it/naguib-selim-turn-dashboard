@@ -415,6 +415,9 @@ function setupProLayout(){
  $('proDate').textContent=new Intl.DateTimeFormat('ar-EG',{weekday:'long',day:'numeric',month:'long'}).format(new Date());
 }
 function applyProView(){
+ // Keep the selected sidebar route authoritative across refresh/render cycles.
+ const selectedRoute=document.querySelector('.pro-sidebar .pro-nav.active[data-go]')?.dataset.go;
+ if(selectedRoute==='targets'||selectedRoute==='employeeTargets'||selectedRoute==='invoices'||selectedRoute==='targetOnly')activeProView=selectedRoute;
  const view=activeProView;
  const isHome=view==='home',isTargets=view==='targets',isEmployeeTargets=view==='employeeTargets';
  const isInvoices=view==='invoices',isTargetOnly=view==='targetOnly';
