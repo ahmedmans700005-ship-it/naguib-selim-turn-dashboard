@@ -1,4 +1,5 @@
 name = "naguib-selim-turn-dashboard"
+keep_vars = true
 main = "src/worker.js"
 compatibility_date = "2026-11-13"
 
