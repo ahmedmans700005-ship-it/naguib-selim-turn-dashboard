@@ -628,7 +628,7 @@ document.addEventListener('click',event=>{
   const value=(row,key)=>Array.isArray(key)?row[key[0]]?.[key[1]]??0:row[key]??'';
   const quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
   const rows=[headers,...data.employees.map(row=>fields.map(key=>value(row,key)))];
-  const csv='\\uFEFF'+rows.map(row=>row.map(quote).join(',')).join('\\r\\n');
+  const csv=String.fromCharCode(0xFEFF)+rows.map(row=>row.map(quote).join(',')).join(String.fromCharCode(13,10));
   const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));
   const link=document.createElement('a');link.href=url;link.download='تقرير-التارجت-'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
   notice('تم تجهيز تقرير التارجت للتحميل بصيغة Excel CSV.');
