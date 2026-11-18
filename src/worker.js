@@ -437,7 +437,7 @@ function dominoView(game,actorId){return {...game,hands:{[actorId]:game.hands?.[
 function dominoShuffle(items){for(let i=items.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[items[i],items[j]]=[items[j],items[i]];}return items;}
 function dominoNewHand(game){
  const tiles=[];for(let a=0;a<=6;a++)for(let b=a;b<=6;b++)tiles.push({id:a+"-"+b,a,b});
- dominoShuffle(tiles);game.hands={};game.players.forEach(p=>game.hands[p.id]=tiles.splice(0,7));game.stock=tiles;game.board=[];game.passes=0;
+ dominoShuffle(tiles);game.hands={};const tilesPerPlayer=game.playerCount===3?9:7;game.players.forEach(p=>game.hands[p.id]=tiles.splice(0,tilesPerPlayer));game.stock=game.playerCount===3?[]:tiles;game.board=[];game.passes=0;
  let starter=0,best=-1;
  game.players.forEach((p,i)=>{const high=(game.hands[p.id]||[]).reduce((m,t)=>Math.max(m,t.a===t.b?100+t.a:Math.max(t.a,t.b)),0);if(high>best){best=high;starter=i;}});
  game.turn=starter;game.status="playing";game.lastMove=null;
@@ -574,7 +574,7 @@ async function handleDominoApi(request,env,session,path){
  }
  if(request.method==="POST"&&path==="/api/domino/rooms"){
   const input=await body(request),count=Number(input.playerCount),mode=input.mode==="teams"?"teams":"individual";
-  if(![2,4].includes(count))return json({error:"اختار لاعبين أو أربعة لاعبين."},400);
+  if(![2,3,4].includes(count))return json({error:"اختار لاعبين أو ثلاثة أو أربعة لاعبين."},400);
   if(count===2&&mode==="teams")return json({error:"نظام الفرق يحتاج أربعة لاعبين."},400);
   const inviteIds=Array.isArray(input.inviteIds)?[...new Set(input.inviteIds.map(Number).filter(Number.isInteger))].slice(0,count-1):[];
   const code=dominoCode();
