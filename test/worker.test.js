@@ -940,3 +940,55 @@ test("domino waiting rooms are canceled by the host and remaining seats are comp
   const missing = await call("/api/domino/rooms/" + created.data.code, { cookie: logins[1].cookie });
   assert.equal(missing.response.status, 404);
 });
+
+
+test("domino reset removes rooms and pending invites but preserves points and champion history", async () => {
+  const { db, call } = await setup();
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const employeeId = (await call("/api/state")).data.employees[0].id;
+  const employee = await call("/api/employee/request", { method: "POST", body: { employeeId } });
+  const pending = (await call("/api/state", { cookie: admin.cookie })).data.pending[0];
+  await call("/api/admin/approve", { method: "POST", body: { requestId: pending.id }, cookie: admin.cookie });
+  const room = await call("/api/domino/rooms", { method: "POST", body: { playerCount: 2, mode: "individual" }, cookie: admin.cookie });
+  await call("/api/domino/invite", { method: "POST", body: { toPlayerId: String(employeeId) }, cookie: admin.cookie });
+  db.raw.prepare("INSERT INTO domino_match_wins(match_id,player_id,employee_name,month_key) VALUES(?,?,?,?)").run("old-match","admin","الأدمن","2026-11");
+  const reset = await call("/api/domino/reset", { method: "POST", body: {}, cookie: admin.cookie });
+  assert.equal(reset.response.status, 200);
+  assert.match(reset.data.message, /النقاط وسجل الأبطال محفوظان/);
+  assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM domino_rooms").get().n, 0);
+  assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM domino_invites WHERE status='pending'").get().n, 0);
+  assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM domino_match_wins").get().n, 1);
+  const employeeReset = await call("/api/domino/reset", { method: "POST", body: {}, cookie: employee.cookie });
+  assert.equal(employeeReset.response.status, 403);
+});
+
+test("domino automatically deletes a room after a completed 150-point match while keeping awarded points", async () => {
+  const { db, call } = await setup();
+  const employeeId = (await call("/api/state")).data.employees[0].id;
+  const employeeLogin = await call("/api/employee/request", { method: "POST", body: { employeeId } });
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const pending = (await call("/api/state", { cookie: admin.cookie })).data.pending[0];
+  await call("/api/admin/approve", { method: "POST", body: { requestId: pending.id }, cookie: admin.cookie });
+  const room = await call("/api/domino/rooms", { method: "POST", body: { playerCount: 2, mode: "individual" }, cookie: admin.cookie });
+  await call("/api/domino/rooms/" + room.data.code + "/join", { method: "POST", body: {}, cookie: employeeLogin.cookie });
+  await call("/api/domino/rooms/" + room.data.code + "/start", { method: "POST", body: {}, cookie: admin.cookie });
+  const row = db.raw.prepare("SELECT state_json FROM domino_rooms WHERE code=?").get(room.data.code);
+  const state = JSON.parse(row.state_json);
+  const current = state.players[state.turn];
+  const other = state.players.find(p => p.id !== current.id);
+  state.hands[current.id] = [{ id: "0-0", a: 0, b: 0 }];
+  state.hands[other.id] = [{ id: "1-0", a: 1, b: 0 }];
+  state.stock = [];
+  state.board = [];
+  state.matchScores = { [current.id]: 149 };
+  db.raw.prepare("UPDATE domino_rooms SET state_json=? WHERE code=?").run(JSON.stringify(state), room.data.code);
+  const cookie = current.id === "admin" ? admin.cookie : employeeLogin.cookie;
+  const ended = await call("/api/domino/rooms/" + room.data.code + "/action", {
+    method: "POST", body: { type: "play", tileId: "0-0", side: "right" }, cookie
+  });
+  assert.equal(ended.response.status, 200);
+  assert.equal(ended.data.ended, true);
+  assert.equal(ended.data.state.status, "finished");
+  assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM domino_rooms WHERE code=?").get(room.data.code).n, 0);
+  assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM domino_match_wins WHERE match_id=?").get(room.data.code + "-" + state.createdAt).n, 1);
+});
