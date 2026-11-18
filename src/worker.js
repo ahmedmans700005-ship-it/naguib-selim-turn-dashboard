@@ -423,6 +423,133 @@ function invoiceInputValid(input) {
   return {customerName,phone,items,deliveryType,deliveryDetails,paymentMethod,classification:classification||null,discountPercent,price,notes};
 }
 
+
+async function ensureDominoTables(db) {
+  await db.prepare("CREATE TABLE IF NOT EXISTS domino_rooms (code TEXT PRIMARY KEY, host_id TEXT NOT NULL, state_json TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, status TEXT NOT NULL DEFAULT 'waiting', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS idx_domino_rooms_status ON domino_rooms(status,updated_at)").run();
+  await db.prepare("CREATE TABLE IF NOT EXISTS domino_match_wins (id INTEGER PRIMARY KEY AUTOINCREMENT, match_id TEXT NOT NULL, employee_id INTEGER NOT NULL, employee_name TEXT NOT NULL, month_key TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(match_id,employee_id))").run();
+}
+function dominoCode(){const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let out="";for(let i=0;i<6;i++)out+=chars[Math.floor(Math.random()*chars.length)];return out;}
+function dominoPips(hand){return hand.reduce((sum,t)=>sum+t.a+t.b,0);}
+function dominoShuffle(items){for(let i=items.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[items[i],items[j]]=[items[j],items[i]];}return items;}
+function dominoNewHand(game){
+ const tiles=[];for(let a=0;a<=6;a++)for(let b=a;b<=6;b++)tiles.push({id:a+"-"+b,a,b});
+ dominoShuffle(tiles);game.hands={};game.players.forEach(p=>game.hands[p.id]=tiles.splice(0,7));game.stock=tiles;game.board=[];game.passes=0;
+ let starter=0,best=-1;
+ game.players.forEach((p,i)=>{const high=(game.hands[p.id]||[]).reduce((m,t)=>Math.max(m,t.a===t.b?100+t.a:Math.max(t.a,t.b)),0);if(high>best){best=high;starter=i;}});
+ game.turn=starter;game.status="playing";game.lastMove=null;
+}
+function dominoNext(game){game.turn=(game.turn+1)%game.players.length;}
+function dominoCompleteHand(game){
+ const totals=game.players.map(p=>({p,points:dominoPips(game.hands[p.id]||[])}));
+ let winners=[];
+ if(game.mode==="teams"){
+   const teamTotals=[0,1].map(team=>totals.filter(x=>x.p.team===team).reduce((n,x)=>n+x.points,0));
+   const winning=teamTotals[0]===teamTotals[1]?-1:(teamTotals[0]<teamTotals[1]?0:1);
+   if(winning>=0){winners=game.players.filter(p=>p.team===winning);game.matchScores[winning]=(game.matchScores[winning]||0)+totals.filter(x=>x.p.team!==winning).reduce((n,x)=>n+x.points,0);}
+ }else{
+   totals.sort((a,b)=>a.points-b.points);if(totals.length&&(!totals[1]||totals[0].points<totals[1].points)){winners=[totals[0].p];game.matchScores[winners[0].id]=(game.matchScores[winners[0].id]||0)+totals.filter(x=>x.p.id!==winners[0].id).reduce((n,x)=>n+x.points,0);}
+ }
+ const matchWinner=game.mode==="teams"?[0,1].find(t=>(game.matchScores[t]||0)>=150):game.players.find(p=>(game.matchScores[p.id]||0)>=150)?.id;
+ game.lastHand={winners:winners.map(p=>p.name),remaining:totals.map(x=>({name:x.p.name,points:x.points}))};
+ if(matchWinner!==undefined){
+  game.status="finished";game.winner=game.mode==="teams"?game.players.filter(p=>p.team===matchWinner).map(p=>p.name):game.players.find(p=>p.id===matchWinner)?.name;
+ }else dominoNewHand(game);
+}
+async function handleDominoApi(request,env,session,path){
+ if(!session||!["admin","employee"].includes(session.role))return json({error:"سجل الدخول للوحة أولًا."},401);
+ await ensureDominoTables(env.DB);
+ const actorId=session.role==="employee"?String(session.employeeId):"admin";
+ let actorName=session.role==="employee"?(await env.DB.prepare("SELECT name FROM employees WHERE id=?").bind(session.employeeId).first())?.name:"الأدمن";
+ if(!actorName)return json({error:"حساب الموظف غير موجود."},404);
+ if(request.method==="GET"&&path==="/api/domino/lobby"){
+  const staff=await env.DB.prepare("SELECT id,name FROM employees WHERE active=1 AND frozen=0 ORDER BY name").all();
+  const rooms=await env.DB.prepare("SELECT code,status,updated_at FROM domino_rooms WHERE status IN ('waiting','playing') ORDER BY updated_at DESC LIMIT 30").all();
+  const month=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit"}).format(new Date());
+  const wins=await env.DB.prepare("SELECT employee_id,employee_name,COUNT(*) AS points FROM domino_match_wins WHERE month_key=? GROUP BY employee_id,employee_name ORDER BY points DESC,employee_name").bind(month).all();
+  return json({staff:staff.results||[],rooms:rooms.results||[],leaderboard:wins.results||[],month});
+ }
+ if(request.method==="POST"&&path==="/api/domino/rooms"){
+  const input=await body(request),count=Number(input.playerCount),mode=input.mode==="teams"?"teams":"individual";
+  if(![2,4].includes(count))return json({error:"اختار لاعبين أو أربعة لاعبين."},400);
+  if(count===2&&mode==="teams")return json({error:"نظام الفرق يحتاج أربعة لاعبين."},400);
+  const inviteIds=Array.isArray(input.inviteIds)?[...new Set(input.inviteIds.map(Number).filter(Number.isInteger))].slice(0,count-1):[];
+  const code=dominoCode();
+  const state={code,hostId:actorId,hostName:actorName,playerCount:count,mode,invitedIds:inviteIds,players:[{id:actorId,name:actorName,seat:0,team:0}],status:"waiting",matchScores:{},createdAt:Date.now()};
+  const result=await env.DB.prepare("INSERT INTO domino_rooms(code,host_id,state_json,version,status) VALUES(?,?,?,1,'waiting')").bind(code,actorId,JSON.stringify(state)).run();
+  return json({ok:true,code,state});
+ }
+ const match=path.match(/^\/api\/domino\/rooms\/([A-Z0-9]{6})(?:\/(join|start|action|leave))?$/);
+ if(match){
+  const code=match[1],op=match[2]||"get";
+  const row=await env.DB.prepare("SELECT state_json,version,status FROM domino_rooms WHERE code=?").bind(code).first();
+  if(!row)return json({error:"الغرفة غير موجودة أو انتهت."},404);
+  const game=JSON.parse(row.state_json);
+  if(op==="get")return json({state:game,version:row.version});
+  if(op==="join"){
+   if(game.status!=="waiting")return json({error:"المباراة بدأت بالفعل."},409);
+   if(game.players.some(p=>p.id===actorId))return json({state:game});
+   if(game.invitedIds.length&&!game.invitedIds.includes(Number(actorId)))return json({error:"الغرفة بدعوات محددة."},403);
+   if(game.players.length>=game.playerCount)return json({error:"الغرفة مكتملة."},409);
+   const seat=game.players.length,team=game.mode==="teams"?(seat%2):seat;
+   game.players.push({id:actorId,name:actorName,seat,team});
+   const upd=await env.DB.prepare("UPDATE domino_rooms SET state_json=?,version=version+1,updated_at=CURRENT_TIMESTAMP WHERE code=? AND version=? AND status='waiting'").bind(JSON.stringify(game),code,row.version).run();
+   if(!upd.meta?.changes)return json({error:"الغرفة اتغيرت، حدّث وجرب تاني."},409);
+   return json({state:game});
+  }
+  if(op==="leave"){
+   if(game.status==="playing")return json({error:"لا يمكن مغادرة مباراة بدأت؛ استخدم إنهاء المباراة من المضيف."},409);
+   game.players=game.players.filter(p=>p.id!==actorId);
+   if(!game.players.length){await env.DB.prepare("DELETE FROM domino_rooms WHERE code=?").bind(code).run();return json({ok:true,deleted:true});}
+   if(game.hostId===actorId){game.hostId=game.players[0].id;game.hostName=game.players[0].name;}
+  }
+  if(op==="start"){
+   if(game.hostId!==actorId)return json({error:"منشئ الغرفة فقط يبدأ المباراة."},403);
+   if(game.players.length!==game.playerCount)return json({error:"مستني اكتمال عدد اللاعبين."},409);
+   if(game.mode==="teams"&&game.playerCount!==4)return json({error:"الفرق تتطلب أربعة لاعبين."},400);
+   game.matchScores={};dominoNewHand(game);
+  }
+  if(op==="action"){
+   if(game.status!=="playing")return json({error:"المباراة ليست جارية."},409);
+   const player=game.players.find(p=>p.id===actorId);
+   if(!player||player.seat!==game.turn)return json({error:"مش دورك حاليًا."},403);
+   const input=await body(request),hand=game.hands[actorId]||[];
+   if(input.type==="draw"){
+    if(!game.stock.length)return json({error:"مفيش أحجار للسحب."},400);
+    hand.push(game.stock.pop());game.hands[actorId]=hand;
+   }else if(input.type==="pass"){
+    if(hand.some(t=>game.board.length===0||t.a===game.board[0].left||t.b===game.board[0].left||t.a===game.board[game.board.length-1].right||t.b===game.board[game.board.length-1].right))return json({error:"عندك حجر ينفع تلعبه؛ مينفعش تعدّي."},400);
+    game.passes++;if(game.passes>=game.players.length){dominoCompleteHand(game);game.passes=0;}else dominoNext(game);
+   }else if(input.type==="play"){
+    const tile=hand.find(t=>t.id===input.tileId);if(!tile)return json({error:"الحجر ده مش معاك."},400);
+    const side=input.side==="left"?"left":"right";
+    if(game.board.length===0)game.board.push({left:tile.a,right:tile.b,tile:{...tile},by:actorId});
+    else if(side==="left"){
+      const edge=game.board[0].left;if(tile.b===edge)game.board.unshift({left:tile.a,right:tile.b,tile:{...tile},by:actorId});else if(tile.a===edge)game.board.unshift({left:tile.b,right:tile.a,tile:{a:tile.b,b:tile.a,id:tile.id},by:actorId});else return json({error:"الحجر مش راكب على الطرف الشمال."},400);
+    }else{
+      const edge=game.board[game.board.length-1].right;if(tile.a===edge)game.board.push({left:tile.a,right:tile.b,tile:{...tile},by:actorId});else if(tile.b===edge)game.board.push({left:tile.b,right:tile.a,tile:{a:tile.b,b:tile.a,id:tile.id},by:actorId});else return json({error:"الحجر مش راكب على الطرف اليمين."},400);
+    }
+    game.hands[actorId]=hand.filter(t=>t.id!==tile.id);game.passes=0;
+    if(!game.hands[actorId].length)dominoCompleteHand(game);else dominoNext(game);
+   }else return json({error:"الحركة غير معروفة."},400);
+   game.lastMove={name:actorName,type:input.type,at:Date.now()};
+  }
+  const status=game.status;
+  const upd=await env.DB.prepare("UPDATE domino_rooms SET state_json=?,status=?,version=version+1,updated_at=CURRENT_TIMESTAMP WHERE code=? AND version=?").bind(JSON.stringify(game),status,code,row.version).run();
+  if(!upd.meta?.changes)return json({error:"سبقك لاعب بحركة؛ حدّث اللعبة."},409);
+  if(game.status==="finished"&&!game.awarded){
+    game.awarded=true;
+    const winners=game.mode==="teams"?game.players.filter(p=>game.winner.includes(p.name)):game.players.filter(p=>p.name===game.winner);
+    const month=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit"}).format(new Date());
+    const matchId=code+"-"+game.createdAt;
+    for(const winner of winners)if(winner.id!=="admin")await env.DB.prepare("INSERT OR IGNORE INTO domino_match_wins(match_id,employee_id,employee_name,month_key) VALUES(?,?,?,?)").bind(matchId,Number(winner.id),winner.name,month).run();
+    await env.DB.prepare("UPDATE domino_rooms SET state_json=?,version=version+1 WHERE code=?").bind(JSON.stringify(game),code).run();
+  }
+  return json({state:game});
+ }
+ return json({error:"طلب دومينو غير معروف."},404);
+}
+
 async function handleApi(request, env) {
   const adminPassword = env.ADMIN_PASSWORD;
   if (!env.DB || !adminPassword || !env.SESSION_SECRET || env.SESSION_SECRET.length < 32) {
@@ -447,6 +574,7 @@ async function handleApi(request, env) {
   }
   const adminOnly = () => session?.role === "admin";
   const employeeOnly = () => session?.role === "employee";
+  if (path.startsWith("/api/domino/")) return await handleDominoApi(request,env,session,path);
   if (path.startsWith("/api/chat/")) return await handleChatApi(request,env,session,(role,employeeId,title,message,tag,targetUrl)=>pushToRecipient(env.DB,env,role,employeeId,title,message,tag,targetUrl));
 
   if (request.method === "GET" && path === "/api/push/config") {
