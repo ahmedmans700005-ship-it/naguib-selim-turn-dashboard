@@ -433,7 +433,7 @@ async function ensureDominoTables(db) {
 }
 function dominoCode(){const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let out="";for(let i=0;i<6;i++)out+=chars[Math.floor(Math.random()*chars.length)];return out;}
 function dominoPips(hand){return hand.reduce((sum,t)=>sum+t.a+t.b,0);}
-function dominoView(game,actorId){return {...game,hands:{[actorId]:game.hands?.[actorId]||[]},handCounts:Object.fromEntries(game.players.map(p=>[p.id,(game.hands?.[p.id]||[]).length]))};}
+function dominoView(game,actorId){return {...game,hands:{[actorId]:game.hands?.[actorId]||[]},handCounts:Object.fromEntries(game.players.map(p=>[p.id,(game.hands?.[p.id]||[]).length])),stockCount:(game.stock||[]).length};}
 function dominoShuffle(items){for(let i=items.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[items[i],items[j]]=[items[j],items[i]];}return items;}
 function dominoNewHand(game,starterId=null){
  const tiles=[];for(let a=0;a<=6;a++)for(let b=a;b<=6;b++)tiles.push({id:a+"-"+b,a,b});
