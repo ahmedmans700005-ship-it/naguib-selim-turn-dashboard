@@ -632,7 +632,7 @@ async function handleDominoApi(request,env,session,path){
   const input=await body(request),count=Number(input.playerCount),mode=input.mode==="teams"?"teams":"individual";
   if(![2,3,4].includes(count))return json({error:"اختار لاعبين أو ثلاثة أو أربعة لاعبين."},400);
   if(count!==4&&mode==="teams")return json({error:"نظام الفرق يحتاج أربعة لاعبين."},400);
-  let inviteIds=Array.isArray(input.inviteIds)?[...new Set(input.inviteIds.map(id=>String(id)).filter(id=>id!==actorId&&(id==="admin"||/^\\d+$/.test(id)&&Number(id)>0))].slice(0,count-1):[];
+  let inviteIds=Array.isArray(input.inviteIds)?[...new Set(input.inviteIds.map(id=>String(id)).filter(id=>id!==actorId&&(id==="admin"||/^\d+$/.test(id)&&Number(id)>0))].slice(0,count-1):[];
   const employeeInviteIds=inviteIds.filter(id=>id!=="admin").map(Number);
   if(employeeInviteIds.length){
    const marks=employeeInviteIds.map(()=>"?").join(",");
