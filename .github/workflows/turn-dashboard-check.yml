@@ -8,6 +8,7 @@ on:
       - "fix/daily-turn-order-and-counter"
       - "feature/domino-lounge-game"
       - "feature/domino-invites-persistence"
+      - "fix/domino-mobile-rooms-lounge-lazyload"
 jobs:
   checks:
     runs-on: ubuntu-latest
