@@ -815,12 +815,13 @@ test("domino rooms are isolated, support live two-player matches, and keep work 
   const started = await call("/api/domino/rooms/" + created.data.code + "/start", { method: "POST", body: {}, cookie: adminLogin.cookie });
   assert.equal(started.response.status, 200);
   assert.equal(started.data.state.status, "playing");
-  assert.equal(started.data.state.hands.admin.length, 7);
-  assert.equal(started.data.state.hands[String(employeeId)].length, 7);
+  assert.equal(started.data.state.handCounts.admin, 7);
+  assert.equal(started.data.state.handCounts[String(employeeId)], 7);
   assert.equal(started.data.state.stock.length, 14);
   const current = started.data.state.players[started.data.state.turn];
   const cookie = current.id === "admin" ? adminLogin.cookie : employeeLogin.cookie;
-  const tile = started.data.state.hands[current.id][0];
+  const currentView = await call("/api/domino/rooms/" + created.data.code, { cookie });
+  const tile = currentView.data.state.hands[current.id][0];
   const played = await call("/api/domino/rooms/" + created.data.code + "/action", {
     method: "POST", body: { type: "play", tileId: tile.id, side: "right" }, cookie
   });
