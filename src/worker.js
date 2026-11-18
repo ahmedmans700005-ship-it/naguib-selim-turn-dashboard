@@ -442,6 +442,33 @@ function dominoNewHand(game){
  game.players.forEach((p,i)=>{const high=(game.hands[p.id]||[]).reduce((m,t)=>Math.max(m,t.a===t.b?100+t.a:Math.max(t.a,t.b)),0);if(high>best){best=high;starter=i;}});
  game.turn=starter;game.status="playing";game.lastMove=null;
 }
+function dominoCanPlay(game,playerId){
+ const hand=game.hands?.[playerId]||[];
+ if(!game.board?.length)return hand.length>0;
+ const left=game.board[0].left,right=game.board[game.board.length-1].right;
+ return hand.some(t=>t.a===left||t.b===left||t.a===right||t.b===right);
+}
+function dominoPrepareTurn(game){
+ let guard=0;
+ while(game.status==="playing"&&guard++<500){
+  const player=game.players[game.turn];
+  if(!player)break;
+  if(dominoCanPlay(game,player.id))break;
+  if(game.stock?.length){
+   const hand=game.hands[player.id]||[];
+   hand.push(game.stock.pop());
+   game.hands[player.id]=hand;
+   continue;
+  }
+  game.passes=(game.passes||0)+1;
+  if(game.passes>=game.players.length){
+   game.passes=0;
+   dominoCompleteHand(game);
+   continue;
+  }
+  game.turn=(game.turn+1)%game.players.length;
+ }
+}
 function dominoNext(game){game.turn=(game.turn+1)%game.players.length;}
 function dominoCompleteHand(game){
  const totals=game.players.map(p=>({p,points:dominoPips(game.hands[p.id]||[])}));
@@ -594,7 +621,7 @@ async function handleDominoApi(request,env,session,path){
    if(game.hostId!==actorId)return json({error:"منشئ الغرفة فقط يبدأ المباراة."},403);
    if(game.players.length!==game.playerCount)return json({error:"مستني اكتمال عدد اللاعبين."},409);
    if(game.mode==="teams"&&(game.playerCount!==4||[0,1].some(t=>game.players.filter(p=>p.team===t).length!==2)))return json({error:"لازم كل فريق يختار لاعبين قبل البداية."},400);
-   game.players.sort((a,b)=>a.seat-b.seat);game.matchScores={};dominoNewHand(game);
+   game.players.sort((a,b)=>a.seat-b.seat);game.matchScores={};dominoNewHand(game);dominoPrepareTurn(game);
   }
   if(op==="action"){
    if(game.status!=="playing")return json({error:"المباراة ليست جارية."},409);
@@ -621,7 +648,7 @@ async function handleDominoApi(request,env,session,path){
     game.hands[actorId]=hand.filter(t=>t.id!==tile.id);game.passes=0;
     if(!game.hands[actorId].length)dominoCompleteHand(game);else dominoNext(game);
    }else return json({error:"الحركة غير معروفة."},400);
-   game.lastMove={name:actorName,type:input.type,at:Date.now()};
+   if(game.status==="playing")dominoPrepareTurn(game);game.lastMove={name:actorName,type:input.type,at:Date.now()};
   }
   const status=game.status;
   const upd=await env.DB.prepare("UPDATE domino_rooms SET state_json=?,status=?,version=version+1,updated_at=CURRENT_TIMESTAMP WHERE code=? AND version=?").bind(JSON.stringify(game),status,code,row.version).run();
