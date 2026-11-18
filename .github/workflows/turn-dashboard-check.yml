@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - "fix/daily-turn-order-and-counter"
+      - "feature/domino-lounge-game"
 jobs:
   checks:
     runs-on: ubuntu-latest
