@@ -694,6 +694,7 @@ async function handleDominoApi(request,env,session,path){
   }
   if(op==="start"){
    if(game.hostId!==actorId)return json({error:"منشئ الغرفة فقط يبدأ المباراة."},403);
+   if(game.status!=="waiting")return json({error:"المباراة بدأت بالفعل."},409);
    if(game.players.length!==game.playerCount)return json({error:"مستني اكتمال عدد اللاعبين."},409);
    if(game.mode==="teams"&&(game.playerCount!==4||[0,1].some(t=>game.players.filter(p=>p.team===t).length!==2)))return json({error:"لازم كل فريق يختار لاعبين قبل البداية."},400);
    dominoStartReady(game);
