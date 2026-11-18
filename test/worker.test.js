@@ -821,7 +821,7 @@ test("domino rooms are isolated, support live two-player matches, and keep work 
   const current = started.data.state.players[started.data.state.turn];
   const cookie = current.id === "admin" ? adminLogin.cookie : employeeLogin.cookie;
   const currentView = await call("/api/domino/rooms/" + created.data.code, { cookie });
-  const tile = currentView.data.state.hands[current.id][0];
+  const tile = currentView.data.state.hands[current.id].find(t => t.id === started.data.state.requiredOpeningTile);
   const played = await call("/api/domino/rooms/" + created.data.code + "/action", {
     method: "POST", body: { type: "play", tileId: tile.id, side: "right" }, cookie
   });
@@ -1178,6 +1178,7 @@ test("domino automatically deletes a room after a completed 150-point match whil
   state.stock = [];
   state.board = [];
   state.matchScores = { [current.id]: 149 };
+  state.requiredOpeningTile = null;
   db.raw.prepare("UPDATE domino_rooms SET state_json=? WHERE code=?").run(JSON.stringify(state), room.data.code);
   const cookie = current.id === "admin" ? admin.cookie : employeeLogin.cookie;
   const ended = await call("/api/domino/rooms/" + room.data.code + "/action", {
