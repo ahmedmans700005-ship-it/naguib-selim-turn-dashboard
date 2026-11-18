@@ -950,6 +950,62 @@ test("domino direct invitations auto-start, survive reopening, and only end on a
 });
 
 
+test("domino first round requires the highest opening double", async () => {
+  const { call } = await setup();
+  const employeeId = (await call("/api/state")).data.employees[0].id;
+  const employee = await call("/api/employee/request", { method: "POST", body: { employeeId } });
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const pending = (await call("/api/state", { cookie: admin.cookie })).data.pending[0];
+  await call("/api/admin/approve", { method: "POST", body: { requestId: pending.id }, cookie: admin.cookie });
+  const room = await call("/api/domino/rooms", { method: "POST", body: { playerCount: 2, mode: "individual" }, cookie: admin.cookie });
+  await call("/api/domino/rooms/" + room.data.code + "/join", { method: "POST", body: {}, cookie: employee.cookie });
+  const started = await call("/api/domino/rooms/" + room.data.code + "/start", { method: "POST", body: {}, cookie: admin.cookie });
+  const state = started.data.state, current = state.players[state.turn];
+  const cookie = current.id === "admin" ? admin.cookie : employee.cookie;
+  const hand = state.hands[current.id];
+  assert.ok(state.requiredOpeningTile);
+  assert.ok(hand.some(tile => tile.id === state.requiredOpeningTile));
+  const wrong = hand.find(tile => tile.id !== state.requiredOpeningTile);
+  const rejected = await call("/api/domino/rooms/" + room.data.code + "/action", {
+    method: "POST", body: { type: "play", tileId: wrong.id, side: "right" }, cookie
+  });
+  assert.equal(rejected.response.status, 400);
+  const opened = await call("/api/domino/rooms/" + room.data.code + "/action", {
+    method: "POST", body: { type: "play", tileId: state.requiredOpeningTile, side: "right" }, cookie
+  });
+  assert.equal(opened.response.status, 200);
+  assert.equal(opened.data.state.board[0].tile.id, state.requiredOpeningTile);
+});
+
+test("winner of a domino hand opens the next hand with any tile", async () => {
+  const { db, call } = await setup();
+  const employeeId = (await call("/api/state")).data.employees[0].id;
+  const employee = await call("/api/employee/request", { method: "POST", body: { employeeId } });
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const pending = (await call("/api/state", { cookie: admin.cookie })).data.pending[0];
+  await call("/api/admin/approve", { method: "POST", body: { requestId: pending.id }, cookie: admin.cookie });
+  const room = await call("/api/domino/rooms", { method: "POST", body: { playerCount: 2, mode: "individual" }, cookie: admin.cookie });
+  await call("/api/domino/rooms/" + room.data.code + "/join", { method: "POST", body: {}, cookie: employee.cookie });
+  const started = await call("/api/domino/rooms/" + room.data.code + "/start", { method: "POST", body: {}, cookie: admin.cookie });
+  const state = started.data.state, current = state.players[state.turn], other = state.players.find(p => p.id !== current.id);
+  state.board = [{ left: 1, right: 2, tile: { id: "1-2", a: 1, b: 2 }, by: "fixture" }];
+  state.hands[current.id] = [{ id: "2-3", a: 2, b: 3 }];
+  state.hands[other.id] = [{ id: "4-4", a: 4, b: 4 }];
+  state.stock = [];
+  state.passes = 0;
+  state.requiredOpeningTile = null;
+  state.roundNumber = 1;
+  db.raw.prepare("UPDATE domino_rooms SET state_json=? WHERE code=?").run(JSON.stringify(state), room.data.code);
+  const cookie = current.id === "admin" ? admin.cookie : employee.cookie;
+  const result = await call("/api/domino/rooms/" + room.data.code + "/action", {
+    method: "POST", body: { type: "play", tileId: "2-3", side: "right" }, cookie
+  });
+  assert.equal(result.response.status, 200);
+  assert.equal(result.data.state.roundNumber, 2);
+  assert.equal(result.data.state.players[result.data.state.turn].id, current.id);
+  assert.equal(result.data.state.requiredOpeningTile, null);
+});
+
 test("domino group invitations auto-join the room and start a four-player team match", async () => {
   const { call } = await setup();
   const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
