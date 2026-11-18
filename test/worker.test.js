@@ -888,9 +888,9 @@ test("four-player domino teams choose partners and sit opposite each other", asy
   await call("/api/domino/rooms/" + created.data.code + "/team", { method: "POST", body: { team: 0 }, cookie: admin.cookie });
   await call("/api/domino/rooms/" + created.data.code + "/team", { method: "POST", body: { team: 1 }, cookie: players[0].cookie });
   await call("/api/domino/rooms/" + created.data.code + "/team", { method: "POST", body: { team: 0 }, cookie: players[1].cookie });
-  await call("/api/domino/rooms/" + created.data.code + "/team", { method: "POST", body: { team: 1 }, cookie: players[2].cookie });
-  const started = await call("/api/domino/rooms/" + created.data.code + "/start", { method: "POST", body: {}, cookie: admin.cookie });
+  const started = await call("/api/domino/rooms/" + created.data.code + "/team", { method: "POST", body: { team: 1 }, cookie: players[2].cookie });
   assert.equal(started.response.status, 200);
+  assert.equal(started.data.state.status, "playing");
   const seats = started.data.state.players;
   assert.equal(seats.length, 4);
   assert.equal(seats[0].team, seats[2].team);
