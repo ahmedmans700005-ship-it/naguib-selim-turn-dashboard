@@ -1007,6 +1007,36 @@ test("winner of a domino hand opens the next hand with any tile", async () => {
   assert.equal(result.data.state.requiredOpeningTile, null);
 });
 
+test("employee can invite admin and another employee into one auto-starting domino room", async () => {
+  const { call } = await setup();
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const roster = (await call("/api/state", { cookie: admin.cookie })).data.employees.slice(0, 2);
+  const host = await call("/api/employee/request", { method: "POST", body: { employeeId: roster[0].id } });
+  let pending = (await call("/api/state", { cookie: admin.cookie })).data.pending.find(x => x.employee_id === roster[0].id);
+  await call("/api/admin/approve", { method: "POST", body: { requestId: pending.id }, cookie: admin.cookie });
+  const guest = await call("/api/employee/request", { method: "POST", body: { employeeId: roster[1].id } });
+  pending = (await call("/api/state", { cookie: admin.cookie })).data.pending.find(x => x.employee_id === roster[1].id);
+  await call("/api/admin/approve", { method: "POST", body: { requestId: pending.id }, cookie: admin.cookie });
+  const created = await call("/api/domino/rooms", {
+    method: "POST", body: { playerCount: 3, mode: "individual", inviteIds: ["admin", roster[1].id] }, cookie: host.cookie
+  });
+  assert.equal(created.response.status, 200);
+  assert.equal(created.data.invitedCount, 2);
+  const adminInvite = (await call("/api/domino/lobby", { cookie: admin.cookie })).data.invites[0];
+  const employeeInvite = (await call("/api/domino/lobby", { cookie: guest.cookie })).data.invites[0];
+  assert.ok(adminInvite);
+  assert.ok(employeeInvite);
+  const first = await call("/api/domino/invites/" + employeeInvite.id + "/accept", { method: "POST", body: {}, cookie: guest.cookie });
+  assert.equal(first.data.state.status, "waiting");
+  const last = await call("/api/domino/invites/" + adminInvite.id + "/accept", { method: "POST", body: {}, cookie: admin.cookie });
+  assert.equal(last.data.state.status, "playing");
+  const view = await call("/api/domino/rooms/" + created.data.code, { cookie: host.cookie });
+  assert.equal(view.data.state.players.length, 3);
+  assert.ok(view.data.state.players.some(p => p.id === "admin"));
+  assert.ok(Object.values(view.data.state.handCounts).every(n => n === 9));
+  assert.equal(view.data.state.stock.length, 0);
+});
+
 test("three-player invited domino room auto-starts when the last invited player accepts", async () => {
   const { call } = await setup();
   const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
