@@ -901,4 +901,16 @@ test("domino direct invitations auto-start, survive reopening, and only end on a
   assert.equal(ended.response.status, 200, "an explicit leave ends the match rather than deleting it on page navigation");
   assert.equal(ended.data.state.status, "abandoned");
   assert.equal((await call("/api/domino/rooms/" + sent.data.code, { cookie: adminLogin.cookie })).data.state.status, "abandoned");
+
+  const reverseInvite = await call("/api/domino/invite", { method: "POST", body: { toPlayerId: "admin" }, cookie: employeeLogin.cookie });
+  assert.equal(reverseInvite.response.status, 200, "an employee can invite the admin");
+  const adminInbox = await call("/api/domino/lobby", { cookie: adminLogin.cookie });
+  const incoming = adminInbox.data.invites.find(item => item.room_code === reverseInvite.data.code);
+  assert.ok(incoming);
+  const adminAccepted = await call("/api/domino/invites/" + incoming.id + "/accept", { method: "POST", body: {}, cookie: adminLogin.cookie });
+  assert.equal(adminAccepted.response.status, 200);
+  assert.equal(adminAccepted.data.state.status, "playing");
+  const hostFinish = await call("/api/domino/rooms/" + reverseInvite.data.code + "/finish", { method: "POST", body: {}, cookie: employeeLogin.cookie });
+  assert.equal(hostFinish.response.status, 200, "the room host can explicitly finish the match");
+  assert.equal(hostFinish.data.state.status, "abandoned");
 });
