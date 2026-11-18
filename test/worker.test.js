@@ -962,7 +962,8 @@ test("domino first round requires the highest opening double", async () => {
   const started = await call("/api/domino/rooms/" + room.data.code + "/start", { method: "POST", body: {}, cookie: admin.cookie });
   const state = started.data.state, current = state.players[state.turn];
   const cookie = current.id === "admin" ? admin.cookie : employee.cookie;
-  const hand = state.hands[current.id];
+  const currentView = await call("/api/domino/rooms/" + room.data.code, { cookie });
+  const hand = currentView.data.state.hands[current.id];
   assert.ok(state.requiredOpeningTile);
   assert.ok(hand.some(tile => tile.id === state.requiredOpeningTile));
   const wrong = hand.find(tile => tile.id !== state.requiredOpeningTile);
