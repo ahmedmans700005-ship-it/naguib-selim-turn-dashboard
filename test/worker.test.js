@@ -795,3 +795,40 @@ test("freeze endpoint requires an explicit desired state and target data fails c
   assert.equal(targets.response.status, 502);
   assert.match(targets.data.error, /إعدادات ربط التارجت الخاص غير مكتملة/);
 });
+
+
+test("domino rooms are isolated, support live two-player matches, and keep work turns untouched", async () => {
+  const { db, call } = await setup();
+  const employeeId = (await call("/api/state")).data.employees[0].id;
+  const employeeLogin = await call("/api/employee/request", { method: "POST", body: { employeeId } });
+  const adminLogin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const pending = (await call("/api/state", { cookie: adminLogin.cookie })).data.pending[0];
+  await call("/api/admin/approve", { method: "POST", body: { requestId: pending.id }, cookie: adminLogin.cookie });
+  const turnsBefore = db.raw.prepare("SELECT COUNT(*) AS n FROM shifts").get().n;
+  const created = await call("/api/domino/rooms", { method: "POST", body: { playerCount: 2, mode: "individual" }, cookie: adminLogin.cookie });
+  assert.equal(created.response.status, 200);
+  assert.match(created.data.code, /^[A-Z0-9]{6}$/);
+  const joined = await call("/api/domino/rooms/" + created.data.code + "/join", { method: "POST", body: {}, cookie: employeeLogin.cookie });
+  assert.equal(joined.response.status, 200);
+  assert.equal(joined.data.state.players.length, 2);
+  const started = await call("/api/domino/rooms/" + created.data.code + "/start", { method: "POST", body: {}, cookie: adminLogin.cookie });
+  assert.equal(started.response.status, 200);
+  assert.equal(started.data.state.status, "playing");
+  assert.equal(started.data.state.hands.admin.length, 7);
+  assert.equal(started.data.state.hands[String(employeeId)].length, 7);
+  assert.equal(started.data.state.stock.length, 14);
+  const current = started.data.state.players[started.data.state.turn];
+  const cookie = current.id === "admin" ? adminLogin.cookie : employeeLogin.cookie;
+  const tile = started.data.state.hands[current.id][0];
+  const played = await call("/api/domino/rooms/" + created.data.code + "/action", {
+    method: "POST", body: { type: "play", tileId: tile.id, side: "right" }, cookie
+  });
+  assert.equal(played.response.status, 200);
+  assert.equal(played.data.state.board.length, 1);
+  assert.equal(played.data.state.status, "playing");
+  assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM shifts").get().n, turnsBefore);
+  const lobby = await call("/api/domino/lobby", { cookie: adminLogin.cookie });
+  assert.equal(lobby.response.status, 200);
+  assert.equal(lobby.data.playerId, "admin");
+  assert.ok(Array.isArray(lobby.data.history));
+});
