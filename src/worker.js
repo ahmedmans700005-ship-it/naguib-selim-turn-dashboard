@@ -427,7 +427,7 @@ function invoiceInputValid(input) {
 async function ensureDominoTables(db) {
   await db.prepare("CREATE TABLE IF NOT EXISTS domino_rooms (code TEXT PRIMARY KEY, host_id TEXT NOT NULL, state_json TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, status TEXT NOT NULL DEFAULT 'waiting', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
   await db.prepare("CREATE INDEX IF NOT EXISTS idx_domino_rooms_status ON domino_rooms(status,updated_at)").run();
-  await db.prepare("CREATE TABLE IF NOT EXISTS domino_match_wins (id INTEGER PRIMARY KEY AUTOINCREMENT, match_id TEXT NOT NULL, employee_id INTEGER NOT NULL, employee_name TEXT NOT NULL, month_key TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(match_id,employee_id))").run();
+  await db.prepare("CREATE TABLE IF NOT EXISTS domino_match_wins (id INTEGER PRIMARY KEY AUTOINCREMENT, match_id TEXT NOT NULL, player_id TEXT NOT NULL, employee_name TEXT NOT NULL, month_key TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(match_id,player_id))").run();
 }
 function dominoCode(){const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let out="";for(let i=0;i<6;i++)out+=chars[Math.floor(Math.random()*chars.length)];return out;}
 function dominoPips(hand){return hand.reduce((sum,t)=>sum+t.a+t.b,0);}
@@ -467,8 +467,8 @@ async function handleDominoApi(request,env,session,path){
   const staff=await env.DB.prepare("SELECT id,name FROM employees WHERE active=1 AND frozen=0 ORDER BY name").all();
   const rooms=await env.DB.prepare("SELECT code,status,updated_at FROM domino_rooms WHERE status IN ('waiting','playing') ORDER BY updated_at DESC LIMIT 30").all();
   const month=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit"}).format(new Date());
-  const wins=await env.DB.prepare("SELECT employee_id,employee_name,COUNT(*) AS points FROM domino_match_wins WHERE month_key=? GROUP BY employee_id,employee_name ORDER BY points DESC,employee_name").bind(month).all();
-  const allWins=await env.DB.prepare("SELECT month_key,employee_id,employee_name,COUNT(*) AS points FROM domino_match_wins GROUP BY month_key,employee_id,employee_name ORDER BY month_key DESC,points DESC,employee_name").all();
+  const wins=await env.DB.prepare("SELECT player_id,employee_name,COUNT(*) AS points FROM domino_match_wins WHERE month_key=? GROUP BY player_id,employee_name ORDER BY points DESC,employee_name").bind(month).all();
+  const allWins=await env.DB.prepare("SELECT month_key,player_id,employee_name,COUNT(*) AS points FROM domino_match_wins GROUP BY month_key,player_id,employee_name ORDER BY month_key DESC,points DESC,employee_name").all();
   const history=[];for(const row of (allWins.results||[])){let entry=history.find(x=>x.month===row.month_key);if(!entry){entry={month:row.month_key,winners:[],top:row.points};history.push(entry);}if(row.points===entry.top)entry.winners.push({name:row.employee_name,points:row.points});}
   return json({staff:staff.results||[],rooms:rooms.results||[],leaderboard:wins.results||[],history,month,playerId:actorId});
  }
@@ -554,7 +554,7 @@ async function handleDominoApi(request,env,session,path){
     const winners=game.mode==="teams"?game.players.filter(p=>game.winner.includes(p.name)):game.players.filter(p=>p.name===game.winner);
     const month=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit"}).format(new Date());
     const matchId=code+"-"+game.createdAt;
-    for(const winner of winners)if(winner.id!=="admin")await env.DB.prepare("INSERT OR IGNORE INTO domino_match_wins(match_id,employee_id,employee_name,month_key) VALUES(?,?,?,?)").bind(matchId,Number(winner.id),winner.name,month).run();
+    for(const winner of winners)await env.DB.prepare("INSERT OR IGNORE INTO domino_match_wins(match_id,player_id,employee_name,month_key) VALUES(?,?,?,?)").bind(matchId,String(winner.id),winner.name,month).run();
     await env.DB.prepare("UPDATE domino_rooms SET state_json=?,version=version+1 WHERE code=?").bind(JSON.stringify(game),code).run();
   }
   return json({state:game});
