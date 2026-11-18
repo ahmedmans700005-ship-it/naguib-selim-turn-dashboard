@@ -526,7 +526,7 @@ async function handleDominoApi(request,env,session,path){
   const result=await env.DB.prepare("INSERT INTO domino_rooms(code,host_id,state_json,version,status) VALUES(?,?,?,1,'waiting')").bind(code,actorId,JSON.stringify(state)).run();
   return json({ok:true,code,state});
  }
- const match=path.match(/^\/api\/domino\/rooms\/([A-Z0-9]{6})(?:\/(join|start|action|leave|team))?$/);
+ const match=path.match(/^\/api\/domino\/rooms\/([A-Z0-9]{6})(?:\/(join|start|action|leave|team|finish))?$/);
  if(match){
   const code=match[1],op=match[2]||"get";
   const row=await env.DB.prepare("SELECT state_json,version,status FROM domino_rooms WHERE code=?").bind(code).first();
