@@ -836,6 +836,31 @@ test("domino rooms are isolated, support live two-player matches, and keep work 
 });
 
 
+
+test("three-player domino deals nine tiles each with no stock", async () => {
+  const { call } = await setup();
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const roster = (await call("/api/state", { cookie: admin.cookie })).data.employees.slice(0, 2);
+  const players = [];
+  for (const employee of roster) {
+    const login = await call("/api/employee/request", { method: "POST", body: { employeeId: employee.id } });
+    const pending = (await call("/api/state", { cookie: admin.cookie })).data.pending.find(x => x.employee_id === employee.id);
+    await call("/api/admin/approve", { method: "POST", body: { requestId: pending.id }, cookie: admin.cookie });
+    players.push(login.cookie);
+  }
+  const created = await call("/api/domino/rooms", { method: "POST", body: { playerCount: 3, mode: "individual" }, cookie: admin.cookie });
+  assert.equal(created.response.status, 200);
+  for (const cookie of players) {
+    const joined = await call("/api/domino/rooms/" + created.data.code + "/join", { method: "POST", body: {}, cookie });
+    assert.equal(joined.response.status, 200);
+  }
+  const started = await call("/api/domino/rooms/" + created.data.code + "/start", { method: "POST", body: {}, cookie: admin.cookie });
+  assert.equal(started.response.status, 200);
+  assert.equal(started.data.state.players.length, 3);
+  assert.ok(Object.values(started.data.state.handCounts).every(n => n === 9));
+  assert.equal(started.data.state.stock.length, 0);
+});
+
 test("four-player domino teams choose partners and sit opposite each other", async () => {
   const { call } = await setup();
   const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
