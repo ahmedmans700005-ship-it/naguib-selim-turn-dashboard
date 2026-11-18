@@ -866,3 +866,39 @@ test("four-player domino teams choose partners and sit opposite each other", asy
   assert.ok(seats.every((p, i) => p.seat === i));
   assert.ok(Object.values(started.data.state.handCounts).every(n => n === 7));
 });
+
+
+test("domino direct invitations auto-start, survive reopening, and only end on an explicit action", async () => {
+  const { call } = await setup();
+  const employeeId = (await call("/api/state")).data.employees[0].id;
+  const employeeLogin = await call("/api/employee/request", { method: "POST", body: { employeeId } });
+  const adminLogin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const pending = (await call("/api/state", { cookie: adminLogin.cookie })).data.pending[0];
+  await call("/api/admin/approve", { method: "POST", body: { requestId: pending.id }, cookie: adminLogin.cookie });
+
+  const sent = await call("/api/domino/invite", { method: "POST", body: { toPlayerId: String(employeeId) }, cookie: adminLogin.cookie });
+  assert.equal(sent.response.status, 200);
+  assert.ok(sent.data.code);
+  const inbox = await call("/api/domino/lobby", { cookie: employeeLogin.cookie });
+  assert.equal(inbox.data.invites.length, 1);
+  assert.equal(inbox.data.invites[0].from_name, "الأدمن");
+
+  const accepted = await call("/api/domino/invites/" + inbox.data.invites[0].id + "/accept", { method: "POST", body: {}, cookie: employeeLogin.cookie });
+  assert.equal(accepted.response.status, 200);
+  assert.equal(accepted.data.state.status, "playing");
+  assert.equal(accepted.data.state.players.length, 2);
+  assert.equal(accepted.data.state.handCounts[String(employeeId)], 7);
+
+  const reopened = await call("/api/domino/rooms/" + sent.data.code + "/join", { method: "POST", body: {}, cookie: adminLogin.cookie });
+  assert.equal(reopened.response.status, 200, "a participant can reopen an already-running match");
+  assert.equal(reopened.data.state.status, "playing");
+  const lobby = await call("/api/domino/lobby", { cookie: adminLogin.cookie });
+  assert.equal(lobby.data.rooms.find(room => room.code === sent.data.code).mine, true);
+
+  const finishedByOther = await call("/api/domino/rooms/" + sent.data.code + "/finish", { method: "POST", body: {}, cookie: employeeLogin.cookie });
+  assert.equal(finishedByOther.response.status, 403, "only the room host may use the host finish control");
+  const ended = await call("/api/domino/rooms/" + sent.data.code + "/leave", { method: "POST", body: {}, cookie: employeeLogin.cookie });
+  assert.equal(ended.response.status, 200, "an explicit leave ends the match rather than deleting it on page navigation");
+  assert.equal(ended.data.state.status, "abandoned");
+  assert.equal((await call("/api/domino/rooms/" + sent.data.code, { cookie: adminLogin.cookie })).data.state.status, "abandoned");
+});
