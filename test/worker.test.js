@@ -1030,9 +1030,13 @@ test("domino group invitations auto-join the room and start a four-player team m
       method: "POST", body: {}, cookie: player.cookie
     });
     assert.equal(accepted.response.status, 200);
-    if (player !== players[players.length - 1]) assert.equal(accepted.data.state.status, "waiting");
-    else assert.equal(accepted.data.state.status, "playing");
+    assert.equal(accepted.data.state.status, "waiting");
   }
+  await call("/api/domino/rooms/" + created.data.code + "/team", { method: "POST", body: { team: 0 }, cookie: admin.cookie });
+  await call("/api/domino/rooms/" + created.data.code + "/team", { method: "POST", body: { team: 1 }, cookie: players[0].cookie });
+  await call("/api/domino/rooms/" + created.data.code + "/team", { method: "POST", body: { team: 0 }, cookie: players[1].cookie });
+  const lastTeamPick = await call("/api/domino/rooms/" + created.data.code + "/team", { method: "POST", body: { team: 1 }, cookie: players[2].cookie });
+  assert.equal(lastTeamPick.data.state.status, "playing");
   const hostView = await call("/api/domino/rooms/" + created.data.code, { cookie: admin.cookie });
   assert.equal(hostView.data.state.status, "playing");
   assert.equal(hostView.data.state.players.length, 4);
