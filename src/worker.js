@@ -575,7 +575,7 @@ async function handleDominoApi(request,env,session,path){
  if(request.method==="POST"&&path==="/api/domino/rooms"){
   const input=await body(request),count=Number(input.playerCount),mode=input.mode==="teams"?"teams":"individual";
   if(![2,3,4].includes(count))return json({error:"اختار لاعبين أو ثلاثة أو أربعة لاعبين."},400);
-  if(count===2&&mode==="teams")return json({error:"نظام الفرق يحتاج أربعة لاعبين."},400);
+  if(count!==4&&mode==="teams")return json({error:"نظام الفرق يحتاج أربعة لاعبين."},400);
   const inviteIds=Array.isArray(input.inviteIds)?[...new Set(input.inviteIds.map(Number).filter(Number.isInteger))].slice(0,count-1):[];
   const code=dominoCode();
   const state={code,hostId:actorId,hostName:actorName,playerCount:count,mode,invitedIds:inviteIds,players:[{id:actorId,name:actorName,seat:0,team:mode==="teams"?null:0}],status:"waiting",matchScores:{},createdAt:Date.now()};

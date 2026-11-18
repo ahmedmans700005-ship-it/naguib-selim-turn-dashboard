@@ -23,3 +23,18 @@
 #dominoPanel button:disabled{opacity:.38;cursor:not-allowed;filter:grayscale(.35)}
 @media(max-width:760px){#dominoPanel{margin:12px 0;padding:12px;border-radius:15px}#dominoPanel .dom-head{display:block}#dominoPanel .dom-head>b{display:inline-block;margin-top:8px}#dominoPanel .dom-grid{grid-template-columns:minmax(0,1fr);gap:10px}#dominoPanel .dom-card{padding:12px}#dominoPanel .dom-checklist{grid-template-columns:repeat(2,minmax(0,1fr));max-height:220px}#dominoPanel .dom-check{font-size:13px;padding:10px 8px}#dominoPanel .dom-waitbar{align-items:stretch;flex-direction:column}#dominoPanel .dom-waitbar button{width:100%}#dominoPanel .dom-actions{display:grid;grid-template-columns:1fr}#dominoPanel .dom-hand{display:flex;flex-wrap:wrap;justify-content:center}#dominoPanel .dom-hand button{min-width:52px;min-height:56px}}
 @media(max-width:380px){#dominoPanel .dom-checklist{grid-template-columns:minmax(0,1fr)}}
+
+/* Real domino faces: ivory rectangular tiles with pip patterns */
+#dominoPanel .dom-board{align-items:center;gap:7px;min-height:110px;padding:18px;background:radial-gradient(ellipse at center,#17634f 0%,#0b3d35 72%,#082b29 100%);border:7px solid #5b3825;box-shadow:inset 0 0 0 2px #b58a55,0 8px 20px #06172b66;border-radius:18px}
+#dominoPanel .dom-tile{box-sizing:border-box;display:inline-flex!important;flex-direction:row;align-items:stretch;justify-content:space-between;gap:0;width:76px;height:38px;min-width:76px;padding:3px!important;background:linear-gradient(145deg,#fffef7,#e9e3d1)!important;color:#17243a!important;border:1px solid #c9c1ad!important;border-radius:6px!important;box-shadow:0 2px 4px #071a2870,inset 0 1px 1px #fff;font-weight:400}
+#dominoPanel .dom-half{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);width:34px;height:30px;align-items:center;justify-items:center}
+#dominoPanel .dom-half i{display:block;width:5px;height:5px;border-radius:50%;background:transparent}
+#dominoPanel .dom-half i.pip{background:#17243a;box-shadow:0 0 1px #000}
+#dominoPanel .dom-divider{width:1px;align-self:stretch;background:#b8b09f;margin:0 1px}
+#dominoPanel .dom-hand{align-items:center;gap:9px;padding:14px 10px;background:#132b40;border:1px solid #45645c;border-radius:12px;min-height:66px}
+#dominoPanel .dom-hand .dom-tile{width:84px;height:43px;min-width:84px;cursor:pointer;transition:transform .12s,box-shadow .12s}
+#dominoPanel .dom-hand .dom-tile:hover{transform:translateY(-5px);box-shadow:0 7px 12px #06172b99}
+#dominoPanel .dom-hand .dom-half{width:38px;height:35px}
+#dominoPanel .dom-hand .dom-half i{width:6px;height:6px}
+#dominoPanel .dom-board .dom-tile{flex:0 0 auto}
+@media(max-width:650px){#dominoPanel .dom-board{gap:5px;padding:12px 6px}#dominoPanel .dom-tile{width:64px;height:34px;min-width:64px}#dominoPanel .dom-half{width:28px;height:26px}#dominoPanel .dom-half i{width:4px;height:4px}#dominoPanel .dom-hand .dom-tile{width:72px;height:38px;min-width:72px}}

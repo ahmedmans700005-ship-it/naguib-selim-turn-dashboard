@@ -837,6 +837,14 @@ test("domino rooms are isolated, support live two-player matches, and keep work 
 
 
 
+
+test("three-player domino rooms reject team mode", async () => {
+  const { call } = await setup();
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const created = await call("/api/domino/rooms", { method: "POST", body: { playerCount: 3, mode: "teams" }, cookie: admin.cookie });
+  assert.equal(created.response.status, 400);
+});
+
 test("three-player domino deals nine tiles each with no stock", async () => {
   const { call } = await setup();
   const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
