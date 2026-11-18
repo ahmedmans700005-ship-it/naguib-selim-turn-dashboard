@@ -620,6 +620,17 @@ async function loadTargets(force=false){
  }finally{if(version===targetLoadVersion)targetLoading=false}
 }
 document.addEventListener('click',event=>{
+ const refreshButton=event.target?.closest?.('#refreshAdminTargets');
+ if(refreshButton){
+  event.preventDefault();event.stopImmediatePropagation();
+  if(refreshButton.disabled)return;
+  refreshButton.disabled=true;const oldLabel=refreshButton.textContent;
+  refreshButton.textContent='جاري التحديث...';notice('جاري جلب أحدث أرقام الشيت...',18000);
+  loadTargets(true).then(()=>notice('انتهى طلب تحديث التارجت. راجع الأرقام أو رسالة الخطأ داخل اللوحة.',7000))
+   .catch(error=>notice(error.message||'تعذر تحديث التارجت',12000))
+   .finally(()=>{refreshButton.disabled=false;refreshButton.textContent=oldLabel});
+  return;
+ }
  if(event.target?.id==='employeeTargetsToggle'){
   const panel=$('employeeTargetsPanel');panel.classList.toggle('hidden');
   if(!panel.classList.contains('hidden'))loadTargets();
@@ -637,8 +648,6 @@ document.addEventListener('click',event=>{
   const link=document.createElement('a');link.href=url;link.download='تقرير-التارجت-'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
   notice('تم تجهيز تقرير التارجت للتحميل بصيغة Excel CSV.');
  }
- if(event.target?.id==='refreshAdminTargets')loadTargets(true);
- if(event.target?.id==='refreshEmployeeTargets'){event.target.disabled=true;event.target.textContent='جاري التحديث...';loadTargets(true).finally(()=>{event.target.disabled=false;event.target.textContent='↻ تحديث أرقام التارجت';});}
  if(event.target?.id==='adminTargetsToggle'){
   const panel=$('adminTargetsPanel');panel.classList.toggle('hidden');
   event.target.textContent=panel.classList.contains('hidden')?'🎯 فتح لوحة التارجت الشهرية':'إخفاء لوحة التارجت';
