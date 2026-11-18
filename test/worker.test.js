@@ -987,7 +987,7 @@ test("winner of a domino hand opens the next hand with any tile", async () => {
   await call("/api/admin/approve", { method: "POST", body: { requestId: pending.id }, cookie: admin.cookie });
   const room = await call("/api/domino/rooms", { method: "POST", body: { playerCount: 2, mode: "individual" }, cookie: admin.cookie });
   await call("/api/domino/rooms/" + room.data.code + "/join", { method: "POST", body: {}, cookie: employee.cookie });
-  const started = await call("/api/domino/rooms/" + room.data.code + "/start", { method: "POST", body: {}, cookie: admin.cookie });
+  const started = await call("/api/domino/rooms/" + room.data.code, { cookie: admin.cookie });
   const state = started.data.state, current = state.players[state.turn], other = state.players.find(p => p.id !== current.id);
   state.board = [{ left: 1, right: 2, tile: { id: "1-2", a: 1, b: 2 }, by: "fixture" }];
   state.hands[current.id] = [{ id: "2-3", a: 2, b: 3 }];
@@ -1167,7 +1167,6 @@ test("domino automatically deletes a room after a completed 150-point match whil
   await call("/api/admin/approve", { method: "POST", body: { requestId: pending.id }, cookie: admin.cookie });
   const room = await call("/api/domino/rooms", { method: "POST", body: { playerCount: 2, mode: "individual" }, cookie: admin.cookie });
   await call("/api/domino/rooms/" + room.data.code + "/join", { method: "POST", body: {}, cookie: employeeLogin.cookie });
-  await call("/api/domino/rooms/" + room.data.code + "/start", { method: "POST", body: {}, cookie: admin.cookie });
   const row = db.raw.prepare("SELECT state_json FROM domino_rooms WHERE code=?").get(room.data.code);
   const state = JSON.parse(row.state_json);
   const current = state.players[state.turn];
