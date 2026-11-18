@@ -1007,6 +1007,36 @@ test("winner of a domino hand opens the next hand with any tile", async () => {
   assert.equal(result.data.state.requiredOpeningTile, null);
 });
 
+test("three-player invited domino room auto-starts when the last invited player accepts", async () => {
+  const { call } = await setup();
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const roster = (await call("/api/state", { cookie: admin.cookie })).data.employees.slice(0, 2);
+  const players = [];
+  for (const employee of roster) {
+    const login = await call("/api/employee/request", { method: "POST", body: { employeeId: employee.id } });
+    const pending = (await call("/api/state", { cookie: admin.cookie })).data.pending.find(x => x.employee_id === employee.id);
+    await call("/api/admin/approve", { method: "POST", body: { requestId: pending.id }, cookie: admin.cookie });
+    players.push(login);
+  }
+  const created = await call("/api/domino/rooms", {
+    method: "POST", body: { playerCount: 3, mode: "individual", inviteIds: roster.map(x => x.id) }, cookie: admin.cookie
+  });
+  assert.equal(created.response.status, 200);
+  for (let i = 0; i < players.length; i++) {
+    const inbox = await call("/api/domino/lobby", { cookie: players[i].cookie });
+    assert.equal(inbox.data.invites.length, 1);
+    const accepted = await call("/api/domino/invites/" + inbox.data.invites[0].id + "/accept", {
+      method: "POST", body: {}, cookie: players[i].cookie
+    });
+    assert.equal(accepted.response.status, 200);
+    assert.equal(accepted.data.state.status, i === players.length - 1 ? "playing" : "waiting");
+  }
+  const view = await call("/api/domino/rooms/" + created.data.code, { cookie: players[0].cookie });
+  assert.equal(view.data.state.players.length, 3);
+  assert.ok(Object.values(view.data.state.handCounts).every(n => n === 9));
+  assert.equal(view.data.state.stock.length, 0);
+});
+
 test("domino group invitations auto-join the room and start a four-player team match", async () => {
   const { call } = await setup();
   const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
