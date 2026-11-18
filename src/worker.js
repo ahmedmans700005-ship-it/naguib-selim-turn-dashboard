@@ -465,6 +465,15 @@ async function handleDominoApi(request,env,session,path){
  const actorId=session.role==="employee"?String(session.employeeId):"admin";
  let actorName=session.role==="employee"?(await env.DB.prepare("SELECT name FROM employees WHERE id=?").bind(session.employeeId).first())?.name:"الأدمن";
  if(!actorName)return json({error:"حساب الموظف غير موجود."},404);
+ if(request.method==="POST"&&path==="/api/domino/reset"){
+  if(session.role!=="admin")return json({error:"تصفير اللعبة متاح للأدمن فقط."},403);
+  await env.DB.batch([
+   env.DB.prepare("DELETE FROM domino_rooms"),
+   env.DB.prepare("DELETE FROM domino_invites"),
+   env.DB.prepare("DELETE FROM domino_match_wins")
+  ]);
+  return json({ok:true,message:"تم تصفير لعبة الدومينو والغرف والدعوات وسجل النقاط."});
+ }
  if(request.method==="GET"&&path==="/api/domino/lobby"){
   const staff=await env.DB.prepare("SELECT id,name FROM employees WHERE active=1 AND frozen=0 ORDER BY name").all();
   const roomRows=await env.DB.prepare("SELECT code,status,state_json,updated_at FROM domino_rooms WHERE status IN ('waiting','playing') ORDER BY updated_at DESC LIMIT 30").all();
@@ -474,7 +483,7 @@ async function handleDominoApi(request,env,session,path){
   const wins=await env.DB.prepare("SELECT player_id,employee_name,COUNT(*) AS points FROM domino_match_wins WHERE month_key=? GROUP BY player_id,employee_name ORDER BY points DESC,employee_name").bind(month).all();
   const allWins=await env.DB.prepare("SELECT month_key,player_id,employee_name,COUNT(*) AS points FROM domino_match_wins GROUP BY month_key,player_id,employee_name ORDER BY month_key DESC,points DESC,employee_name").all();
   const history=[];for(const row of (allWins.results||[])){let entry=history.find(x=>x.month===row.month_key);if(!entry){entry={month:row.month_key,winners:[],top:row.points};history.push(entry);}if(row.points===entry.top)entry.winners.push({name:row.employee_name,points:row.points});}
-  return json({staff:staff.results||[],rooms,invites:invites.results||[],leaderboard:wins.results||[],history,month,playerId:actorId});
+  return json({staff:staff.results||[],rooms,invites:invites.results||[],leaderboard:wins.results||[],history,month,playerId:actorId,isAdmin:session.role==="admin"});
  }
  if(request.method==="POST"&&path==="/api/domino/invite"){
   const input=await body(request),toPlayerId=String(input.toPlayerId||"");
