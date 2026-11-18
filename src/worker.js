@@ -467,7 +467,9 @@ async function handleDominoApi(request,env,session,path){
   const rooms=await env.DB.prepare("SELECT code,status,updated_at FROM domino_rooms WHERE status IN ('waiting','playing') ORDER BY updated_at DESC LIMIT 30").all();
   const month=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit"}).format(new Date());
   const wins=await env.DB.prepare("SELECT employee_id,employee_name,COUNT(*) AS points FROM domino_match_wins WHERE month_key=? GROUP BY employee_id,employee_name ORDER BY points DESC,employee_name").bind(month).all();
-  return json({staff:staff.results||[],rooms:rooms.results||[],leaderboard:wins.results||[],month,playerId:actorId});
+  const allWins=await env.DB.prepare("SELECT month_key,employee_id,employee_name,COUNT(*) AS points FROM domino_match_wins GROUP BY month_key,employee_id,employee_name ORDER BY month_key DESC,points DESC,employee_name").all();
+  const history=[];for(const row of (allWins.results||[])){let entry=history.find(x=>x.month===row.month_key);if(!entry){entry={month:row.month_key,winners:[],top:row.points};history.push(entry);}if(row.points===entry.top)entry.winners.push({name:row.employee_name,points:row.points});}
+  return json({staff:staff.results||[],rooms:rooms.results||[],leaderboard:wins.results||[],history,month,playerId:actorId});
  }
  if(request.method==="POST"&&path==="/api/domino/rooms"){
   const input=await body(request),count=Number(input.playerCount),mode=input.mode==="teams"?"teams":"individual";
