@@ -557,7 +557,7 @@ async function handleDominoApi(request,env,session,path){
     for(const winner of winners)await env.DB.prepare("INSERT OR IGNORE INTO domino_match_wins(match_id,player_id,employee_name,month_key) VALUES(?,?,?,?)").bind(matchId,String(winner.id),winner.name,month).run();
     await env.DB.prepare("UPDATE domino_rooms SET state_json=?,version=version+1 WHERE code=?").bind(JSON.stringify(game),code).run();
   }
-  return json({state:game});
+  return json({state:dominoView(game,actorId)});
  }
  return json({error:"طلب دومينو غير معروف."},404);
 }
