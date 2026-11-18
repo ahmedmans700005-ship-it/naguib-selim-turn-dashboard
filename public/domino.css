@@ -46,3 +46,14 @@
 #dominoPanel .dom-rules-body h4{margin:10px 0 4px;color:#d8cbff}
 #dominoPanel .dom-rules-body ul{margin:4px 0;padding-inline-start:22px}
 #dominoPanel .dom-rules-body li{margin:3px 0;color:#d7e2f2}
+
+/* Players sit around the table; partners face each other */
+#dominoPanel .dom-seats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto auto;gap:8px;align-items:stretch}
+#dominoPanel .dom-seats .dom-seat[data-seat="0"]{grid-column:2;grid-row:1}
+#dominoPanel .dom-seats .dom-seat[data-seat="1"]{grid-column:3;grid-row:2}
+#dominoPanel .dom-seats .dom-seat[data-seat="2"]{grid-column:2;grid-row:3}
+#dominoPanel .dom-seats .dom-seat[data-seat="3"]{grid-column:1;grid-row:2}
+#dominoPanel .dom-seats-2 .dom-seat[data-seat="1"]{grid-column:2;grid-row:3}
+#dominoPanel .dom-seats-2 .dom-seat[data-seat="0"]{grid-column:2;grid-row:1}
+#dominoPanel .dom-seats-3 .dom-seat[data-seat="1"]{grid-column:3;grid-row:2}
+#dominoPanel .dom-seats-3 .dom-seat[data-seat="2"]{grid-column:2;grid-row:3}
