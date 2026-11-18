@@ -337,7 +337,7 @@ button.danger{background:linear-gradient(110deg,#d93e50,#ef6470);color:#fff;box-
 }
 
 </style>
-</head>
+<link rel="stylesheet" href="/domino.css"></head>
 <body>
 <header><div><h1>نجيب سليم</h1><p>داشبورد توزيع الدور — كل واحد ياخد فرصته 👌</p></div><button id="adminToggle" class="secondary">دخول الأدمن</button></header>
 <div id="notice"></div><section id="notifications" class="wrap hidden"><div class="card"><h2>🔔 التنبيهات</h2><div class="stack"><button id="enableNotifications" class="secondary" type="button">تفعيل إشعارات الجهاز</button><small id="notificationPermission" class="muted">فعّل الإشعارات لتصلك تنبيهات الدور أثناء فتح التطبيق.</small></div><div id="notificationItems"></div><button id="markNotifications" class="secondary">تحديد الكل كمقروء</button></div></section>
@@ -733,5 +733,5 @@ async function finish(result){try{await api('/api/employee/finish',{result});not
 async function bootApp(){await refresh();timer=setInterval(()=>{if(!document.hidden)refresh()},5000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})}
 setupProLayout();setupInvoiceUI();bootApp();
 </script>
-<script src="/chat.js" defer></script>
+<script src="/chat.js" defer></script><script src="/domino.js" defer></script>
 </body></html>
