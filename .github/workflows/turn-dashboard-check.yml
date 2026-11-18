@@ -7,6 +7,7 @@ on:
     branches:
       - "fix/daily-turn-order-and-counter"
       - "feature/domino-lounge-game"
+      - "feature/domino-invites-persistence"
 jobs:
   checks:
     runs-on: ubuntu-latest
