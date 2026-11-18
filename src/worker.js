@@ -489,8 +489,8 @@ async function handleDominoApi(request,env,session,path){
   const game=JSON.parse(row.state_json);
   if(op==="get")return json({state:game,version:row.version});
   if(op==="join"){
+   if(game.players.some(p=>p.id===actorId))return json({state:game,version:row.version});
    if(game.status!=="waiting")return json({error:"المباراة بدأت بالفعل."},409);
-   if(game.players.some(p=>p.id===actorId))return json({state:game});
    if(game.players.length>=game.playerCount)return json({error:"الغرفة مكتملة."},409);
    if(game.invitedIds.length&&!game.invitedIds.includes(Number(actorId))){const pendingInvites=game.invitedIds.filter(id=>!game.players.some(p=>Number(p.id)===id)).length;if(game.players.length>=game.playerCount-pendingInvites)return json({error:"المقاعد المفتوحة اكتملت؛ مستني المدعوين."},403);}
    const seat=game.players.length,team=game.mode==="teams"?null:seat;
