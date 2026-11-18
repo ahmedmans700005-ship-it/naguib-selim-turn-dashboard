@@ -900,7 +900,8 @@ test("domino direct invitations auto-start, survive reopening, and only end on a
   const ended = await call("/api/domino/rooms/" + sent.data.code + "/leave", { method: "POST", body: {}, cookie: employeeLogin.cookie });
   assert.equal(ended.response.status, 200, "an explicit leave ends the match rather than deleting it on page navigation");
   assert.equal(ended.data.state.status, "abandoned");
-  assert.equal((await call("/api/domino/rooms/" + sent.data.code, { cookie: adminLogin.cookie })).data.state.status, "abandoned");
+  const removedMatch = await call("/api/domino/rooms/" + sent.data.code, { cookie: adminLogin.cookie });
+  assert.equal(removedMatch.response.status, 404, "an explicitly ended match is removed from active rooms");
 
   const reverseInvite = await call("/api/domino/invite", { method: "POST", body: { toPlayerId: "admin" }, cookie: employeeLogin.cookie });
   assert.equal(reverseInvite.response.status, 200, "an employee can invite the admin");
@@ -913,4 +914,29 @@ test("domino direct invitations auto-start, survive reopening, and only end on a
   const hostFinish = await call("/api/domino/rooms/" + reverseInvite.data.code + "/finish", { method: "POST", body: {}, cookie: employeeLogin.cookie });
   assert.equal(hostFinish.response.status, 200, "the room host can explicitly finish the match");
   assert.equal(hostFinish.data.state.status, "abandoned");
+});
+
+
+test("domino waiting rooms are canceled by the host and remaining seats are compacted when a guest leaves", async () => {
+  const { call } = await setup();
+  const adminLogin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const roster = (await call("/api/state", { cookie: adminLogin.cookie })).data.employees.slice(0, 2);
+  const logins = [];
+  for (const employee of roster) {
+    const login = await call("/api/employee/request", { method: "POST", body: { employeeId: employee.id } });
+    const pending = (await call("/api/state", { cookie: adminLogin.cookie })).data.pending.find(x => x.employee_id === employee.id);
+    await call("/api/admin/approve", { method: "POST", body: { requestId: pending.id }, cookie: adminLogin.cookie });
+    logins.push(login);
+  }
+  const created = await call("/api/domino/rooms", { method: "POST", body: { playerCount: 4, mode: "individual" }, cookie: adminLogin.cookie });
+  await call("/api/domino/rooms/" + created.data.code + "/join", { method: "POST", body: {}, cookie: logins[0].cookie });
+  await call("/api/domino/rooms/" + created.data.code + "/join", { method: "POST", body: {}, cookie: logins[1].cookie });
+  const guestLeaves = await call("/api/domino/rooms/" + created.data.code + "/leave", { method: "POST", body: {}, cookie: logins[0].cookie });
+  assert.equal(guestLeaves.response.status, 200);
+  assert.deepEqual(guestLeaves.data.state.players.map(p => p.seat), [0, 1]);
+  const hostCancels = await call("/api/domino/rooms/" + created.data.code + "/leave", { method: "POST", body: {}, cookie: adminLogin.cookie });
+  assert.equal(hostCancels.response.status, 200);
+  assert.equal(hostCancels.data.deleted, true);
+  const missing = await call("/api/domino/rooms/" + created.data.code, { cookie: logins[1].cookie });
+  assert.equal(missing.response.status, 404);
 });
