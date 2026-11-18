@@ -38,3 +38,11 @@
 #dominoPanel .dom-hand .dom-half i{width:6px;height:6px}
 #dominoPanel .dom-board .dom-tile{flex:0 0 auto}
 @media(max-width:650px){#dominoPanel .dom-board{gap:5px;padding:12px 6px}#dominoPanel .dom-tile{width:64px;height:34px;min-width:64px}#dominoPanel .dom-half{width:28px;height:26px}#dominoPanel .dom-half i{width:4px;height:4px}#dominoPanel .dom-hand .dom-tile{width:72px;height:38px;min-width:72px}}
+
+/* Built-in domino rules guide */
+#dominoPanel .dom-rules{margin:12px 0;border:1px solid #53698b;border-radius:12px;background:#132743;color:#f3f6ff;overflow:hidden}
+#dominoPanel .dom-rules summary{cursor:pointer;padding:13px 15px;font-weight:800;color:#f3d98a;list-style-position:inside}
+#dominoPanel .dom-rules-body{padding:0 16px 14px;line-height:1.8}
+#dominoPanel .dom-rules-body h4{margin:10px 0 4px;color:#d8cbff}
+#dominoPanel .dom-rules-body ul{margin:4px 0;padding-inline-start:22px}
+#dominoPanel .dom-rules-body li{margin:3px 0;color:#d7e2f2}
