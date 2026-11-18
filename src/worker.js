@@ -469,10 +469,9 @@ async function handleDominoApi(request,env,session,path){
   if(session.role!=="admin")return json({error:"تصفير اللعبة متاح للأدمن فقط."},403);
   await env.DB.batch([
    env.DB.prepare("DELETE FROM domino_rooms"),
-   env.DB.prepare("DELETE FROM domino_invites"),
-   env.DB.prepare("DELETE FROM domino_match_wins")
+   env.DB.prepare("UPDATE domino_invites SET status='rejected',responded_at=CURRENT_TIMESTAMP WHERE status='pending'")
   ]);
-  return json({ok:true,message:"تم تصفير لعبة الدومينو والغرف والدعوات وسجل النقاط."});
+  return json({ok:true,message:"تم تصفير الغرف والدعوات المعلقة فقط. النقاط وسجل الأبطال محفوظان."});
  }
  if(request.method==="GET"&&path==="/api/domino/lobby"){
   const staff=await env.DB.prepare("SELECT id,name FROM employees WHERE active=1 AND frozen=0 ORDER BY name").all();
@@ -633,7 +632,9 @@ async function handleDominoApi(request,env,session,path){
     const month=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit"}).format(new Date());
     const matchId=code+"-"+game.createdAt;
     for(const winner of winners)await env.DB.prepare("INSERT OR IGNORE INTO domino_match_wins(match_id,player_id,employee_name,month_key) VALUES(?,?,?,?)").bind(matchId,String(winner.id),winner.name,month).run();
-    await env.DB.prepare("UPDATE domino_rooms SET state_json=?,version=version+1 WHERE code=?").bind(JSON.stringify(game),code).run();
+    await env.DB.prepare("UPDATE domino_invites SET status='rejected',responded_at=CURRENT_TIMESTAMP WHERE room_code=? AND status='pending'").bind(code).run();
+    await env.DB.prepare("DELETE FROM domino_rooms WHERE code=?").bind(code).run();
+    return json({state:dominoView(game,actorId),ended:true});
   }
   return json({state:dominoView(game,actorId)});
  }
