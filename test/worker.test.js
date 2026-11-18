@@ -962,6 +962,43 @@ test("domino reset removes rooms and pending invites but preserves points and ch
   assert.equal(employeeReset.response.status, 403);
 });
 
+test("four-player blocked domino hand awards the winner all three opponents' pips", async () => {
+  const { db, call } = await setup();
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const roster = (await call("/api/state", { cookie: admin.cookie })).data.employees.slice(0, 3);
+  const players = [];
+  for (const employee of roster) {
+    const login = await call("/api/employee/request", { method: "POST", body: { employeeId: employee.id } });
+    const pending = (await call("/api/state", { cookie: admin.cookie })).data.pending.find(x => x.employee_id === employee.id);
+    await call("/api/admin/approve", { method: "POST", body: { requestId: pending.id }, cookie: admin.cookie });
+    players.push({ id: String(employee.id), cookie: login.cookie });
+  }
+  const room = await call("/api/domino/rooms", { method: "POST", body: { playerCount: 4, mode: "individual" }, cookie: admin.cookie });
+  for (const player of players) await call("/api/domino/rooms/" + room.data.code + "/join", { method: "POST", body: {}, cookie: player.cookie });
+  await call("/api/domino/rooms/" + room.data.code + "/start", { method: "POST", body: {}, cookie: admin.cookie });
+  const row = db.raw.prepare("SELECT state_json FROM domino_rooms WHERE code=?").get(room.data.code);
+  const state = JSON.parse(row.state_json);
+  const current = state.players[state.turn];
+  const tile = { id: "2-3", a: 2, b: 3 };
+  state.board = [{ left: 1, right: 2, tile: { id: "1-2", a: 1, b: 2 }, by: "fixture" }];
+  state.stock = [];
+  state.passes = 0;
+  state.hands = Object.fromEntries(state.players.map((p, i) => [p.id, i === state.turn
+    ? [tile, { id: "6-6", a: 6, b: 6 }]
+    : [{ id: ["5-5", "4-4", "6-6"][((i - state.turn + 3) % 4) - 1] || "5-5", a: [5, 4, 6][((i - state.turn + 3) % 4) - 1] || 5, b: [5, 4, 6][((i - state.turn + 3) % 4) - 1] || 5 }]]));
+  db.raw.prepare("UPDATE domino_rooms SET state_json=? WHERE code=?").run(JSON.stringify(state), room.data.code);
+  const cookie = current.id === "admin" ? admin.cookie : players.find(p => p.id === current.id).cookie;
+  const result = await call("/api/domino/rooms/" + room.data.code + "/action", {
+    method: "POST", body: { type: "play", tileId: tile.id, side: "right" }, cookie
+  });
+  assert.equal(result.response.status, 200);
+  assert.equal(result.data.state.lastHand.blocked, true);
+  assert.equal(result.data.state.lastHand.winners.length, 1);
+  const winner = result.data.state.lastHand.winners[0];
+  assert.equal(result.data.state.matchScores[result.data.state.players.find(p => p.name === winner).id], result.data.state.lastHand.roundPoints);
+  assert.equal(result.data.state.lastHand.roundPoints, 34);
+});
+
 test("domino automatically deletes a room after a completed 150-point match while keeping awarded points", async () => {
   const { db, call } = await setup();
   const employeeId = (await call("/api/state")).data.employees[0].id;
