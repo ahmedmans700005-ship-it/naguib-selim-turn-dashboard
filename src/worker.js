@@ -437,24 +437,72 @@ function dominoView(game,actorId){return {...game,hands:{[actorId]:game.hands?.[
 function dominoShuffle(items){for(let i=items.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[items[i],items[j]]=[items[j],items[i]];}return items;}
 function dominoNewHand(game){
  const tiles=[];for(let a=0;a<=6;a++)for(let b=a;b<=6;b++)tiles.push({id:a+"-"+b,a,b});
- dominoShuffle(tiles);game.hands={};game.players.forEach(p=>game.hands[p.id]=tiles.splice(0,7));game.stock=tiles;game.board=[];game.passes=0;
+ dominoShuffle(tiles);game.hands={};const tilesPerPlayer=game.playerCount===3?9:7;game.players.forEach(p=>game.hands[p.id]=tiles.splice(0,tilesPerPlayer));game.stock=game.playerCount===3?[]:tiles;game.board=[];game.passes=0;
  let starter=0,best=-1;
  game.players.forEach((p,i)=>{const high=(game.hands[p.id]||[]).reduce((m,t)=>Math.max(m,t.a===t.b?100+t.a:Math.max(t.a,t.b)),0);if(high>best){best=high;starter=i;}});
  game.turn=starter;game.status="playing";game.lastMove=null;
 }
+function dominoCanPlay(game,playerId){
+ const hand=game.hands?.[playerId]||[];
+ if(!game.board?.length)return hand.length>0;
+ const left=game.board[0].left,right=game.board[game.board.length-1].right;
+ return hand.some(t=>t.a===left||t.b===left||t.a===right||t.b===right);
+}
+function dominoPrepareTurn(game){
+ let guard=0;
+ while(game.status==="playing"&&guard++<500){
+  const player=game.players[game.turn];
+  if(!player)break;
+  if(dominoCanPlay(game,player.id))break;
+  if(game.stock?.length){
+   const hand=game.hands[player.id]||[];
+   hand.push(game.stock.pop());
+   game.hands[player.id]=hand;
+   continue;
+  }
+  game.passes=(game.passes||0)+1;
+  if(game.passes>=game.players.length){
+   game.passes=0;
+   dominoCompleteHand(game,null);
+   continue;
+  }
+  game.turn=(game.turn+1)%game.players.length;
+ }
+}
 function dominoNext(game){game.turn=(game.turn+1)%game.players.length;}
-function dominoCompleteHand(game){
+function dominoCompleteHand(game,outPlayerId=null){
  const totals=game.players.map(p=>({p,points:dominoPips(game.hands[p.id]||[])}));
- let winners=[];
+ let winners=[],roundPoints=0,winningTeam=null;
  if(game.mode==="teams"){
+  if(outPlayerId!==null){
+   const finisher=game.players.find(p=>p.id===outPlayerId);
+   if(finisher)winningTeam=finisher.team;
+  }else{
    const teamTotals=[0,1].map(team=>totals.filter(x=>x.p.team===team).reduce((n,x)=>n+x.points,0));
-   const winning=teamTotals[0]===teamTotals[1]?-1:(teamTotals[0]<teamTotals[1]?0:1);
-   if(winning>=0){winners=game.players.filter(p=>p.team===winning);game.matchScores[winning]=(game.matchScores[winning]||0)+totals.filter(x=>x.p.team!==winning).reduce((n,x)=>n+x.points,0);}
+   const low=Math.min(...teamTotals);
+   if(teamTotals.filter(n=>n===low).length===1)winningTeam=teamTotals[0]===low?0:1;
+  }
+  if(winningTeam!==null){
+   winners=game.players.filter(p=>p.team===winningTeam);
+   roundPoints=totals.filter(x=>x.p.team!==winningTeam).reduce((n,x)=>n+x.points,0);
+   game.matchScores[winningTeam]=(game.matchScores[winningTeam]||0)+roundPoints;
+  }
  }else{
-   totals.sort((a,b)=>a.points-b.points);if(totals.length&&(!totals[1]||totals[0].points<totals[1].points)){winners=[totals[0].p];game.matchScores[winners[0].id]=(game.matchScores[winners[0].id]||0)+totals.filter(x=>x.p.id!==winners[0].id).reduce((n,x)=>n+x.points,0);}
+  let winningPlayer=null;
+  if(outPlayerId!==null)winningPlayer=game.players.find(p=>p.id===outPlayerId)||null;
+  else{
+   const low=Math.min(...totals.map(x=>x.points));
+   const lowest=totals.filter(x=>x.points===low);
+   if(lowest.length===1)winningPlayer=lowest[0].p;
+  }
+  if(winningPlayer){
+   winners=[winningPlayer];
+   roundPoints=totals.filter(x=>x.p.id!==winningPlayer.id).reduce((n,x)=>n+x.points,0);
+   game.matchScores[winningPlayer.id]=(game.matchScores[winningPlayer.id]||0)+roundPoints;
+  }
  }
  const matchWinner=game.mode==="teams"?[0,1].find(t=>(game.matchScores[t]||0)>=150):game.players.find(p=>(game.matchScores[p.id]||0)>=150)?.id;
- game.lastHand={winners:winners.map(p=>p.name),remaining:totals.map(x=>({name:x.p.name,points:x.points}))};
+ game.lastHand={winners:winners.map(p=>p.name),roundPoints,blocked:outPlayerId===null,remaining:totals.map(x=>({name:x.p.name,points:x.points})),matchScores:{...game.matchScores}};
  if(matchWinner!==undefined){
   game.status="finished";game.winner=game.mode==="teams"?game.players.filter(p=>p.team===matchWinner).map(p=>p.name):game.players.find(p=>p.id===matchWinner)?.name;
  }else dominoNewHand(game);
@@ -526,7 +574,7 @@ async function handleDominoApi(request,env,session,path){
  }
  if(request.method==="POST"&&path==="/api/domino/rooms"){
   const input=await body(request),count=Number(input.playerCount),mode=input.mode==="teams"?"teams":"individual";
-  if(![2,4].includes(count))return json({error:"اختار لاعبين أو أربعة لاعبين."},400);
+  if(![2,3,4].includes(count))return json({error:"اختار لاعبين أو ثلاثة أو أربعة لاعبين."},400);
   if(count===2&&mode==="teams")return json({error:"نظام الفرق يحتاج أربعة لاعبين."},400);
   const inviteIds=Array.isArray(input.inviteIds)?[...new Set(input.inviteIds.map(Number).filter(Number.isInteger))].slice(0,count-1):[];
   const code=dominoCode();
@@ -594,7 +642,7 @@ async function handleDominoApi(request,env,session,path){
    if(game.hostId!==actorId)return json({error:"منشئ الغرفة فقط يبدأ المباراة."},403);
    if(game.players.length!==game.playerCount)return json({error:"مستني اكتمال عدد اللاعبين."},409);
    if(game.mode==="teams"&&(game.playerCount!==4||[0,1].some(t=>game.players.filter(p=>p.team===t).length!==2)))return json({error:"لازم كل فريق يختار لاعبين قبل البداية."},400);
-   game.players.sort((a,b)=>a.seat-b.seat);game.matchScores={};dominoNewHand(game);
+   game.players.sort((a,b)=>a.seat-b.seat);game.matchScores={};dominoNewHand(game);dominoPrepareTurn(game);
   }
   if(op==="action"){
    if(game.status!=="playing")return json({error:"المباراة ليست جارية."},409);
@@ -619,9 +667,9 @@ async function handleDominoApi(request,env,session,path){
       const edge=game.board[game.board.length-1].right;if(tile.a===edge)game.board.push({left:tile.a,right:tile.b,tile:{...tile},by:actorId});else if(tile.b===edge)game.board.push({left:tile.b,right:tile.a,tile:{a:tile.b,b:tile.a,id:tile.id},by:actorId});else return json({error:"الحجر مش راكب على الطرف اليمين."},400);
     }
     game.hands[actorId]=hand.filter(t=>t.id!==tile.id);game.passes=0;
-    if(!game.hands[actorId].length)dominoCompleteHand(game);else dominoNext(game);
+    if(!game.hands[actorId].length)dominoCompleteHand(game,actorId);else dominoNext(game);
    }else return json({error:"الحركة غير معروفة."},400);
-   game.lastMove={name:actorName,type:input.type,at:Date.now()};
+   if(game.status==="playing")dominoPrepareTurn(game);game.lastMove={name:actorName,type:input.type,at:Date.now()};
   }
   const status=game.status;
   const upd=await env.DB.prepare("UPDATE domino_rooms SET state_json=?,status=?,version=version+1,updated_at=CURRENT_TIMESTAMP WHERE code=? AND version=?").bind(JSON.stringify(game),status,code,row.version).run();
