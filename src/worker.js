@@ -261,7 +261,7 @@ async function readTargets(env, force = false) {
   const payload=await response.json();
   if(!Array.isArray(payload.data) || !payload.data.length) throw new Error("ربط Google Sheets لم يرجع بيانات صحيحة");
   const rows=payload.data;
-  const meta=rows[3]||[];
+  const meta=rows[2]||[];
   const employees=[];
   for(const r of rows.slice(6)){
     const name=targetName(r[0]);
