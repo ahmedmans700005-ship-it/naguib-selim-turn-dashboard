@@ -545,6 +545,7 @@ async function handleDominoApi(request,env,session,path){
    return json({state:game});
   }
   if(op==="leave"){
+   if(!game.players.some(p=>p.id===actorId))return json({error:"أنت مش لاعب في الغرفة."},403);
    if(game.status==="playing"){game.status="abandoned";game.endedBy=actorName;game.endedAt=Date.now();}
    else game.players=game.players.filter(p=>p.id!==actorId);
    if(!game.players.length){await env.DB.prepare("DELETE FROM domino_rooms WHERE code=?").bind(code).run();return json({ok:true,deleted:true});}
