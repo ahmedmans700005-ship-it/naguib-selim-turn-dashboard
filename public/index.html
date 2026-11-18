@@ -600,8 +600,8 @@ let targetLoadVersion=0;
 async function loadTargets(force=false){
  const cacheKey=snapshot?.session?.role==='admin'?'admin':'employee:'+String(snapshot?.session?.employeeId||'');
  if(targetCacheKey!==cacheKey){targetDataCache=null;targetLoadedAt=0;targetCacheKey=cacheKey;}
- if(targetLoading&&!force)return;
- if(!force&&targetDataCache&&Date.now()-targetLoadedAt<60*1000)return;
+ if(targetLoading&&!force)return {ok:false,error:'يوجد تحديث آخر قيد التنفيذ'};
+ if(!force&&targetDataCache&&Date.now()-targetLoadedAt<60*1000)return {ok:true,cached:true};
  targetLoading=true;const version=++targetLoadVersion;
  try{
   const data=await api('/api/targets'+(force?'?refresh=1':''));
@@ -611,26 +611,33 @@ async function loadTargets(force=false){
   if(employeeMode&&$('employeeTargetsContent'))$('employeeTargetsContent').innerHTML=data.employees.map(targetEmployeeCard).join('');
   if(targetMode&&$('targetOnlyContent'))$('targetOnlyContent').innerHTML=data.employees.map(targetEmployeeCard).join('');
   if(!employeeMode&&!targetMode&&$('adminTargetsContent')){const host=$('adminTargetsContent'),oldWrap=host.querySelector('.target-table-wrap');if(oldWrap)targetTableScrollLeft=oldWrap.scrollLeft;host.innerHTML=targetAdminTable(data);const newWrap=host.querySelector('.target-table-wrap');if(newWrap){newWrap.scrollLeft=targetTableScrollLeft;newWrap.addEventListener('scroll',()=>{targetTableScrollLeft=newWrap.scrollLeft},{passive:true});}}
+  return {ok:true,data};
  }catch(e){
   if(version!==targetLoadVersion)return;
   const msg='<p class="muted">'+escapeHtml(e.message||'تعذر تحميل التارجت')+'</p>';
   if($('employeeTargetsContent'))$('employeeTargetsContent').innerHTML=msg;
   if($('adminTargetsContent'))$('adminTargetsContent').innerHTML=msg;
   if($('targetOnlyContent'))$('targetOnlyContent').innerHTML=msg;
+  return {ok:false,error:e.message||'تعذر تحميل التارجت'};
  }finally{if(version===targetLoadVersion)targetLoading=false}
 }
+function bindTargetRefreshButton(id){
+ const button=$(id);if(!button)return;
+ button.addEventListener('click',async event=>{
+  event.preventDefault();if(button.disabled)return;
+  const oldLabel=button.textContent;button.disabled=true;button.textContent='جاري التحديث...';
+  notice('جاري الاتصال بالشيت وجلب أحدث الأرقام...',18000);
+  try{
+   const result=await loadTargets(true);
+   if(!result?.ok)notice('فشل تحديث التارجت: '+(result?.error||'تعذر قراءة بيانات الشيت'),12000);
+   else notice('تم تحديث أرقام التارجت من الشيت بنجاح',7000);
+  }catch(error){notice('فشل تحديث التارجت: '+(error.message||'خطأ غير معروف'),12000)}
+  finally{button.disabled=false;button.textContent=oldLabel}
+ });
+}
+bindTargetRefreshButton('refreshAdminTargets');
+bindTargetRefreshButton('refreshEmployeeTargets');
 document.addEventListener('click',event=>{
- const refreshButton=event.target?.closest?.('#refreshAdminTargets,#refreshEmployeeTargets');
- if(refreshButton){
-  event.preventDefault();event.stopImmediatePropagation();
-  if(refreshButton.disabled)return;
-  refreshButton.disabled=true;const oldLabel=refreshButton.textContent;
-  refreshButton.textContent='جاري التحديث...';notice('جاري جلب أحدث أرقام الشيت...',18000);
-  loadTargets(true).then(()=>notice('انتهى طلب تحديث التارجت. راجع الأرقام أو رسالة الخطأ داخل اللوحة.',7000))
-   .catch(error=>notice(error.message||'تعذر تحديث التارجت',12000))
-   .finally(()=>{refreshButton.disabled=false;refreshButton.textContent=oldLabel});
-  return;
- }
  if(event.target?.id==='employeeTargetsToggle'){
   const panel=$('employeeTargetsPanel');panel.classList.toggle('hidden');
   if(!panel.classList.contains('hidden'))loadTargets();
