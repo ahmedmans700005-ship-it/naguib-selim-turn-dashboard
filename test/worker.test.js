@@ -983,9 +983,11 @@ test("four-player blocked domino hand awards the winner all three opponents' pip
   state.board = [{ left: 1, right: 2, tile: { id: "1-2", a: 1, b: 2 }, by: "fixture" }];
   state.stock = [];
   state.passes = 0;
-  state.hands = Object.fromEntries(state.players.map((p, i) => [p.id, i === state.turn
-    ? [tile, { id: "6-6", a: 6, b: 6 }]
-    : [{ id: ["5-5", "4-4", "6-6"][((i - state.turn + 3) % 4) - 1] || "5-5", a: [5, 4, 6][((i - state.turn + 3) % 4) - 1] || 5, b: [5, 4, 6][((i - state.turn + 3) % 4) - 1] || 5 }]]));
+  state.hands = Object.fromEntries(state.players.map((p, i) => {
+    const offset = (i - state.turn + 4) % 4;
+    const pip = [0, 5, 4, 6][offset];
+    return [p.id, i === state.turn ? [tile, { id: "6-6", a: 6, b: 6 }] : [{ id: pip + "-" + pip, a: pip, b: pip }]];
+  }));
   db.raw.prepare("UPDATE domino_rooms SET state_json=? WHERE code=?").run(JSON.stringify(state), room.data.code);
   const cookie = current.id === "admin" ? admin.cookie : players.find(p => p.id === current.id).cookie;
   const result = await call("/api/domino/rooms/" + room.data.code + "/action", {
