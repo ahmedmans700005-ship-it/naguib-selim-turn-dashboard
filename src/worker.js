@@ -427,6 +427,8 @@ function invoiceInputValid(input) {
 async function ensureDominoTables(db) {
   await db.prepare("CREATE TABLE IF NOT EXISTS domino_rooms (code TEXT PRIMARY KEY, host_id TEXT NOT NULL, state_json TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, status TEXT NOT NULL DEFAULT 'waiting', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
   await db.prepare("CREATE INDEX IF NOT EXISTS idx_domino_rooms_status ON domino_rooms(status,updated_at)").run();
+  await db.prepare("CREATE TABLE IF NOT EXISTS domino_invites (id INTEGER PRIMARY KEY AUTOINCREMENT, room_code TEXT NOT NULL, from_player_id TEXT NOT NULL, from_name TEXT NOT NULL, to_player_id TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','accepted','rejected')), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, responded_at TEXT)").run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS idx_domino_invites_recipient ON domino_invites(to_player_id,status,created_at)").run();
   await db.prepare("CREATE TABLE IF NOT EXISTS domino_match_wins (id INTEGER PRIMARY KEY AUTOINCREMENT, match_id TEXT NOT NULL, player_id TEXT NOT NULL, employee_name TEXT NOT NULL, month_key TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(match_id,player_id))").run();
 }
 function dominoCode(){const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let out="";for(let i=0;i<6;i++)out+=chars[Math.floor(Math.random()*chars.length)];return out;}
@@ -465,12 +467,54 @@ async function handleDominoApi(request,env,session,path){
  if(!actorName)return json({error:"حساب الموظف غير موجود."},404);
  if(request.method==="GET"&&path==="/api/domino/lobby"){
   const staff=await env.DB.prepare("SELECT id,name FROM employees WHERE active=1 AND frozen=0 ORDER BY name").all();
-  const rooms=await env.DB.prepare("SELECT code,status,updated_at FROM domino_rooms WHERE status IN ('waiting','playing') ORDER BY updated_at DESC LIMIT 30").all();
+  const roomRows=await env.DB.prepare("SELECT code,status,state_json,updated_at FROM domino_rooms WHERE status IN ('waiting','playing') ORDER BY updated_at DESC LIMIT 30").all();
+  const rooms=(roomRows.results||[]).map(r=>{const s=JSON.parse(r.state_json);return {code:r.code,status:r.status,updated_at:r.updated_at,mine:s.players.some(p=>p.id===actorId)};});
+  const invites=await env.DB.prepare("SELECT i.id,i.room_code,i.from_player_id,i.from_name,i.created_at FROM domino_invites i WHERE i.to_player_id=? AND i.status='pending' ORDER BY i.id DESC LIMIT 20").bind(actorId).all();
   const month=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit"}).format(new Date());
   const wins=await env.DB.prepare("SELECT player_id,employee_name,COUNT(*) AS points FROM domino_match_wins WHERE month_key=? GROUP BY player_id,employee_name ORDER BY points DESC,employee_name").bind(month).all();
   const allWins=await env.DB.prepare("SELECT month_key,player_id,employee_name,COUNT(*) AS points FROM domino_match_wins GROUP BY month_key,player_id,employee_name ORDER BY month_key DESC,points DESC,employee_name").all();
   const history=[];for(const row of (allWins.results||[])){let entry=history.find(x=>x.month===row.month_key);if(!entry){entry={month:row.month_key,winners:[],top:row.points};history.push(entry);}if(row.points===entry.top)entry.winners.push({name:row.employee_name,points:row.points});}
-  return json({staff:staff.results||[],rooms:rooms.results||[],leaderboard:wins.results||[],history,month,playerId:actorId});
+  return json({staff:staff.results||[],rooms,invites:invites.results||[],leaderboard:wins.results||[],history,month,playerId:actorId});
+ }
+ if(request.method==="POST"&&path==="/api/domino/invite"){
+  const input=await body(request),toPlayerId=String(input.toPlayerId||"");
+  if(!toPlayerId||toPlayerId===actorId)return json({error:"اختار لاعبًا آخر لإرسال الدعوة."},400);
+  let recipientRole="employee",recipientEmployeeId=Number(toPlayerId),recipientName="";
+  if(toPlayerId==="admin"){recipientRole="admin";recipientEmployeeId=null;recipientName="الأدمن";}
+  else{
+   if(!Number.isSafeInteger(recipientEmployeeId)||recipientEmployeeId<=0)return json({error:"الموظف المختار غير صحيح."},400);
+   const recipient=await env.DB.prepare("SELECT id,name FROM employees WHERE id=? AND active=1 AND frozen=0").bind(recipientEmployeeId).first();
+   if(!recipient)return json({error:"الموظف غير متاح حاليًا."},404);
+   recipientName=recipient.name;
+  }
+  const code=dominoCode(),state={code,hostId:actorId,hostName:actorName,playerCount:2,mode:"individual",invitedIds:recipientRole==="employee"?[recipientEmployeeId]:[],players:[{id:actorId,name:actorName,seat:0,team:0}],status:"waiting",matchScores:{},createdAt:Date.now(),directInvite:true};
+  await env.DB.prepare("INSERT INTO domino_rooms(code,host_id,state_json,version,status) VALUES(?,?,?,1,'waiting')").bind(code,actorId,JSON.stringify(state)).run();
+  const invite=await env.DB.prepare("INSERT INTO domino_invites(room_code,from_player_id,from_name,to_player_id) VALUES(?,?,?,?)").bind(code,actorId,actorName,toPlayerId).run();
+  await pushToRecipient(env.DB,env,recipientRole,recipientEmployeeId,"تحدي دومينو جديد 🎲",actorName+" بعتلك دعوة تلعبوا دومينو. افتح الاستراحة واقبل الدعوة.","domino-invite","/");
+  return json({ok:true,inviteId:Number(invite.meta?.last_row_id||0),code,recipientName});
+ }
+ const inviteMatch=path.match(/^\/api\/domino\/invites\/(\d+)\/(accept|reject)$/);
+ if(inviteMatch&&request.method==="POST"){
+  const inviteId=Number(inviteMatch[1]),decision=inviteMatch[2];
+  const invite=await env.DB.prepare("SELECT * FROM domino_invites WHERE id=? AND to_player_id=? AND status='pending'").bind(inviteId,actorId).first();
+  if(!invite)return json({error:"الدعوة انتهت أو تم الرد عليها بالفعل."},404);
+  if(decision==="reject"){
+   await env.DB.prepare("UPDATE domino_invites SET status='rejected',responded_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(inviteId).run();
+   await pushToRecipient(env.DB,env,invite.from_player_id==="admin"?"admin":"employee",invite.from_player_id==="admin"?null:Number(invite.from_player_id),"تم رفض دعوة الدومينو","الدعوة التي أرسلتها لم يتم قبولها.","domino-invite-rejected","/");
+   return json({ok:true,rejected:true});
+  }
+  const room=await env.DB.prepare("SELECT state_json,version,status FROM domino_rooms WHERE code=?").bind(invite.room_code).first();
+  if(!room||room.status!=="waiting")return json({error:"الغرفة لم تعد متاحة."},409);
+  const game=JSON.parse(room.state_json);
+  if(game.players.some(p=>p.id===actorId))return json({error:"أنت داخل الغرفة بالفعل."},409);
+  if(game.players.length!==1||game.playerCount!==2)return json({error:"الغرفة لم تعد متاحة."},409);
+  game.players.push({id:actorId,name:actorName,seat:1,team:1});
+  dominoNewHand(game);
+  const changed=await env.DB.prepare("UPDATE domino_rooms SET state_json=?,status='playing',version=version+1,updated_at=CURRENT_TIMESTAMP WHERE code=? AND version=? AND status='waiting'").bind(JSON.stringify(game),invite.room_code,room.version).run();
+  if(!changed.meta?.changes)return json({error:"تم قبول الدعوة من جهاز آخر بالفعل."},409);
+  await env.DB.prepare("UPDATE domino_invites SET status='accepted',responded_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(inviteId).run();
+  await pushToRecipient(env.DB,env,invite.from_player_id==="admin"?"admin":"employee",invite.from_player_id==="admin"?null:Number(invite.from_player_id),"تم قبول تحدي الدومينو 🎲",actorName+" قبل الدعوة. المباراة بدأت، ادخل الغرفة الآن.","domino-invite-accepted","/");
+  return json({ok:true,code:invite.room_code,state:dominoView(game,actorId),version:room.version+1});
  }
  if(request.method==="POST"&&path==="/api/domino/rooms"){
   const input=await body(request),count=Number(input.playerCount),mode=input.mode==="teams"?"teams":"individual";
@@ -501,10 +545,15 @@ async function handleDominoApi(request,env,session,path){
    return json({state:game});
   }
   if(op==="leave"){
-   if(game.status==="playing")return json({error:"لا يمكن مغادرة مباراة بدأت؛ استخدم إنهاء المباراة من المضيف."},409);
+   if(game.status==="playing")return json({error:"المباراة مستمرة؛ استخدم إنهاء المباراة من المضيف أو اخفِ شاشة اللعبة مؤقتًا."},409);
    game.players=game.players.filter(p=>p.id!==actorId);
    if(!game.players.length){await env.DB.prepare("DELETE FROM domino_rooms WHERE code=?").bind(code).run();return json({ok:true,deleted:true});}
    if(game.hostId===actorId){game.hostId=game.players[0].id;game.hostName=game.players[0].name;}
+  }
+  if(op==="finish"){
+   if(game.status!=="playing")return json({error:"لا توجد مباراة جارية لإنهائها."},409);
+   if(game.hostId!==actorId)return json({error:"منشئ الغرفة فقط يمكنه إنهاء المباراة."},403);
+   game.status="abandoned";game.endedBy=actorName;game.endedAt=Date.now();
   }
   if(op==="team"){
    if(game.status!=="waiting")return json({error:"اختيار الفريق متاح قبل بداية المباراة فقط."},409);
