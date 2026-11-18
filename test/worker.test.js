@@ -834,3 +834,35 @@ test("domino rooms are isolated, support live two-player matches, and keep work 
   assert.equal(lobby.data.playerId, "admin");
   assert.ok(Array.isArray(lobby.data.history));
 });
+
+
+test("four-player domino teams choose partners and sit opposite each other", async () => {
+  const { call } = await setup();
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const roster = (await call("/api/state", { cookie: admin.cookie })).data.employees.slice(0, 3);
+  const players = [];
+  for (const employee of roster) {
+    const login = await call("/api/employee/request", { method: "POST", body: { employeeId: employee.id } });
+    const pending = (await call("/api/state", { cookie: admin.cookie })).data.pending.find(x => x.employee_id === employee.id);
+    await call("/api/admin/approve", { method: "POST", body: { requestId: pending.id }, cookie: admin.cookie });
+    players.push({ id: String(employee.id), cookie: login.cookie });
+  }
+  const created = await call("/api/domino/rooms", { method: "POST", body: { playerCount: 4, mode: "teams" }, cookie: admin.cookie });
+  for (const player of players) {
+    const joined = await call("/api/domino/rooms/" + created.data.code + "/join", { method: "POST", body: {}, cookie: player.cookie });
+    assert.equal(joined.response.status, 200);
+  }
+  await call("/api/domino/rooms/" + created.data.code + "/team", { method: "POST", body: { team: 0 }, cookie: admin.cookie });
+  await call("/api/domino/rooms/" + created.data.code + "/team", { method: "POST", body: { team: 1 }, cookie: players[0].cookie });
+  await call("/api/domino/rooms/" + created.data.code + "/team", { method: "POST", body: { team: 0 }, cookie: players[1].cookie });
+  await call("/api/domino/rooms/" + created.data.code + "/team", { method: "POST", body: { team: 1 }, cookie: players[2].cookie });
+  const started = await call("/api/domino/rooms/" + created.data.code + "/start", { method: "POST", body: {}, cookie: admin.cookie });
+  assert.equal(started.response.status, 200);
+  const seats = started.data.state.players;
+  assert.equal(seats.length, 4);
+  assert.equal(seats[0].team, seats[2].team);
+  assert.equal(seats[1].team, seats[3].team);
+  assert.notEqual(seats[0].team, seats[1].team);
+  assert.ok(seats.every((p, i) => p.seat === i));
+  assert.ok(Object.values(started.data.state.handCounts).every(n => n === 7));
+});
