@@ -10,6 +10,7 @@ on:
       - "feature/domino-invites-persistence"
       - "fix/domino-mobile-rooms-lounge-lazyload"
       - "fix/domino-checkbox-reset-game"
+      - "fix/domino-room-only-reset-auto-cleanup"
 jobs:
   checks:
     runs-on: ubuntu-latest
