@@ -545,8 +545,8 @@ async function handleDominoApi(request,env,session,path){
    return json({state:game});
   }
   if(op==="leave"){
-   if(game.status==="playing")return json({error:"المباراة مستمرة؛ استخدم إنهاء المباراة من المضيف أو اخفِ شاشة اللعبة مؤقتًا."},409);
-   game.players=game.players.filter(p=>p.id!==actorId);
+   if(game.status==="playing"){game.status="abandoned";game.endedBy=actorName;game.endedAt=Date.now();}
+   else game.players=game.players.filter(p=>p.id!==actorId);
    if(!game.players.length){await env.DB.prepare("DELETE FROM domino_rooms WHERE code=?").bind(code).run();return json({ok:true,deleted:true});}
    if(game.hostId===actorId){game.hostId=game.players[0].id;game.hostName=game.players[0].name;}
   }
