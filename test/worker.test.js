@@ -950,6 +950,40 @@ test("domino direct invitations auto-start, survive reopening, and only end on a
 });
 
 
+test("domino group invitations auto-join the room and start a four-player team match", async () => {
+  const { call } = await setup();
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const roster = (await call("/api/state", { cookie: admin.cookie })).data.employees.slice(0, 3);
+  const players = [];
+  for (const employee of roster) {
+    const login = await call("/api/employee/request", { method: "POST", body: { employeeId: employee.id } });
+    const pending = (await call("/api/state", { cookie: admin.cookie })).data.pending.find(x => x.employee_id === employee.id);
+    await call("/api/admin/approve", { method: "POST", body: { requestId: pending.id }, cookie: admin.cookie });
+    players.push({ id: String(employee.id), cookie: login.cookie });
+  }
+  const created = await call("/api/domino/rooms", {
+    method: "POST", body: { playerCount: 4, mode: "teams", inviteIds: roster.map(x => x.id) }, cookie: admin.cookie
+  });
+  assert.equal(created.response.status, 200);
+  assert.equal(created.data.invitedCount, 3);
+  for (const player of players) {
+    const inbox = await call("/api/domino/lobby", { cookie: player.cookie });
+    assert.equal(inbox.data.invites.length, 1);
+    const accepted = await call("/api/domino/invites/" + inbox.data.invites[0].id + "/accept", {
+      method: "POST", body: {}, cookie: player.cookie
+    });
+    assert.equal(accepted.response.status, 200);
+    if (player !== players[players.length - 1]) assert.equal(accepted.data.state.status, "waiting");
+    else assert.equal(accepted.data.state.status, "playing");
+  }
+  const hostView = await call("/api/domino/rooms/" + created.data.code, { cookie: admin.cookie });
+  assert.equal(hostView.data.state.status, "playing");
+  assert.equal(hostView.data.state.players.length, 4);
+  assert.deepEqual(hostView.data.state.players.map(p => p.team), [0, 1, 0, 1]);
+  assert.ok(Object.values(hostView.data.state.handCounts).every(n => n === 7));
+  assert.equal(hostView.data.state.stock.length, 0);
+});
+
 test("domino waiting rooms are canceled by the host and remaining seats are compacted when a guest leaves", async () => {
   const { call } = await setup();
   const adminLogin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
