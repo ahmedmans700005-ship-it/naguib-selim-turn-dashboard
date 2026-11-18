@@ -533,12 +533,13 @@ async function handleDominoApi(request,env,session,path){
   if(!row)return json({error:"الغرفة غير موجودة أو انتهت."},404);
   const game=JSON.parse(row.state_json);
   if(op==="get")return json({state:dominoView(game,actorId),version:row.version});
+  if(request.method!=="POST")return json({error:"طريقة الطلب غير مدعومة."},405);
   if(op==="join"){
    if(game.players.some(p=>p.id===actorId))return json({state:dominoView(game,actorId),version:row.version});
    if(game.status!=="waiting")return json({error:"المباراة بدأت بالفعل."},409);
    if(game.players.length>=game.playerCount)return json({error:"الغرفة مكتملة."},409);
    if(game.invitedIds.length&&!game.invitedIds.includes(Number(actorId))){const pendingInvites=game.invitedIds.filter(id=>!game.players.some(p=>Number(p.id)===id)).length;if(game.players.length>=game.playerCount-pendingInvites)return json({error:"المقاعد المفتوحة اكتملت؛ مستني المدعوين."},403);}
-   const seat=game.players.length,team=game.mode==="teams"?null:seat;
+   const usedSeats=game.players.map(p=>p.seat),seat=[0,1,2,3].find(n=>!usedSeats.includes(n)),team=game.mode==="teams"?null:seat;
    game.players.push({id:actorId,name:actorName,seat,team});
    const upd=await env.DB.prepare("UPDATE domino_rooms SET state_json=?,version=version+1,updated_at=CURRENT_TIMESTAMP WHERE code=? AND version=? AND status='waiting'").bind(JSON.stringify(game),code,row.version).run();
    if(!upd.meta?.changes)return json({error:"الغرفة اتغيرت، حدّث وجرب تاني."},409);
@@ -546,15 +547,33 @@ async function handleDominoApi(request,env,session,path){
   }
   if(op==="leave"){
    if(!game.players.some(p=>p.id===actorId))return json({error:"أنت مش لاعب في الغرفة."},403);
-   if(game.status==="playing"){game.status="abandoned";game.endedBy=actorName;game.endedAt=Date.now();}
-   else game.players=game.players.filter(p=>p.id!==actorId);
+   if(game.status==="playing"){
+    game.status="abandoned";game.endedBy=actorName;game.endedAt=Date.now();
+    await env.DB.prepare("UPDATE domino_invites SET status='rejected',responded_at=CURRENT_TIMESTAMP WHERE room_code=? AND status='pending'").bind(code).run();
+    await env.DB.prepare("DELETE FROM domino_rooms WHERE code=?").bind(code).run();
+    return json({ok:true,ended:true});
+   }
+   if(game.hostId===actorId){
+    await env.DB.prepare("UPDATE domino_invites SET status='rejected',responded_at=CURRENT_TIMESTAMP WHERE room_code=? AND status='pending'").bind(code).run();
+    await env.DB.prepare("DELETE FROM domino_rooms WHERE code=?").bind(code).run();
+    return json({ok:true,deleted:true});
+   }
+   game.players=game.players.filter(p=>p.id!==actorId);
+   if(game.mode==="teams"){
+    const used=[];
+    for(const p of game.players){const seats=p.team===0?[0,2]:p.team===1?[1,3]:[0,1,2,3];let seat=seats.includes(p.seat)&&!used.includes(p.seat)?p.seat:seats.find(n=>!used.includes(n));if(seat===undefined)seat=[0,1,2,3].find(n=>!used.includes(n));p.seat=seat;used.push(seat);}
+   }else game.players.forEach((p,i)=>{p.seat=i;p.team=i;});
    if(!game.players.length){await env.DB.prepare("DELETE FROM domino_rooms WHERE code=?").bind(code).run();return json({ok:true,deleted:true});}
-   if(game.hostId===actorId){game.hostId=game.players[0].id;game.hostName=game.players[0].name;}
+   const changed=await env.DB.prepare("UPDATE domino_rooms SET state_json=?,version=version+1,updated_at=CURRENT_TIMESTAMP WHERE code=? AND version=? AND status='waiting'").bind(JSON.stringify(game),code,row.version).run();
+   if(!changed.meta?.changes)return json({error:"الغرفة اتغيرت، حدّث وجرب تاني."},409);
+   return json({state:dominoView(game,actorId),version:row.version+1});
   }
   if(op==="finish"){
    if(game.status!=="playing")return json({error:"لا توجد مباراة جارية لإنهائها."},409);
    if(game.hostId!==actorId)return json({error:"منشئ الغرفة فقط يمكنه إنهاء المباراة."},403);
-   game.status="abandoned";game.endedBy=actorName;game.endedAt=Date.now();
+   await env.DB.prepare("UPDATE domino_invites SET status='rejected',responded_at=CURRENT_TIMESTAMP WHERE room_code=? AND status='pending'").bind(code).run();
+   await env.DB.prepare("DELETE FROM domino_rooms WHERE code=?").bind(code).run();
+   return json({ok:true,ended:true});
   }
   if(op==="team"){
    if(game.status!=="waiting")return json({error:"اختيار الفريق متاح قبل بداية المباراة فقط."},409);
