@@ -491,7 +491,7 @@ async function handleDominoApi(request,env,session,path){
    if(game.players.some(p=>p.id===actorId))return json({state:game});
    if(game.invitedIds.length&&!game.invitedIds.includes(Number(actorId)))return json({error:"الغرفة بدعوات محددة."},403);
    if(game.players.length>=game.playerCount)return json({error:"الغرفة مكتملة."},409);
-   const seat=game.players.length,team=game.mode==="teams"?(seat%2):seat;
+   const seat=game.players.length,team=game.mode==="teams"?null:seat;
    game.players.push({id:actorId,name:actorName,seat,team});
    const upd=await env.DB.prepare("UPDATE domino_rooms SET state_json=?,version=version+1,updated_at=CURRENT_TIMESTAMP WHERE code=? AND version=? AND status='waiting'").bind(JSON.stringify(game),code,row.version).run();
    if(!upd.meta?.changes)return json({error:"الغرفة اتغيرت، حدّث وجرب تاني."},409);
@@ -503,10 +503,17 @@ async function handleDominoApi(request,env,session,path){
    if(!game.players.length){await env.DB.prepare("DELETE FROM domino_rooms WHERE code=?").bind(code).run();return json({ok:true,deleted:true});}
    if(game.hostId===actorId){game.hostId=game.players[0].id;game.hostName=game.players[0].name;}
   }
+  if(op==="team"){
+   if(game.status!=="waiting")return json({error:"اختيار الفريق متاح قبل بداية المباراة فقط."},409);
+   const player=game.players.find(p=>p.id===actorId);if(!player||game.mode!=="teams")return json({error:"اختيار الفريق غير متاح."},403);
+   const input=await body(request),team=Number(input.team);if(![0,1].includes(team))return json({error:"اختار فريق صحيح."},400);
+   if(game.players.filter(p=>p.team===team&&p.id!==actorId).length>=2)return json({error:"الفريق اكتمل بالفعل."},409);
+   player.team=team;
+  }
   if(op==="start"){
    if(game.hostId!==actorId)return json({error:"منشئ الغرفة فقط يبدأ المباراة."},403);
    if(game.players.length!==game.playerCount)return json({error:"مستني اكتمال عدد اللاعبين."},409);
-   if(game.mode==="teams"&&game.playerCount!==4)return json({error:"الفرق تتطلب أربعة لاعبين."},400);
+   if(game.mode==="teams"&&(game.playerCount!==4||[0,1].some(t=>game.players.filter(p=>p.team===t).length!==2)))return json({error:"لازم كل فريق يختار لاعبين قبل البداية."},400);
    game.matchScores={};dominoNewHand(game);
   }
   if(op==="action"){
