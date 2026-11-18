@@ -899,7 +899,7 @@ test("domino direct invitations auto-start, survive reopening, and only end on a
   assert.equal(finishedByOther.response.status, 403, "only the room host may use the host finish control");
   const ended = await call("/api/domino/rooms/" + sent.data.code + "/leave", { method: "POST", body: {}, cookie: employeeLogin.cookie });
   assert.equal(ended.response.status, 200, "an explicit leave ends the match rather than deleting it on page navigation");
-  assert.equal(ended.data.state.status, "abandoned");
+  assert.equal(ended.data.ended, true);
   const removedMatch = await call("/api/domino/rooms/" + sent.data.code, { cookie: adminLogin.cookie });
   assert.equal(removedMatch.response.status, 404, "an explicitly ended match is removed from active rooms");
 
@@ -913,7 +913,7 @@ test("domino direct invitations auto-start, survive reopening, and only end on a
   assert.equal(adminAccepted.data.state.status, "playing");
   const hostFinish = await call("/api/domino/rooms/" + reverseInvite.data.code + "/finish", { method: "POST", body: {}, cookie: employeeLogin.cookie });
   assert.equal(hostFinish.response.status, 200, "the room host can explicitly finish the match");
-  assert.equal(hostFinish.data.state.status, "abandoned");
+  assert.equal(hostFinish.data.ended, true);
 });
 
 
