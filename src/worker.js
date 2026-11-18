@@ -467,7 +467,7 @@ async function handleDominoApi(request,env,session,path){
   const rooms=await env.DB.prepare("SELECT code,status,updated_at FROM domino_rooms WHERE status IN ('waiting','playing') ORDER BY updated_at DESC LIMIT 30").all();
   const month=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit"}).format(new Date());
   const wins=await env.DB.prepare("SELECT employee_id,employee_name,COUNT(*) AS points FROM domino_match_wins WHERE month_key=? GROUP BY employee_id,employee_name ORDER BY points DESC,employee_name").bind(month).all();
-  return json({staff:staff.results||[],rooms:rooms.results||[],leaderboard:wins.results||[],month});
+  return json({staff:staff.results||[],rooms:rooms.results||[],leaderboard:wins.results||[],month,playerId:actorId});
  }
  if(request.method==="POST"&&path==="/api/domino/rooms"){
   const input=await body(request),count=Number(input.playerCount),mode=input.mode==="teams"?"teams":"individual";
@@ -479,7 +479,7 @@ async function handleDominoApi(request,env,session,path){
   const result=await env.DB.prepare("INSERT INTO domino_rooms(code,host_id,state_json,version,status) VALUES(?,?,?,1,'waiting')").bind(code,actorId,JSON.stringify(state)).run();
   return json({ok:true,code,state});
  }
- const match=path.match(/^\/api\/domino\/rooms\/([A-Z0-9]{6})(?:\/(join|start|action|leave))?$/);
+ const match=path.match(/^\/api\/domino\/rooms\/([A-Z0-9]{6})(?:\/(join|start|action|leave|team))?$/);
  if(match){
   const code=match[1],op=match[2]||"get";
   const row=await env.DB.prepare("SELECT state_json,version,status FROM domino_rooms WHERE code=?").bind(code).first();
