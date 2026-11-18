@@ -132,3 +132,7 @@
  #dominoPanel .dom-game-focus .dom-hand .dom-tile{height:33px}
  #dominoPanel .dom-game-footer{padding-top:4px;padding-bottom:4px}
 }
+
+#dominoPanel .dom-game-focus .dom-hand .dom-tile[data-playable="false"]{opacity:.43;filter:saturate(.55);cursor:not-allowed}
+#dominoPanel .dom-game-focus .dom-hand .dom-tile[data-playable="true"]{outline:1px solid #f0d28a66}
+#dominoPanel .dom-game-focus .dom-hand .dom-tile[data-selected="true"]{opacity:1;filter:none}
