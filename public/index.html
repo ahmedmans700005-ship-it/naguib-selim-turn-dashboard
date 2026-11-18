@@ -596,24 +596,28 @@ function targetAdminTable(data){
  const rows=data.employees.map(e=>'<tr><td>'+escapeHtml(e.name)+'</td><td>'+cells(e.target)+'</td><td>'+cells(e.commitment)+'</td><td>'+cells(e.sales)+'</td><td>'+cells(e.gap)+'</td><td>'+cells(e.daily)+'</td><td>'+cells(e.pendingInvoices)+'</td><td>'+Number(e.targetPercent||0).toFixed(1)+'%</td><td>'+Number(e.commitmentPercent||0).toFixed(1)+'%</td></tr>').join('');
  return '<div class="target-admin-meta"><span>أيام الدورة: <b>'+data.periodDays+'</b></span><span>زيادة الكوميتمنت: <b>'+data.commitmentIncrease+'%</b></span><span>اليوم الحالي: <b>'+data.currentDay+'</b></span><span>الأيام المتبقية: <b>'+data.remainingDays+'</b></span></div><div class="target-table-wrap"><table class="target-table"><thead><tr><th rowspan="2">الموظف</th><th colspan="3">التارجت الأساسي</th><th colspan="3">الكوميتمنت</th><th colspan="3">المبيعات المحققة</th><th colspan="3">الجاب المتبقي</th><th colspan="3">الديلي تارجت</th><th colspan="3">الفواتير المعلقة</th><th rowspan="2">تحقيق التارجت</th><th rowspan="2">تحقيق الكوميتمنت</th></tr><tr>'+('<th>استهلاكي</th><th>تجاري</th><th>الإجمالي</th>').repeat(6)+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
 }
+let targetLoadVersion=0;
 async function loadTargets(force=false){
  const cacheKey=snapshot?.session?.role==='admin'?'admin':'employee:'+String(snapshot?.session?.employeeId||'');
  if(targetCacheKey!==cacheKey){targetDataCache=null;targetLoadedAt=0;targetCacheKey=cacheKey;}
- if(targetLoading)return;
+ if(targetLoading&&!force)return;
  if(!force&&targetDataCache&&Date.now()-targetLoadedAt<60*1000)return;
- targetLoading=true;
+ targetLoading=true;const version=++targetLoadVersion;
  try{
   const data=await api('/api/targets'+(force?'?refresh=1':''));
+  if(version!==targetLoadVersion)return;
   targetDataCache=data;targetLoadedAt=Date.now();
   const employeeMode=snapshot?.session?.role==='employee',targetMode=snapshot?.session?.role==='target';
   if(employeeMode&&$('employeeTargetsContent'))$('employeeTargetsContent').innerHTML=data.employees.map(targetEmployeeCard).join('');
   if(targetMode&&$('targetOnlyContent'))$('targetOnlyContent').innerHTML=data.employees.map(targetEmployeeCard).join('');
   if(!employeeMode&&!targetMode&&$('adminTargetsContent')){const host=$('adminTargetsContent'),oldWrap=host.querySelector('.target-table-wrap');if(oldWrap)targetTableScrollLeft=oldWrap.scrollLeft;host.innerHTML=targetAdminTable(data);const newWrap=host.querySelector('.target-table-wrap');if(newWrap){newWrap.scrollLeft=targetTableScrollLeft;newWrap.addEventListener('scroll',()=>{targetTableScrollLeft=newWrap.scrollLeft},{passive:true});}}
  }catch(e){
+  if(version!==targetLoadVersion)return;
   const msg='<p class="muted">'+escapeHtml(e.message||'تعذر تحميل التارجت')+'</p>';
   if($('employeeTargetsContent'))$('employeeTargetsContent').innerHTML=msg;
   if($('adminTargetsContent'))$('adminTargetsContent').innerHTML=msg;
- }finally{targetLoading=false}
+  if($('targetOnlyContent'))$('targetOnlyContent').innerHTML=msg;
+ }finally{if(version===targetLoadVersion)targetLoading=false}
 }
 document.addEventListener('click',event=>{
  if(event.target?.id==='employeeTargetsToggle'){
