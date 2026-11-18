@@ -446,7 +446,7 @@ function dominoNewHand(game,starterId=null){
  }else if(game.roundNumber===1){
   for(const t of game.hands[game.players[starter].id]||[]){if(!opening|| (t.a===t.b?100+t.a:t.a+t.b)>(opening.a===opening.b?100+opening.a:opening.a+opening.b))opening=t;}
  }
- game.turn=Math.max(0,starter);game.requiredOpeningTile=game.roundNumber===1?opening?.id||null:null;game.status="playing";game.lastMove=null;
+ game.turn=Math.max(0,starter);game.requiredOpeningTile=starterId===null?opening?.id||null:null;game.status="playing";game.lastMove=null;
 }
 function dominoStartReady(game){
  if(game.players.length!==game.playerCount)return false;
