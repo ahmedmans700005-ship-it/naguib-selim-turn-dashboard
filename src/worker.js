@@ -431,6 +431,7 @@ async function ensureDominoTables(db) {
 }
 function dominoCode(){const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let out="";for(let i=0;i<6;i++)out+=chars[Math.floor(Math.random()*chars.length)];return out;}
 function dominoPips(hand){return hand.reduce((sum,t)=>sum+t.a+t.b,0);}
+function dominoView(game,actorId){return {...game,hands:{[actorId]:game.hands?.[actorId]||[]},handCounts:Object.fromEntries(game.players.map(p=>[p.id,(game.hands?.[p.id]||[]).length]))};}
 function dominoShuffle(items){for(let i=items.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[items[i],items[j]]=[items[j],items[i]];}return items;}
 function dominoNewHand(game){
  const tiles=[];for(let a=0;a<=6;a++)for(let b=a;b<=6;b++)tiles.push({id:a+"-"+b,a,b});
@@ -487,9 +488,9 @@ async function handleDominoApi(request,env,session,path){
   const row=await env.DB.prepare("SELECT state_json,version,status FROM domino_rooms WHERE code=?").bind(code).first();
   if(!row)return json({error:"الغرفة غير موجودة أو انتهت."},404);
   const game=JSON.parse(row.state_json);
-  if(op==="get")return json({state:game,version:row.version});
+  if(op==="get")return json({state:dominoView(game,actorId),version:row.version});
   if(op==="join"){
-   if(game.players.some(p=>p.id===actorId))return json({state:game,version:row.version});
+   if(game.players.some(p=>p.id===actorId))return json({state:dominoView(game,actorId),version:row.version});
    if(game.status!=="waiting")return json({error:"المباراة بدأت بالفعل."},409);
    if(game.players.length>=game.playerCount)return json({error:"الغرفة مكتملة."},409);
    if(game.invitedIds.length&&!game.invitedIds.includes(Number(actorId))){const pendingInvites=game.invitedIds.filter(id=>!game.players.some(p=>Number(p.id)===id)).length;if(game.players.length>=game.playerCount-pendingInvites)return json({error:"المقاعد المفتوحة اكتملت؛ مستني المدعوين."},403);}
