@@ -452,8 +452,7 @@ function dominoStartReady(game){
  if(game.players.length!==game.playerCount)return false;
  game.players.sort((a,b)=>a.seat-b.seat);
  if(game.mode==="teams"){
-  if(game.playerCount!==4)return false;
-  game.players.forEach(p=>{p.team=(p.seat===0||p.seat===2)?0:1;});
+  if(game.playerCount!==4||[0,1].some(team=>game.players.filter(p=>p.team===team).length!==2))return false;
  }
  game.matchScores={};dominoNewHand(game);dominoPrepareTurn(game);return true;
 }
@@ -586,7 +585,7 @@ async function handleDominoApi(request,env,session,path){
   if(game.players.length>=game.playerCount)return json({error:"الغرفة اكتملت بالفعل."},409);
   if(Array.isArray(game.invitedIds)&&game.invitedIds.length&&!game.invitedIds.includes(Number(actorId)))return json({error:"هذه الدعوة ليست مخصصة لحسابك."},403);
   const seat=[0,1,2,3].find(n=>!game.players.some(p=>p.seat===n));
-  const team=game.mode==="teams"?(seat===0||seat===2?0:1):seat;
+  const team=game.mode==="teams"?null:seat;
   game.players.push({id:actorId,name:actorName,seat,team});
   const started=dominoStartReady(game);
   const nextStatus=started?"playing":"waiting";
@@ -613,7 +612,7 @@ async function handleDominoApi(request,env,session,path){
    inviteIds=inviteIds.filter(id=>valid.has(id));
   }
   const code=dominoCode();
-  const state={code,hostId:actorId,hostName:actorName,playerCount:count,mode,invitedIds:inviteIds,players:[{id:actorId,name:actorName,seat:0,team:mode==="teams"?0:0}],status:"waiting",matchScores:{},createdAt:Date.now()};
+  const state={code,hostId:actorId,hostName:actorName,playerCount:count,mode,invitedIds:inviteIds,players:[{id:actorId,name:actorName,seat:0,team:mode==="teams"?null:0}],status:"waiting",matchScores:{},createdAt:Date.now()};
   await env.DB.prepare("INSERT INTO domino_rooms(code,host_id,state_json,version,status) VALUES(?,?,?,1,'waiting')").bind(code,actorId,JSON.stringify(state)).run();
   const inviteIdsCreated=[];
   for(const employeeId of inviteIds){
@@ -682,11 +681,12 @@ async function handleDominoApi(request,env,session,path){
    const input=await body(request),team=Number(input.team);if(![0,1].includes(team))return json({error:"اختار فريق صحيح."},400);
    if(game.players.filter(p=>p.team===team&&p.id!==actorId).length>=2)return json({error:"الفريق اكتمل بالفعل."},409);
    player.team=team;const seats=team===0?[0,2]:[1,3];const used=game.players.filter(p=>p.id!==actorId&&p.team===team).map(p=>p.seat);player.seat=seats.find(seat=>!used.includes(seat));
+   if(game.players.length===game.playerCount&&[0,1].every(t=>game.players.filter(p=>p.team===t).length===2))dominoStartReady(game);
   }
   if(op==="start"){
    if(game.hostId!==actorId)return json({error:"منشئ الغرفة فقط يبدأ المباراة."},403);
    if(game.players.length!==game.playerCount)return json({error:"مستني اكتمال عدد اللاعبين."},409);
-   if(game.mode==="teams"&&game.playerCount!==4)return json({error:"نظام الفرق يحتاج أربعة لاعبين."},400);
+   if(game.mode==="teams"&&(game.playerCount!==4||[0,1].some(t=>game.players.filter(p=>p.team===t).length!==2)))return json({error:"لازم كل فريق يختار لاعبين قبل البداية."},400);
    dominoStartReady(game);
   }
   if(op==="action"){
@@ -720,6 +720,7 @@ async function handleDominoApi(request,env,session,path){
   const status=game.status;
   const upd=await env.DB.prepare("UPDATE domino_rooms SET state_json=?,status=?,version=version+1,updated_at=CURRENT_TIMESTAMP WHERE code=? AND version=?").bind(JSON.stringify(game),status,code,row.version).run();
   if(!upd.meta?.changes)return json({error:"سبقك لاعب بحركة؛ حدّث اللعبة."},409);
+  if(op==="team"&&game.status==="playing"){for(const player of game.players)await pushToRecipient(env.DB,env,player.id==="admin"?"admin":"employee",player.id==="admin"?null:Number(player.id),"بدأت مباراة الدومينو 🎲","اكتمل اختيار الفريقين وبدأت المباراة. اضغط للدخول مباشرة.","domino-room-started","/?dominoRoom="+code);}
   if(game.status==="finished"&&!game.awarded){
     game.awarded=true;
     const winners=game.mode==="teams"?game.players.filter(p=>game.winner.includes(p.name)):game.players.filter(p=>p.name===game.winner);
