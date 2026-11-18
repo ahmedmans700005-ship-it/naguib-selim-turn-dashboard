@@ -401,6 +401,7 @@ test("service worker shows a background push and opens the board on click", asyn
   const shown = [];
   const opened = [];
   const self = {
+    location: { origin: "https://local.test" },
     addEventListener(name, handler) { listeners[name] = handler; },
     registration: { showNotification: async (title, options) => shown.push({ title, options }) },
     clients: { matchAll: async () => [], openWindow: async url => opened.push(url) }
