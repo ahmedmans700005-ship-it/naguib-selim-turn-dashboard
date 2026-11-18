@@ -620,7 +620,7 @@ async function loadTargets(force=false){
  }finally{if(version===targetLoadVersion)targetLoading=false}
 }
 document.addEventListener('click',event=>{
- const refreshButton=event.target?.closest?.('#refreshAdminTargets');
+ const refreshButton=event.target?.closest?.('#refreshAdminTargets,#refreshEmployeeTargets');
  if(refreshButton){
   event.preventDefault();event.stopImmediatePropagation();
   if(refreshButton.disabled)return;
