@@ -136,3 +136,15 @@
 #dominoPanel .dom-game-focus .dom-hand .dom-tile[data-playable="false"]{opacity:.43;filter:saturate(.55);cursor:not-allowed}
 #dominoPanel .dom-game-focus .dom-hand .dom-tile[data-playable="true"]{outline:1px solid #f0d28a66}
 #dominoPanel .dom-game-focus .dom-hand .dom-tile[data-selected="true"]{opacity:1;filter:none}
+
+/* Snake-path table: tiles keep their play order and turn at the edge */
+#dominoPanel .dom-game-focus .dom-board-shell{align-items:flex-start;justify-content:center;overflow:auto}
+#dominoPanel .dom-game-focus .dom-board{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:clamp(38px,10vw,52px);align-content:center;justify-items:center;gap:2px;width:100%;min-height:max-content;padding:5px 2px}
+#dominoPanel .dom-game-focus .dom-board .dom-tile{width:calc(100% - 2px);min-width:0;height:clamp(24px,6.4vw,34px);transform:none}
+#dominoPanel .dom-game-focus .dom-board .dom-tile[data-turn="true"]{width:clamp(42px,11vw,62px);min-width:0;height:clamp(24px,6.4vw,34px);transform:rotate(90deg);z-index:2}
+#dominoPanel .dom-game-focus .dom-board .dom-tile[data-turn="true"] .dom-half{width:48%;height:100%}
+@media(max-width:650px){
+ #dominoPanel .dom-game-focus .dom-board{grid-auto-rows:clamp(38px,11.5vw,48px);gap:1px}
+ #dominoPanel .dom-game-focus .dom-board .dom-tile{height:clamp(22px,6.3vw,28px)}
+ #dominoPanel .dom-game-focus .dom-board .dom-tile[data-turn="true"]{width:clamp(40px,11.5vw,54px);height:clamp(22px,6.3vw,28px)}
+}
