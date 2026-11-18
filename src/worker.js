@@ -571,8 +571,17 @@ async function handleDominoApi(request,env,session,path){
   if(!invite)return json({error:"الدعوة غير موجودة لهذا الحساب."},404);
   if(decision==="reject"){
    if(invite.status!=="pending")return json({error:"الدعوة انتهت بالفعل."},409);
+   const invitedRoom=await env.DB.prepare("SELECT state_json,version,status FROM domino_rooms WHERE code=?").bind(invite.room_code).first();
+   if(invitedRoom&&invitedRoom.status==="waiting"){
+    const invitedGame=JSON.parse(invitedRoom.state_json);
+    if(invitedGame.directInvite){await env.DB.prepare("DELETE FROM domino_rooms WHERE code=? AND status='waiting'").bind(invite.room_code).run();}
+    else{
+     invitedGame.invitedIds=(invitedGame.invitedIds||[]).filter(id=>String(id)!==String(actorId));
+     await env.DB.prepare("UPDATE domino_rooms SET state_json=?,version=version+1,updated_at=CURRENT_TIMESTAMP WHERE code=? AND version=? AND status='waiting'").bind(JSON.stringify(invitedGame),invite.room_code,invitedRoom.version).run();
+    }
+   }
    await env.DB.prepare("UPDATE domino_invites SET status='rejected',responded_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(inviteId).run();
-   await pushToRecipient(env.DB,env,invite.from_player_id==="admin"?"admin":"employee",invite.from_player_id==="admin"?null:Number(invite.from_player_id),"تم رفض دعوة الدومينو","الدعوة التي أرسلتها لم يتم قبولها.","domino-invite-rejected","/");
+   await pushToRecipient(env.DB,env,invite.from_player_id==="admin"?"admin":"employee",invite.from_player_id==="admin"?null:Number(invite.from_player_id),"تم رفض دعوة الدومينو","الدعوة التي أرسلتها لم يتم قبولها.","domino-invite-rejected","/?dominoRoom="+invite.room_code);
    return json({ok:true,rejected:true});
   }
   const room=await env.DB.prepare("SELECT state_json,version,status FROM domino_rooms WHERE code=?").bind(invite.room_code).first();
