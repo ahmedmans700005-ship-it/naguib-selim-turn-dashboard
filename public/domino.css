@@ -148,3 +148,8 @@
  #dominoPanel .dom-game-focus .dom-board .dom-tile{height:clamp(22px,6.3vw,28px)}
  #dominoPanel .dom-game-focus .dom-board .dom-tile[data-turn="true"]{width:clamp(40px,11.5vw,54px);height:clamp(22px,6.3vw,28px)}
 }
+
+
+/* Public hand counts and boneyard counter */
+#dominoPanel .dom-stock-count{align-self:center;display:flex;align-items:center;justify-content:center;gap:6px;margin:0 auto;padding:6px 14px;border:1px solid #d7bd7b88;border-radius:20px;background:linear-gradient(135deg,#173b36,#0a2828);color:#f6e7bd;font-size:12px;font-weight:800;box-shadow:0 3px 10px #0004}
+#dominoPanel .dom-stock-count b{display:inline-flex;align-items:center;justify-content:center;min-width:25px;height:25px;padding:0 6px;border-radius:50%;background:#d5ad57;color:#172a25;font-size:13px}
