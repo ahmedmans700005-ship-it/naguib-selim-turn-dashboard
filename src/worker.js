@@ -508,7 +508,7 @@ async function handleDominoApi(request,env,session,path){
    const player=game.players.find(p=>p.id===actorId);if(!player||game.mode!=="teams")return json({error:"اختيار الفريق غير متاح."},403);
    const input=await body(request),team=Number(input.team);if(![0,1].includes(team))return json({error:"اختار فريق صحيح."},400);
    if(game.players.filter(p=>p.team===team&&p.id!==actorId).length>=2)return json({error:"الفريق اكتمل بالفعل."},409);
-   player.team=team;
+   player.team=team;const seats=team===0?[0,2]:[1,3];const used=game.players.filter(p=>p.id!==actorId&&p.team===team).map(p=>p.seat);player.seat=seats.find(seat=>!used.includes(seat));
   }
   if(op==="start"){
    if(game.hostId!==actorId)return json({error:"منشئ الغرفة فقط يبدأ المباراة."},403);
