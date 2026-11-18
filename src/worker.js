@@ -517,7 +517,7 @@ async function handleDominoApi(request,env,session,path){
    if(game.hostId!==actorId)return json({error:"منشئ الغرفة فقط يبدأ المباراة."},403);
    if(game.players.length!==game.playerCount)return json({error:"مستني اكتمال عدد اللاعبين."},409);
    if(game.mode==="teams"&&(game.playerCount!==4||[0,1].some(t=>game.players.filter(p=>p.team===t).length!==2)))return json({error:"لازم كل فريق يختار لاعبين قبل البداية."},400);
-   game.matchScores={};dominoNewHand(game);
+   game.players.sort((a,b)=>a.seat-b.seat);game.matchScores={};dominoNewHand(game);
   }
   if(op==="action"){
    if(game.status!=="playing")return json({error:"المباراة ليست جارية."},409);
@@ -525,9 +525,11 @@ async function handleDominoApi(request,env,session,path){
    if(!player||player.seat!==game.turn)return json({error:"مش دورك حاليًا."},403);
    const input=await body(request),hand=game.hands[actorId]||[];
    if(input.type==="draw"){
+    if(game.board.length===0||hand.some(t=>t.a===game.board[0].left||t.b===game.board[0].left||t.a===game.board[game.board.length-1].right||t.b===game.board[game.board.length-1].right))return json({error:"عندك حجر ينفع تلعبه؛ العب قبل السحب."},400);
     if(!game.stock.length)return json({error:"مفيش أحجار للسحب."},400);
     hand.push(game.stock.pop());game.hands[actorId]=hand;
    }else if(input.type==="pass"){
+    if(game.stock.length)return json({error:"اسحب حجر الأول؛ لسه فيه أحجار في السحب."},400);
     if(hand.some(t=>game.board.length===0||t.a===game.board[0].left||t.b===game.board[0].left||t.a===game.board[game.board.length-1].right||t.b===game.board[game.board.length-1].right))return json({error:"عندك حجر ينفع تلعبه؛ مينفعش تعدّي."},400);
     game.passes++;if(game.passes>=game.players.length){dominoCompleteHand(game);game.passes=0;}else dominoNext(game);
    }else if(input.type==="play"){
