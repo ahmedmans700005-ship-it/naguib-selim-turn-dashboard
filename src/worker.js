@@ -463,25 +463,46 @@ function dominoPrepareTurn(game){
   game.passes=(game.passes||0)+1;
   if(game.passes>=game.players.length){
    game.passes=0;
-   dominoCompleteHand(game);
+   dominoCompleteHand(game,null);
    continue;
   }
   game.turn=(game.turn+1)%game.players.length;
  }
 }
 function dominoNext(game){game.turn=(game.turn+1)%game.players.length;}
-function dominoCompleteHand(game){
+function dominoCompleteHand(game,outPlayerId=null){
  const totals=game.players.map(p=>({p,points:dominoPips(game.hands[p.id]||[])}));
- let winners=[];
+ let winners=[],roundPoints=0,winningTeam=null;
  if(game.mode==="teams"){
+  if(outPlayerId!==null){
+   const finisher=game.players.find(p=>p.id===outPlayerId);
+   if(finisher)winningTeam=finisher.team;
+  }else{
    const teamTotals=[0,1].map(team=>totals.filter(x=>x.p.team===team).reduce((n,x)=>n+x.points,0));
-   const winning=teamTotals[0]===teamTotals[1]?-1:(teamTotals[0]<teamTotals[1]?0:1);
-   if(winning>=0){winners=game.players.filter(p=>p.team===winning);game.matchScores[winning]=(game.matchScores[winning]||0)+totals.filter(x=>x.p.team!==winning).reduce((n,x)=>n+x.points,0);}
+   const low=Math.min(...teamTotals);
+   if(teamTotals.filter(n=>n===low).length===1)winningTeam=teamTotals[0]===low?0:1;
+  }
+  if(winningTeam!==null){
+   winners=game.players.filter(p=>p.team===winningTeam);
+   roundPoints=totals.filter(x=>x.p.team!==winningTeam).reduce((n,x)=>n+x.points,0);
+   game.matchScores[winningTeam]=(game.matchScores[winningTeam]||0)+roundPoints;
+  }
  }else{
-   totals.sort((a,b)=>a.points-b.points);if(totals.length&&(!totals[1]||totals[0].points<totals[1].points)){winners=[totals[0].p];game.matchScores[winners[0].id]=(game.matchScores[winners[0].id]||0)+totals.filter(x=>x.p.id!==winners[0].id).reduce((n,x)=>n+x.points,0);}
+  let winningPlayer=null;
+  if(outPlayerId!==null)winningPlayer=game.players.find(p=>p.id===outPlayerId)||null;
+  else{
+   const low=Math.min(...totals.map(x=>x.points));
+   const lowest=totals.filter(x=>x.points===low);
+   if(lowest.length===1)winningPlayer=lowest[0].p;
+  }
+  if(winningPlayer){
+   winners=[winningPlayer];
+   roundPoints=totals.filter(x=>x.p.id!==winningPlayer.id).reduce((n,x)=>n+x.points,0);
+   game.matchScores[winningPlayer.id]=(game.matchScores[winningPlayer.id]||0)+roundPoints;
+  }
  }
  const matchWinner=game.mode==="teams"?[0,1].find(t=>(game.matchScores[t]||0)>=150):game.players.find(p=>(game.matchScores[p.id]||0)>=150)?.id;
- game.lastHand={winners:winners.map(p=>p.name),remaining:totals.map(x=>({name:x.p.name,points:x.points}))};
+ game.lastHand={winners:winners.map(p=>p.name),roundPoints,blocked:outPlayerId===null,remaining:totals.map(x=>({name:x.p.name,points:x.points})),matchScores:{...game.matchScores}};
  if(matchWinner!==undefined){
   game.status="finished";game.winner=game.mode==="teams"?game.players.filter(p=>p.team===matchWinner).map(p=>p.name):game.players.find(p=>p.id===matchWinner)?.name;
  }else dominoNewHand(game);
@@ -646,7 +667,7 @@ async function handleDominoApi(request,env,session,path){
       const edge=game.board[game.board.length-1].right;if(tile.a===edge)game.board.push({left:tile.a,right:tile.b,tile:{...tile},by:actorId});else if(tile.b===edge)game.board.push({left:tile.b,right:tile.a,tile:{a:tile.b,b:tile.a,id:tile.id},by:actorId});else return json({error:"الحجر مش راكب على الطرف اليمين."},400);
     }
     game.hands[actorId]=hand.filter(t=>t.id!==tile.id);game.passes=0;
-    if(!game.hands[actorId].length)dominoCompleteHand(game);else dominoNext(game);
+    if(!game.hands[actorId].length)dominoCompleteHand(game,actorId);else dominoNext(game);
    }else return json({error:"الحركة غير معروفة."},400);
    if(game.status==="playing")dominoPrepareTurn(game);game.lastMove={name:actorName,type:input.type,at:Date.now()};
   }
