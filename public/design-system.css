@@ -1102,3 +1102,37 @@ button.danger{color:#fff!important;background:linear-gradient(135deg,#c85d65,#a9
   .online-roster-head{align-items:flex-start}
   #employees .row{padding:11px!important}
 }
+
+
+/* FULL-WIDTH DESKTOP WORKSPACE — preserve existing markup and interactions */
+@media (min-width: 761px){
+  html,body{width:100%;min-width:0}
+  body{overflow-x:hidden}
+  header{width:100%;padding-inline:clamp(24px,3vw,56px)}
+  main.wrap,.wrap{
+    width:100%!important;
+    max-width:none!important;
+    margin-inline:0!important;
+    padding-inline:clamp(20px,2.6vw,48px)!important;
+  }
+  main.wrap>.grid{
+    width:100%;
+    max-width:none;
+    grid-template-columns:minmax(0,1.08fr) minmax(360px,.92fr)!important;
+    align-items:start;
+    gap:22px!important;
+  }
+  main.wrap>.grid>.card{min-width:0;width:100%;margin:0 0 20px}
+  #admin{grid-column:1/-1!important;width:100%;margin-top:6px}
+  #notifications.wrap{max-width:none!important}
+  #loungePanel{max-width:none!important;width:100%!important}
+}
+@media (min-width:1400px){
+  main.wrap>.grid{grid-template-columns:minmax(0,1.15fr) minmax(420px,.85fr)!important;gap:26px!important}
+  main.wrap>.grid>.card{padding:clamp(22px,1.6vw,30px)}
+}
+@media (max-width:760px){
+  main.wrap,.wrap{width:100%!important;max-width:none!important;margin-inline:0!important}
+  main.wrap>.grid{width:100%;grid-template-columns:minmax(0,1fr)!important}
+  main.wrap>.grid>.card{width:100%;min-width:0}
+}

@@ -129,12 +129,20 @@ async function ensureSeed(db) {
     }
     return;
   }
-  // Ensure the core staff entries exist without overwriting admin-managed active/frozen status.
-  // Existing IDs, sort order, counters, shifts, and request history remain untouched.
-  await db.batch([
-    db.prepare("INSERT INTO employees(name,sort_order,active,frozen) VALUES('إبراهيم',1,1,0) ON CONFLICT(name) DO NOTHING"),
-    db.prepare("INSERT INTO employees(name,sort_order,active,frozen) VALUES('محمد',4,1,0) ON CONFLICT(name) DO NOTHING")
-  ]);
+  // Ensure core staff exist by normalized Arabic name, not raw spelling.
+  // This prevents alef/hamza, ya, tatweel, tashkeel, and spacing variants
+  // from creating a second employee while preserving existing account IDs.
+  const existingRoster=(await db.prepare("SELECT id,name FROM employees").all()).results||[];
+  const ensureCore = async (name, sortOrder) => {
+    const key=targetName(name);
+    if(!existingRoster.some(row=>targetName(row.name)===key)){
+      await db.prepare("INSERT INTO employees(name,sort_order,active,frozen) VALUES(?,?,1,0)")
+        .bind(name,sortOrder).run();
+      existingRoster.push({name});
+    }
+  };
+  await ensureCore("إبراهيم",1);
+  await ensureCore("محمد",4);
   // Tarek is a target-report-only person and must never enter employee login or turn rotation.
   const roster=await db.prepare("SELECT id,name FROM employees").all();
   const targetOnly=(roster.results||[]).filter(row=>targetName(row.name)==="طارق");
@@ -1391,6 +1399,9 @@ async function handleApi(request, env) {
         const name = String(input.name || "").trim().slice(0, 60);
         if (!name) return json({ error: "اكتب اسم الموظف" }, 400);
         if(targetName(name)==="طارق") return json({error:"طارق موجود في التارجت فقط ولا يُضاف كموظف أدوار"},403);
+        const roster=(await env.DB.prepare("SELECT id,name FROM employees").all()).results||[];
+        const duplicate=roster.find(row=>targetName(row.name)===targetName(name));
+        if(duplicate) return json({error:"الاسم موجود بالفعل حتى لو اختلفت الهمزة أو طريقة الكتابة.",duplicateEmployeeId:duplicate.id},409);
         const max = await env.DB.prepare("SELECT COALESCE(MAX(sort_order),-1)+1 AS n FROM employees").first();
         try { await env.DB.prepare("INSERT INTO employees(name,sort_order) VALUES(?,?)").bind(name, max.n).run(); }
         catch { return json({ error: "الاسم موجود بالفعل أو غير صالح" }, 409); }
@@ -1416,6 +1427,12 @@ async function handleApi(request, env) {
         const name = String(input.name || "").trim().slice(0, 60);
         if (!name) return json({ error: "اكتب الاسم الجديد" }, 400);
         if(targetName(name)==="طارق") return json({error:"طارق مخصص للتارجت فقط ولا يمكن إضافته لترتيب الأدوار"},403);
+        const duplicate=await env.DB.prepare("SELECT id FROM employees WHERE id<>?").bind(id).all();
+        const duplicateIds=(duplicate.results||[]).map(row=>row.id);
+        if(duplicateIds.length){
+          const roster=(await env.DB.prepare("SELECT id,name FROM employees WHERE id<>?").bind(id).all()).results||[];
+          if(roster.some(row=>targetName(row.name)===targetName(name))) return json({error:"الاسم مستخدم بالفعل حتى لو اختلفت الهمزة أو طريقة الكتابة."},409);
+        }
         try { await env.DB.prepare("UPDATE employees SET name=? WHERE id=?").bind(name, id).run(); }
         catch { return json({ error: "الاسم مستخدم بالفعل" }, 409); }
       } else if (input.action === "delete") {
