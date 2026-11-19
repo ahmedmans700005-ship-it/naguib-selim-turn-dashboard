@@ -101,5 +101,6 @@ document.addEventListener("click",async e=>{const b=e.target.closest("button");i
 document.addEventListener("click",e=>{if(!openingDeepLink&&e.target.closest('[data-go="lounge"]'))setTimeout(async()=>{ensure();try{await lobby();if(!await processDominoDeepLink())await restoreRoom()}catch{}},100)});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&code)poll()});
 function boot(){ensure();lobby().then(async()=>{if(!await processDominoDeepLink())await restoreRoom()}).catch(()=>{});setInterval(()=>{if(!panel())ensure();if(panel()&&(location.search.includes("dominoInvite=")||location.search.includes("dominoRoom="))&&!deepLinkProcessing)lobby().then(processDominoDeepLink).catch(()=>{});if(panel()&&!panel().closest(".hidden")){lobby().catch(()=>{});poll();updateTurnCountdown();maybeAutoPlayOnTimeout()}},1800)}
-setInterval(()=>{if(voiceStarted&&game?.status==="playing")voicePollSignals(game.players||[])},750);\nif(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
+setInterval(()=>{if(voiceStarted&&game?.status==="playing")voicePollSignals(game.players||[])},750);
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
 })();
