@@ -296,3 +296,9 @@
 #dominoPanel .dom-turn-timer{font-size:clamp(11px,1vw,14px)}
 #dominoPanel .dom-seat.active .dom-seat-timer{background:#9b3b20;color:#fff!important}
 #dominoPanel .dom-audio-btn{border-color:#e2bd6e!important;background:linear-gradient(145deg,#68471f,#a97932)!important;color:#fff4cf!important}
+
+/* Domino room voice chat controls */
+#dominoPanel .dom-game.dom-playing .dom-actions [data-voice-mic],
+#dominoPanel .dom-game.dom-playing .dom-actions [data-voice-mute]{background:linear-gradient(145deg,#164f45,#237b67)!important;border:1px solid #8ed7bd!important;color:#f3fff9!important}
+#dominoPanel .dom-game.dom-playing .dom-actions [data-voice-status]{align-self:center;color:#d8f6e9;font-size:10px;white-space:nowrap;padding:0 4px}
+@media(max-width:760px){#dominoPanel .dom-game.dom-playing .dom-actions [data-voice-status]{display:none}#dominoPanel .dom-game.dom-playing .dom-actions [data-voice-mic],#dominoPanel .dom-game.dom-playing .dom-actions [data-voice-mute]{font-size:8px;min-height:25px;padding:3px 5px!important}}
