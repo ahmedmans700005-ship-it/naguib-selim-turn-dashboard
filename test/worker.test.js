@@ -1329,3 +1329,28 @@ test("domino voice signaling rejects outsiders, invalid types, oversized payload
   assert.equal((await call(path, { method: "POST", body: { toPlayerId: String(roster[0].id), type: "offer", payload: { data: "x".repeat(13000) } }, cookie: admin.cookie })).response.status, 413);
   assert.equal((await call(path, { method: "POST", body: { toPlayerId: "not-in-room", type: "offer", payload: {} }, cookie: admin.cookie })).response.status, 403);
 });
+
+
+test("employees can request entry after midnight and must receive fresh admin approval", async () => {
+  const previousNow = testNow;
+  testNow = RealDate.parse("2026-11-14T22:30:00.000Z"); // 00:30 in Cairo
+  try {
+    const { call, db } = await setup();
+    const employeeId = (await call("/api/state")).data.employees[0].id;
+    const request = await call("/api/employee/request", { method: "POST", body: { employeeId } });
+    assert.equal(request.response.status, 200);
+    assert.equal(request.data.requiresApproval, true);
+    const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+    const pending = (await call("/api/state", { cookie: admin.cookie })).data.pending;
+    assert.equal(pending.length, 1);
+    assert.equal(pending[0].employee_id, employeeId);
+    assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM shifts WHERE resolved_at IS NULL AND received_at IS NULL").get().n, 0);
+    const approved = await call("/api/admin/approve", { method: "POST", body: { requestId: pending[0].id }, cookie: admin.cookie });
+    assert.equal(approved.response.status, 200);
+    const employeeState = await call("/api/state", { cookie: request.cookie });
+    assert.equal(employeeState.data.session.role, "employee");
+    assert.equal(employeeState.data.session.employeeId, employeeId);
+  } finally {
+    testNow = previousNow;
+  }
+});
