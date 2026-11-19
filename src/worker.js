@@ -1182,7 +1182,14 @@ async function handleApi(request, env) {
       return json({ok:true,requiresApproval:true},200,{"set-cookie":setCookie(token)});
     }
     if(access && access.status==="pending"){
-      return json({ok:true,requiresApproval:true});
+      // Repair stale pending access states that have no matching admin-visible request.
+      const pendingRequest=await env.DB.prepare("SELECT id FROM turn_requests WHERE employee_id=? AND status='pending' ORDER BY id DESC LIMIT 1").bind(employeeId).first();
+      if(!pendingRequest){
+        await env.DB.prepare("INSERT INTO turn_requests(employee_id) VALUES(?)").bind(employeeId).run();
+        await pushToRecipient(env.DB,env,"admin",null,"طلب دخول جديد","موظف لديه حالة انتظار موافقة دون طلب ظاهر؛ تم إنشاء الطلب تلقائيًا.","employee-request");
+      }
+      const token=await makeSession({role:"employee",employeeId,dayKey:cairoDay()},env.SESSION_SECRET);
+      return json({ok:true,requiresApproval:true},200,{"set-cookie":setCookie(token)});
     }
     const pendingClient=await env.DB.prepare("SELECT id FROM shifts WHERE COALESCE(assigned_employee_id,employee_id)=? AND received_at IS NOT NULL AND resolved_at IS NULL LIMIT 1").bind(employeeId).first();
     if (pendingClient) return json({error:"لازم تسجل نتيجة العميل الحالي قبل طلب دور جديد"},409);
