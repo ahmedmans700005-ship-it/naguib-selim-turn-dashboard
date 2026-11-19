@@ -88,8 +88,6 @@ async function audit(db, actor, action, details = "") {
     .bind(actor, action, String(details).slice(0, 500)).run();
 }
 
-function withinWorkHours() { const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Cairo",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date()); const hour=Number(parts.find(p=>p.type==="hour").value); return hour>=9; }
-
 function cairoDay() {
   return new Intl.DateTimeFormat("en-CA", {timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 }
@@ -1162,7 +1160,6 @@ async function handleApi(request, env) {
 
   if (request.method === "POST" && path === "/api/employee/request") {
     if(session?.role==="target") return json({error:"حساب طارق مخصص للتارجت والفواتير فقط ولا يمكنه دخول نظام الأدوار."},403);
-    if (!withinWorkHours()) return json({error:"مواعيد العمل من 9 صباحًا حتى 12 منتصف الليل"},403);
     const input = await body(request);
     const employeeId = Number(input.employeeId);
     if (!Number.isSafeInteger(employeeId)) return json({ error: "اختار اسمك من القائمة" }, 400);
