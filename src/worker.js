@@ -1,7 +1,7 @@
 import { handleChatApi } from "./chat.js";
 import { generateVapidKeys } from "@mmmike/web-push/vapid";
 import { sendPushNotification, isPushServiceEndpoint } from "@mmmike/web-push/send";
-const DEFAULT_EMPLOYEES = ["عبدالرحمن", "إبراهيم", "أحمد", "عبدالله", "محمد"];
+const DEFAULT_EMPLOYEES = ["عبدالرحمن", "أحمد", "عبدالله", "محمد"];
 const TAREK_PIN_SALT = "59c632166f9a990524eaca86a1c21866";
 const TAREK_PIN_HASH = "e50f6f6e8e4fb7694a15b282e78e2530f923134069dc689aac661fbf19a73661";
 async function tarekPinDigest(pin) {
@@ -141,7 +141,7 @@ async function ensureSeed(db) {
       existingRoster.push({name});
     }
   };
-  await ensureCore("إبراهيم",1);
+  // إبراهيم (with hamza) was explicitly retired; never auto-create this account again.
   await ensureCore("محمد",4);
   // Tarek is a target-report-only person and must never enter employee login or turn rotation.
   const roster=await db.prepare("SELECT id,name FROM employees").all();
