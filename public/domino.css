@@ -276,3 +276,12 @@
     border:8px solid #b58c4c;border-radius:10px;
   }
 }
+
+/* Keep score strip clear of the top player's seat */
+#dominoPanel .dom-game.dom-playing .dom-score{
+  position:absolute!important;top:62px;right:14px;left:auto;
+  max-width:min(42vw,440px);z-index:4;
+}
+@media(max-width:760px){
+  #dominoPanel .dom-game.dom-playing .dom-score{top:43px;right:6px;max-width:48vw}
+}
