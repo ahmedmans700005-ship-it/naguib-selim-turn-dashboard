@@ -429,6 +429,8 @@ async function ensureDominoTables(db) {
   await db.prepare("CREATE INDEX IF NOT EXISTS idx_domino_rooms_status ON domino_rooms(status,updated_at)").run();
   await db.prepare("CREATE TABLE IF NOT EXISTS domino_invites (id INTEGER PRIMARY KEY AUTOINCREMENT, room_code TEXT NOT NULL, from_player_id TEXT NOT NULL, from_name TEXT NOT NULL, to_player_id TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','accepted','rejected')), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, responded_at TEXT)").run();
   await db.prepare("CREATE INDEX IF NOT EXISTS idx_domino_invites_recipient ON domino_invites(to_player_id,status,created_at)").run();
+  await db.prepare("CREATE TABLE IF NOT EXISTS domino_voice_signals (id INTEGER PRIMARY KEY AUTOINCREMENT, room_code TEXT NOT NULL, from_player_id TEXT NOT NULL, to_player_id TEXT NOT NULL, signal_type TEXT NOT NULL, payload_json TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS idx_domino_voice_inbox ON domino_voice_signals(room_code,to_player_id,id)").run();
   await db.prepare("CREATE TABLE IF NOT EXISTS domino_match_wins (id INTEGER PRIMARY KEY AUTOINCREMENT, match_id TEXT NOT NULL, player_id TEXT NOT NULL, employee_name TEXT NOT NULL, month_key TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(match_id,player_id))").run();
 }
 function dominoCode(){const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let out="";for(let i=0;i<6;i++)out+=chars[Math.floor(Math.random()*chars.length)];return out;}
@@ -558,6 +560,32 @@ async function handleDominoApi(request,env,session,path){
  const actorId=session.role==="employee"?String(session.employeeId):"admin";
  let actorName=session.role==="employee"?(await env.DB.prepare("SELECT name FROM employees WHERE id=?").bind(session.employeeId).first())?.name:"الأدمن";
  if(!actorName)return json({error:"حساب الموظف غير موجود."},404);
+
+ if(path.startsWith("/api/domino/rooms/")&&path.endsWith("/voice")){
+  const code=path.slice("/api/domino/rooms/".length,-"/voice".length);
+  if(code.length!==6)return json({error:"كود الغرفة غير صحيح."},400);
+  const room=await env.DB.prepare("SELECT state_json,status FROM domino_rooms WHERE code=?").bind(code).first();
+  if(!room)return json({error:"الغرفة غير موجودة أو انتهت."},404);
+  const game=JSON.parse(room.state_json);
+  if(!game.players.some(p=>String(p.id)===actorId))return json({error:"الصوت متاح للاعبي الغرفة فقط."},403);
+  if(!["waiting","playing"].includes(room.status))return json({error:"الغرفة غير نشطة."},409);
+  if(request.method==="GET"){
+   const after=Math.max(0,Math.floor(Number(new URL(request.url).searchParams.get("after")||0)));
+   const rows=await env.DB.prepare("SELECT id,from_player_id,signal_type,payload_json FROM domino_voice_signals WHERE room_code=? AND to_player_id=? AND id>? AND created_at>=datetime('now','-2 minutes') ORDER BY id ASC LIMIT 80").bind(code,actorId,after).all();
+   return json({signals:(rows.results||[]).map(x=>({id:x.id,fromPlayerId:x.from_player_id,type:x.signal_type,payload:JSON.parse(x.payload_json)}))});
+  }
+  if(request.method==="POST"){
+   const input=await body(request),toPlayerId=String(input.toPlayerId||""),type=String(input.type||"");
+   if(!game.players.some(p=>String(p.id)===toPlayerId)||toPlayerId===actorId)return json({error:"مستلم إشارة الصوت غير موجود في الغرفة."},403);
+   if(!["offer","answer","candidate","bye"].includes(type))return json({error:"نوع إشارة الصوت غير صحيح."},400);
+   const serialized=JSON.stringify(input.payload??{});
+   if(serialized.length>12000)return json({error:"إشارة الصوت أكبر من المسموح."},413);
+   await env.DB.prepare("INSERT INTO domino_voice_signals(room_code,from_player_id,to_player_id,signal_type,payload_json) VALUES(?,?,?,?,?)").bind(code,actorId,toPlayerId,type,serialized).run();
+   await env.DB.prepare("DELETE FROM domino_voice_signals WHERE created_at<datetime('now','-2 minutes')").run();
+   return json({ok:true});
+  }
+  return json({error:"طريقة طلب الصوت غير مدعومة."},405);
+ }
  if(request.method==="POST"&&path==="/api/domino/reset"){
   if(session.role!=="admin")return json({error:"تصفير اللعبة متاح للأدمن فقط."},403);
   await env.DB.batch([
@@ -1540,7 +1568,7 @@ const SECURITY_HEADERS = {
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "strict-origin-when-cross-origin",
-  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+  "Permissions-Policy": "camera=(), microphone=(self), geolocation=()",
   "Strict-Transport-Security": "max-age=31536000"
 };
 
