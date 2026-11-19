@@ -88,6 +88,7 @@ async function audit(db, actor, action, details = "") {
     .bind(actor, action, String(details).slice(0, 500)).run();
 }
 
+// Employee entry requests remain available overnight; the existing request/approval flow gates access.
 function cairoDay() {
   return new Intl.DateTimeFormat("en-CA", {timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 }
