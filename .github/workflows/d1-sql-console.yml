@@ -43,4 +43,8 @@ jobs:
             echo "SQL input is empty"
             exit 1
           fi
-          npx wrangler d1 execute naguib-selim-turns --remote --command "$SQL"
+          if [ -n "$SQL_INPUT" ]; then
+            npx wrangler d1 execute naguib-selim-turns --remote --command "$SQL"
+          else
+            npx wrangler d1 execute naguib-selim-turns --remote --file=.github/d1-query.sql
+          fi
