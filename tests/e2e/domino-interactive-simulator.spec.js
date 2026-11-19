@@ -41,7 +41,7 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
         return { sender: { replaceTrack: async track => { window.__simulatedMicTrack = !!track; } } };
       }
       createOffer() { window.__simulatedOfferCreated = (window.__simulatedOfferCreated || 0) + 1; return Promise.resolve({ type: 'offer', sdp: 'simulated-offer' }); }
-      setLocalDescription(value) { this.localDescription = value; this.signalingState = 'have-local-offer'; return Promise.resolve(); }
+      setLocalDescription(value) { this.localDescription = { ...value, toJSON() { return { type: this.type, sdp: this.sdp }; } }; this.signalingState = 'have-local-offer'; return Promise.resolve(); }
       close() { this.connectionState = 'closed'; }
     }
     window.RTCPeerConnection = SimulatedPeerConnection;
