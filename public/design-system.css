@@ -1273,3 +1273,59 @@ button.danger{color:#fff!important;background:linear-gradient(135deg,#c85d65,#a9
   .pro-main{padding-inline:9px!important}
   .pro-workspace .card{padding:12px!important}
 }
+
+
+/* MOBILE EMERGENCY OVERRIDE — keep the app full-width and navigation horizontal */
+@media(max-width:900px){
+  html,body{width:100%!important;min-width:0!important;max-width:100%!important;overflow-x:hidden!important}
+  .pro-shell{
+    display:flex!important;flex-direction:column!important;
+    width:100%!important;max-width:100%!important;min-width:0!important;
+    margin:0!important;direction:rtl!important;
+  }
+  .pro-main{
+    display:block!important;order:1!important;
+    width:100%!important;max-width:100%!important;min-width:0!important;
+    box-sizing:border-box!important;padding:14px 12px 24px!important;
+  }
+  .pro-sidebar{
+    display:flex!important;order:2!important;
+    position:sticky!important;top:auto!important;bottom:0!important;
+    width:100%!important;max-width:100%!important;min-width:0!important;
+    height:auto!important;min-height:58px!important;
+    box-sizing:border-box!important;align-self:stretch!important;
+    flex-direction:row!important;flex-wrap:nowrap!important;
+    justify-content:space-around!important;align-items:stretch!important;
+    overflow-x:auto!important;overflow-y:hidden!important;
+    padding:6px 5px!important;gap:3px!important;
+  }
+  .pro-side-title,.pro-sidebar-foot{display:none!important}
+  .pro-sidebar .pro-nav{
+    display:flex!important;flex:1 1 0!important;
+    width:auto!important;min-width:0!important;max-width:none!important;
+    min-height:48px!important;height:auto!important;
+    flex-direction:column!important;flex-wrap:nowrap!important;
+    justify-content:center!important;align-items:center!important;
+    gap:2px!important;padding:5px 2px!important;
+    white-space:normal!important;writing-mode:horizontal-tb!important;
+    text-align:center!important;font-size:10px!important;line-height:1.25!important;
+    overflow-wrap:normal!important;word-break:keep-all!important;
+  }
+  .pro-sidebar .pro-nav .nav-ico{display:block!important;flex:0 0 auto!important;width:auto!important}
+  .pro-workspace{
+    display:flex!important;flex-direction:column!important;
+    width:100%!important;max-width:100%!important;min-width:0!important;
+    gap:12px!important;
+  }
+  .pro-workspace>.grid{display:flex!important;flex-direction:column!important;width:100%!important;min-width:0!important;gap:12px!important}
+  .pro-workspace>.grid>.card,.pro-workspace>.card,
+  .pro-workspace>#employeesCard,.pro-workspace>.pro-activity,
+  .pro-workspace>#admin,.pro-main>#loungePanel,
+  .pro-main>#invoicePanel,.pro-main>#targetOnlyPanel{
+    display:block;order:initial!important;
+    width:100%!important;max-width:100%!important;min-width:0!important;
+    box-sizing:border-box!important;grid-column:auto!important;grid-row:auto!important;
+  }
+  .pro-workspace .card{overflow:visible!important}
+  .pro-workspace button{max-width:100%!important;white-space:normal!important}
+}
