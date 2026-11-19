@@ -1170,3 +1170,106 @@ button.danger{color:#fff!important;background:linear-gradient(135deg,#c85d65,#a9
   .pro-main{padding-inline:clamp(36px,2.8vw,64px)!important}
   .pro-workspace{grid-template-columns:minmax(0,1.12fr) minmax(420px,.88fr)!important}
 }
+
+
+/* FINAL LAYOUT REPAIR — explicit dashboard grid; prevent squeezed/overlapping content */
+.pro-shell{
+  display:grid!important;
+  grid-template-columns:clamp(220px,18vw,276px) minmax(0,1fr)!important;
+  width:100%!important;max-width:none!important;margin:0!important;
+  align-items:stretch!important;
+}
+.pro-sidebar{min-width:0;position:relative}
+.pro-main{
+  width:100%!important;max-width:none!important;min-width:0!important;
+  padding:clamp(20px,2.2vw,38px) clamp(18px,2.5vw,44px) 52px!important;
+}
+.pro-welcome,.pro-stats,.pro-workspace{width:100%;max-width:none;min-width:0}
+.pro-workspace{
+  display:grid!important;
+  grid-template-columns:repeat(12,minmax(0,1fr))!important;
+  align-items:start!important;
+  gap:20px!important;
+}
+.pro-workspace>.grid{display:contents!important;width:auto!important;min-width:0}
+.pro-workspace>#employeeCard{
+  grid-column:span 7!important;grid-row:1!important;
+  width:100%!important;min-width:0!important;
+}
+.pro-workspace>#currentCard{
+  grid-column:span 5!important;grid-row:1!important;
+  width:100%!important;min-width:0!important;
+}
+.pro-workspace>#employeesCard{
+  grid-column:1/-1!important;grid-row:2!important;
+  width:100%!important;min-width:0!important;
+}
+.pro-workspace>.pro-activity{
+  grid-column:1/-1!important;grid-row:3!important;
+  width:100%!important;min-width:0!important;
+}
+.pro-workspace>#admin{
+  grid-column:1/-1!important;grid-row:4!important;
+  width:100%!important;min-width:0!important;
+}
+.pro-workspace .card{
+  min-width:0!important;max-width:100%;
+  overflow:visible!important;
+}
+.pro-workspace h2,.pro-workspace h3,.pro-workspace p,
+.pro-workspace label,.pro-workspace small,.pro-workspace b,
+.pro-workspace span,.pro-workspace strong{
+  min-width:0;overflow-wrap:anywhere;word-break:normal;
+}
+.pro-workspace .field,.pro-workspace .stack,
+.pro-workspace #employeeLoginControls,.pro-workspace #tarekLoginControls,
+.pro-workspace #employeeProfile,.pro-workspace #employeeTargetsPanel,
+.pro-workspace #currentAdmin,.pro-workspace #employeeTurnActions{
+  min-width:0;max-width:100%;
+}
+.pro-workspace input,.pro-workspace select,.pro-workspace textarea{
+  width:100%;max-width:100%;min-width:0;
+}
+.pro-workspace button{max-width:100%;white-space:normal;line-height:1.45}
+.pro-workspace #employees .row{
+  min-width:0;max-width:100%;align-items:center;gap:10px;
+  flex-wrap:wrap;overflow-wrap:anywhere;
+}
+.pro-workspace #employees .row>*{min-width:0;max-width:100%}
+.pro-workspace #employees .row button{flex:0 0 auto}
+.pro-stats{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+.pro-stat{min-width:0;overflow-wrap:anywhere}
+@media(min-width:1500px){
+  .pro-main{padding-inline:clamp(34px,3vw,58px)!important}
+  .pro-workspace{gap:24px!important}
+}
+@media(min-width:761px) and (max-width:1120px){
+  .pro-shell{grid-template-columns:190px minmax(0,1fr)!important}
+  .pro-main{padding:20px!important}
+  .pro-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .pro-workspace{grid-template-columns:minmax(0,1fr)!important;gap:14px!important}
+  .pro-workspace>#employeeCard,.pro-workspace>#currentCard,
+  .pro-workspace>#employeesCard,.pro-workspace>.pro-activity,
+  .pro-workspace>#admin{
+    grid-column:1/-1!important;grid-row:auto!important;
+  }
+}
+@media(max-width:760px){
+  .pro-shell{display:flex!important;flex-direction:column!important;width:100%!important}
+  .pro-main{width:100%!important;padding:15px 12px 26px!important}
+  .pro-workspace{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:13px!important}
+  .pro-workspace>.grid{display:contents!important}
+  .pro-workspace>#employeeCard,.pro-workspace>#currentCard,
+  .pro-workspace>#employeesCard,.pro-workspace>.pro-activity,
+  .pro-workspace>#admin{
+    grid-column:1!important;grid-row:auto!important;width:100%!important;
+  }
+  .pro-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .pro-workspace .card{padding:15px!important}
+  .pro-workspace #employees .row{align-items:flex-start}
+}
+@media(max-width:380px){
+  .pro-stats{grid-template-columns:minmax(0,1fr)!important}
+  .pro-main{padding-inline:9px!important}
+  .pro-workspace .card{padding:12px!important}
+}
