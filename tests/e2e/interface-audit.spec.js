@@ -1,0 +1,49 @@
+import { test, expect } from '@playwright/test';
+
+test('production dashboard loads its core scripts and styles', async ({ page, request }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const response = await page.goto('/', { waitUntil: 'networkidle' });
+  expect(response).not.toBeNull();
+  expect(response.status()).toBeLessThan(400);
+
+  for (const asset of ['/domino.js', '/domino.css']) {
+    const result = await request.get(new URL(asset, page.url()).toString());
+    expect(result.status(), asset + ' should load').toBeLessThan(400);
+  }
+  expect(errors, 'No uncaught browser exceptions during initial render').toEqual([]);
+});
+
+test('dashboard controls have unique IDs and actionable names', async ({ page }) => {
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  const audit = await page.evaluate(() => {
+    const ids = [...document.querySelectorAll('[id]')].map(el => el.id);
+    const duplicates = [...new Set(ids.filter((id, index) => ids.indexOf(id) !== index))];
+    const controls = [...document.querySelectorAll('button, input, select, textarea')];
+    const unnamed = controls
+      .filter(el => !el.disabled && !el.hidden && el.getAttribute('aria-hidden') !== 'true')
+      .filter(el => {
+        const label = el.getAttribute('aria-label') || el.getAttribute('title') ||
+          el.innerText || el.labels?.[0]?.innerText || el.getAttribute('placeholder');
+        return !String(label || '').trim();
+      })
+      .map(el => ({ tag: el.tagName, id: el.id, type: el.getAttribute('type') }));
+    return { duplicates, unnamed, controlCount: controls.length };
+  });
+  expect(audit.duplicates, 'Element IDs must be unique').toEqual([]);
+  expect(audit.unnamed, 'Visible active controls should have an accessible name').toEqual([]);
+  expect(audit.controlCount).toBeGreaterThan(20);
+});
+
+test('domino assets expose a rendered lobby container and responsive styles', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  const css = await page.request.get(new URL('/domino.css', page.url()).toString());
+  expect(css.ok()).toBeTruthy();
+  const cssText = await css.text();
+  expect(cssText).toContain('@media(max-width:650px)');
+  expect(cssText).toContain('.dom-tile');
+  const script = await page.request.get(new URL('/domino.js', page.url()).toString());
+  expect(script.ok()).toBeTruthy();
+  expect(await script.text()).toContain('/api/domino/lobby');
+});
