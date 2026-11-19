@@ -1,1 +1,1 @@
-SELECT id, name, sort_order, turns, active, frozen FROM employees ORDER BY sort_order, id;
+SELECT name, sql FROM sqlite_master WHERE type='table' AND name IN ('employees','turn_requests','employee_access_state','employee_day_sessions','shifts','notifications','push_config','push_subscriptions','audit_log','active_day','employee_turn_counter_overrides') ORDER BY name;
