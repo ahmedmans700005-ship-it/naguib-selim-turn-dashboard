@@ -34,11 +34,11 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
 
   await page.addInitScript(() => {
     class SimulatedPeerConnection {
-      constructor() { this.connectionState = 'new'; this.signalingState = 'stable'; this.localDescription = null; this.remoteDescription = null; }
+      constructor() { window.__simulatedPeerCreated = (window.__simulatedPeerCreated || 0) + 1; this.connectionState = 'new'; this.signalingState = 'stable'; this.localDescription = null; this.remoteDescription = null; }
       addTransceiver() {
         return { sender: { replaceTrack: async track => { window.__simulatedMicTrack = !!track; } } };
       }
-      createOffer() { return Promise.resolve({ type: 'offer', sdp: 'simulated-offer' }); }
+      createOffer() { window.__simulatedOfferCreated = (window.__simulatedOfferCreated || 0) + 1; return Promise.resolve({ type: 'offer', sdp: 'simulated-offer' }); }
       setLocalDescription(value) { this.localDescription = value; this.signalingState = 'have-local-offer'; return Promise.resolve(); }
       close() { this.connectionState = 'closed'; }
     }
@@ -93,7 +93,7 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
   await expect(page.locator('[data-voice-mute]')).toBeVisible();
 
   // The fake peer connection and fake microphone keep this test fully simulated.
-  await expect.poll(() => voiceSignals.some(signal => signal.type === 'offer')).toBeTruthy();
+  await expect.poll(() => voiceSignals.some(signal => signal.type === 'offer'), { message: () => JSON.stringify({ apiCalls, voiceSignals }) }).toBeTruthy();
   await page.locator('[data-voice-mute]').click();
   await expect(page.locator('[data-voice-mute]')).toContainText('كتم صوت اللاعبين');
   await page.locator('[data-voice-mic]').click();
