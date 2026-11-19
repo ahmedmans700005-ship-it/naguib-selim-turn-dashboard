@@ -43,6 +43,20 @@ test('dashboard controls have unique IDs and report the visible control inventor
   });
 });
 
+test('all dashboard buttons in the initial document have accessible names', async ({ page }) => {
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  const audit = await page.locator('button').evaluateAll(buttons => ({
+    count: buttons.length,
+    unnamed: buttons.filter(button => {
+      const name = button.getAttribute('aria-label') || button.getAttribute('title') ||
+        button.innerText || button.textContent;
+      return !String(name || '').replace(/\\s+/g, ' ').trim();
+    }).map(button => ({ id: button.id, type: button.type, html: button.outerHTML.slice(0, 180) }))
+  }));
+  expect(audit.count).toBeGreaterThan(30);
+  expect(audit.unnamed, 'Buttons should expose a readable label or accessible name').toEqual([]);
+});
+
 test('domino assets expose a rendered lobby container and responsive styles', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
