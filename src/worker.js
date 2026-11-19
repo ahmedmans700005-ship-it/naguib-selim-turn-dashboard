@@ -741,12 +741,7 @@ async function handleDominoApi(request,env,session,path){
    let player,actingPlayerId=actorId,input;
    if(timedOut){
     if(!game.players.some(p=>p.id===actorId))return json({error:"أنت مش لاعب في الغرفة."},403);
-    if(!game.turnStartedAt){
-     game.turnStartedAt=Date.now();
-     const initialized=await env.DB.prepare("UPDATE domino_rooms SET state_json=?,version=version+1,updated_at=CURRENT_TIMESTAMP WHERE code=? AND version=? AND status='playing'").bind(JSON.stringify(game),code,row.version).run();
-     if(!initialized.meta?.changes)return json({error:"سبقك لاعب بحركة؛ حدّث اللعبة."},409);
-     return json({state:dominoView(game,actorId),version:row.version+1});
-    }
+    if(!game.turnStartedAt)game.turnStartedAt=Date.now()-20000;
     if(Date.now()-Number(game.turnStartedAt)<20000)return json({error:"لسه وقت الدور ما انتهيش."},409);
     player=game.players[game.turn];if(!player)return json({error:"الدور الحالي غير معروف."},409);
     actingPlayerId=player.id;actorName=player.name;
