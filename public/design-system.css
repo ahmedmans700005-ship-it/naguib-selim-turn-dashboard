@@ -502,3 +502,111 @@ select:focus,input:focus,textarea:focus{outline:3px solid #087e6322;border-color
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
 }
+
+
+/* PALETTE REFINEMENT — midnight navy / porcelain / soft champagne.
+   CSS-only color pass; keeps the existing layout and all interaction contracts. */
+:root{
+  --ink:#1d293b;--ink-2:#35445b;--muted:#778397;--paper:#f3f5f9;--surface:#fff;
+  --line:#e2e7ef;--accent:#496da9;--accent-dark:#304f83;--accent-soft:#edf2fa;
+  --gold:#b99a63;--danger:#c6535d;--shadow:0 12px 34px rgba(26,42,68,.075);
+}
+html{background:#f3f5f9}
+body{
+ color:#1d293b;
+ background:radial-gradient(ellipse at 8% 0%,rgba(73,109,169,.075),transparent 35%),
+ linear-gradient(180deg,#f8f9fc 0%,#f0f3f8 100%);
+}
+header{
+ color:#f7f9fd;background:linear-gradient(110deg,#17243b,#243653 72%,#2c405f);
+ border-bottom:1px solid #ffffff18;box-shadow:0 8px 28px rgba(19,34,57,.15);
+}
+header>div:before{
+ background:linear-gradient(145deg,#718bb8,#405f91);
+ color:#fff;box-shadow:inset 0 1px rgba(255,255,255,.3),0 5px 14px #0003;
+}
+header h1{color:#fff} header p{color:#c1ccdc}
+header #adminToggle{background:#f5f7fb;color:#253956;border-color:#dce3ef}
+#notice{box-shadow:0 6px 18px #17243b1a}
+.card{border-color:#e2e7ef;box-shadow:var(--shadow)}
+.grid>.card:before{background:linear-gradient(90deg,#496da9,#aab9d2 72%,transparent)}
+h2{color:#263c5d} h3{color:#344c70}
+.big,#current{color:#304f83}
+.row{border-bottom-color:#edf0f5}
+.status{background:#f0f4fa;border-color:#dfe6f1;color:#465b7a}
+button,select,input,textarea{color:#263a58;border-color:#d9e1ed;background:#fff}
+button{
+ border-color:#496da9;color:#fff;
+ background:linear-gradient(135deg,#587bb5,#3d6098);
+ box-shadow:0 4px 10px rgba(57,86,137,.15);
+}
+button:not(:disabled):hover{box-shadow:0 7px 16px rgba(57,86,137,.2)}
+button.secondary{color:#3c5d91;background:#edf2fa;border-color:#dbe4f2}
+button.secondary:hover{background:#e4ebf7}
+button.danger{color:#fff;background:linear-gradient(135deg,#d2646b,#b84654);border-color:#c6535d}
+select:focus,input:focus,textarea:focus{outline:3px solid #496da922;border-color:#7894c0}
+:focus-visible{outline:3px solid #6688bd77;outline-offset:2px}
+.field label{color:#586982}
+#employeeProfile{background:#f2f5fa;border-color:#e0e7f1}
+.profile-avatar{box-shadow:0 0 0 3px #e1e8f3}
+#employeeLoginControls{background:#f7f8fb;border-color:#e8ecf3}
+#tarekLoginControls{background:#faf7f0;border-color:#eee5d4}
+#clientWaiting{background:#eef3fa;border-color:#dce5f2}
+#mans{border-color:#eadfc8!important;background:linear-gradient(135deg,#fffaf1,#f8f2e8)!important}
+#onlineRoster{border-color:#dfe6f0;background:#f7f9fc}
+#employees .row{border-color:#e9edf3;background:#fff}
+#employees .row:nth-child(odd){background:#f8f9fc}
+#employees .row:hover{border-color:#cbd7e9;background:#f2f5fa}
+#employees .row:last-child{border-bottom-color:#e9edf3}
+#admin{border-color:#dfe5ef;border-top-color:#496da9;background:#fbfcfe}
+#admin h2{border-top-color:#e8edf4}
+#pending .row,#approvalPending .row,#employeeAdmin .row{border-bottom-color:#e9edf3}
+.target-employee-panel{border-color:#dfe6f0;background:linear-gradient(145deg,#f8faff,#eef3fa)}
+.target-panel-heading h2,.target-panel-heading h3{color:#344d73}
+.target-live{color:#3f639b;background:#edf2fa;border-color:#dbe5f3}
+.target-metric,.target-progress{border-color:#e2e8f1;box-shadow:0 3px 12px #1d2d4608}
+.target-metric-total{color:#385d96}
+.target-daily{background:linear-gradient(135deg,#263d61,#496da9)}
+.target-admin-panel{border-color:#dfe5ef;background:#fff}
+.target-table-wrap{border-color:#e3e9f1}
+.target-table th{background:#edf2fa;color:#3d567d}
+.target-table tbody tr:nth-child(even){background:#f8f9fc}
+#notifications .card{border-top-color:#496da9}
+#loungePanel{border-color:#e2e7ef;border-top-color:#8a78b8;background:#fff}
+#loungePanel .lounge-tabs button.active{background:linear-gradient(110deg,#66558f,#8a78b8)}
+#loungePanel .lounge-frame{border-color:#e2e7ef}
+#loungePanel .lounge-genie{background:linear-gradient(110deg,#f5f2fb,#fff9ef);border-color:#e9e1f3}
+/* Domino table: midnight-blue felt with porcelain tiles and champagne trim. */
+#dominoPanel{
+ color:#f0f4fb;border-color:#526b91;
+ background:radial-gradient(ellipse at 50% 0%,rgba(105,137,184,.26),transparent 48%),
+ linear-gradient(145deg,#1d3454,#142741 75%,#101f35);
+ box-shadow:0 20px 48px rgba(17,34,59,.23);
+}
+#dominoPanel .dom-head{border-bottom-color:#ffffff20}
+#dominoPanel .dom-head h2,#dominoPanel .dom-gamehead h2{color:#f5f7fc}
+#dominoPanel .dom-head p,#dominoPanel .dom-head small{color:#c0ccdd}
+#dominoPanel .dom-card{background:#243d60;border-color:#50698e}
+#dominoPanel .dom-card h3{color:#f2f5fb}
+#dominoPanel .dom-card label,#dominoPanel .dom-invitebar label{color:#cbd5e4}
+#dominoPanel .dom-invitebar{background:#213958;border-color:#50698e}
+#dominoPanel .dom-invitebar select,#dominoPanel .dom-card select,#dominoPanel .dom-join input{background:#172d4a;color:#f3f6fc;border-color:#61799b}
+#dominoPanel .dom-options button,#dominoPanel .dom-room button,#dominoPanel .dom-game button,#dominoPanel .dom-actions button{background:#304c72;color:#eef3fb;border-color:#637b9e}
+#dominoPanel .dom-options button.on{background:#d5bd8b;color:#273750;border-color:#ead7ad}
+#dominoPanel .dom-primary{background:linear-gradient(135deg,#dfc995,#b99a63)!important;color:#293851!important;border:1px solid #ead9b7!important}
+#dominoPanel .dom-room,#dominoPanel .dom-rank,#dominoPanel .dom-hand,#dominoPanel .dom-rules{background:#1b3352;border-color:#50698e}
+#dominoPanel .dom-seat{background:#2b466a;border-color:#637b9e}
+#dominoPanel .dom-seat b{color:#f5f7fc}
+#dominoPanel .dom-seat.active{background:#65583e;border-color:#e1c78d;box-shadow:0 0 0 3px #e1c78d28}
+#dominoPanel .dom-board,#dominoPanel .dom-seats{
+ background:radial-gradient(ellipse at center,#315d8b,#23466f 72%,#1a3557);
+ border-color:#b99a63;box-shadow:inset 0 0 0 2px #cdb27e,inset 0 0 30px #09182aaa,0 8px 20px #0004;
+}
+#dominoPanel .dom-tile{background:linear-gradient(145deg,#fffef9,#e9e2d2)!important;color:#1d293b!important;border-color:#c9c1b0!important}
+#dominoPanel .dom-turn{background:#3a5579;border-color:#8498b7;color:#f7e7c3!important}
+#dominoPanel .dom-score{background:#203a5d;border-color:#5c769a}
+#dominoPanel .dom-gamehead{background:#243d60;border-color:#50698e}
+#dominoPanel .dom-stock-count{background:#172d4a;border-color:#61799b;color:#edf2fa}
+@media(max-width:600px){
+ .pro-sidebar{background:linear-gradient(90deg,#1b2d49,#263c5e)}
+}
