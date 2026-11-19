@@ -6,6 +6,7 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
   const apiCalls = [];
   const voiceSignals = [];
   const gameActions = [];
+  const browserErrors = [];
   const state = {
     session: { role: 'employee', employeeId: 1 },
     employeeProfile: { id: 1, name: 'Ahmed Simulator', turns: 0, active: true, frozen: false },
@@ -32,6 +33,7 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
     board: [], matchScores: { 1: 0, 2: 0 }, lastMove: null
   };
 
+  page.on('pageerror', error => browserErrors.push(error.message));
   await page.addInitScript(() => {
     class SimulatedPeerConnection {
       constructor() { window.__simulatedPeerCreated = (window.__simulatedPeerCreated || 0) + 1; this.connectionState = 'new'; this.signalingState = 'stable'; this.localDescription = null; this.remoteDescription = null; }
@@ -93,7 +95,10 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
   await expect(page.locator('[data-voice-mute]')).toBeVisible();
 
   // The fake peer connection and fake microphone keep this test fully simulated.
-  await expect.poll(() => voiceSignals.some(signal => signal.type === 'offer'), { message: () => JSON.stringify({ apiCalls, voiceSignals }) }).toBeTruthy();
+  console.log('SIM DEBUG ' + JSON.stringify({ apiCalls, voiceSignals, peerCreated: await page.evaluate(() => window.__simulatedPeerCreated || 0), offerCreated: await page.evaluate(() => window.__simulatedOfferCreated || 0), browserErrors }));
+  await expect.poll(() => page.evaluate(() => window.__simulatedPeerCreated || 0)).toBe(1);
+  await expect.poll(() => page.evaluate(() => window.__simulatedOfferCreated || 0)).toBe(1);
+  await expect.poll(() => voiceSignals.some(signal => signal.type === 'offer')).toBeTruthy();
   await page.locator('[data-voice-mute]').click();
   await expect(page.locator('[data-voice-mute]')).toContainText('كتم صوت اللاعبين');
   await page.locator('[data-voice-mic]').click();
