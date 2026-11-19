@@ -1136,3 +1136,37 @@ button.danger{color:#fff!important;background:linear-gradient(135deg,#c85d65,#a9
   main.wrap>.grid{width:100%;grid-template-columns:minmax(0,1fr)!important}
   main.wrap>.grid>.card{width:100%;min-width:0}
 }
+
+
+/* ACTUAL APP SHELL WIDTH FIX — setupProLayout() moves the dashboard into .pro-shell.
+   Fill the available viewport instead of leaving the workspace as a centered narrow column. */
+@media (min-width:761px){
+  .pro-shell{
+    width:100%!important;
+    max-width:none!important;
+    margin:0!important;
+    grid-template-columns:clamp(220px,17vw,270px) minmax(0,1fr)!important;
+  }
+  .pro-main{
+    width:100%!important;
+    max-width:none!important;
+    min-width:0!important;
+    padding-inline:clamp(22px,2.4vw,48px)!important;
+  }
+  .pro-workspace{
+    width:100%!important;
+    max-width:none!important;
+    min-width:0!important;
+    grid-template-columns:minmax(0,1.08fr) minmax(360px,.92fr)!important;
+    gap:clamp(16px,1.5vw,26px)!important;
+  }
+  .pro-workspace>.grid{width:100%;min-width:0;}
+  .pro-workspace>.grid>.card,
+  .pro-workspace>#employeesCard,
+  .pro-workspace>.pro-activity,
+  .pro-workspace>#admin{min-width:0;width:100%;}
+}
+@media (min-width:1600px){
+  .pro-main{padding-inline:clamp(36px,2.8vw,64px)!important}
+  .pro-workspace{grid-template-columns:minmax(0,1.12fr) minmax(420px,.88fr)!important}
+}
