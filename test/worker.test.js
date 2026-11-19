@@ -725,7 +725,7 @@ test("admin freeze and disable states persist across repeated dashboard refreshe
   assert.equal(adminLogin.response.status, 200);
 
   const initial = await call("/api/state", { cookie: adminLogin.cookie });
-  const employee = initial.data.employees.find(row => row.name === "إبراهيم");
+  const employee = initial.data.employees.find(row => row.name === "أحمد");
   assert.ok(employee, "core employee should exist");
 
   const freeze = await call("/api/admin/employee", {
@@ -784,7 +784,7 @@ test("freeze endpoint requires an explicit desired state and target data fails c
   assert.equal(adminLogin.response.status, 200);
 
   const state = await call("/api/state", { cookie: adminLogin.cookie });
-  const employee = state.data.employees.find(row => row.name === "إبراهيم");
+  const employee = state.data.employees.find(row => row.name === "أحمد");
   const invalidFreeze = await call("/api/admin/employee", {
     method: "POST",
     body: { action: "freeze", id: employee.id },
