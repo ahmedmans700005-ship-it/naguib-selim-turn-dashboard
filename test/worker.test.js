@@ -1276,3 +1276,56 @@ test("domino timeout honors the mandatory opening tile and never invents an ille
   assert.equal(timed.data.state.board[0].tile.id, "6-6");
   assert.equal(timed.data.state.hands[current.id].some(tile => tile.id === "1-1"), true);
 });
+
+
+test("domino voice signaling relays offers and answers only between room members", async () => {
+  const { call, db } = await setup();
+  const employeeId = (await call("/api/state")).data.employees[0].id;
+  const employee = await call("/api/employee/request", { method: "POST", body: { employeeId } });
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const pending = (await call("/api/state", { cookie: admin.cookie })).data.pending.find(x => x.employee_id === employeeId);
+  await call("/api/admin/approve", { method: "POST", body: { requestId: pending.id }, cookie: admin.cookie });
+  const room = await call("/api/domino/rooms", { method: "POST", body: { playerCount: 2, mode: "individual" }, cookie: admin.cookie });
+  assert.equal(room.response.status, 200);
+  const joined = await call("/api/domino/rooms/" + room.data.code + "/join", { method: "POST", body: {}, cookie: employee.cookie });
+  assert.equal(joined.response.status, 200);
+
+  const offer = await call("/api/domino/rooms/" + room.data.code + "/voice", {
+    method: "POST", body: { toPlayerId: String(employeeId), type: "offer", payload: { sdp: "test-offer" } }, cookie: admin.cookie
+  });
+  assert.equal(offer.response.status, 200);
+  const inbox = await call("/api/domino/rooms/" + room.data.code + "/voice?after=0", { cookie: employee.cookie });
+  assert.equal(inbox.response.status, 200);
+  assert.equal(inbox.data.signals.length, 1);
+  assert.equal(inbox.data.signals[0].fromPlayerId, "admin");
+  assert.equal(inbox.data.signals[0].type, "offer");
+  assert.deepEqual(inbox.data.signals[0].payload, { sdp: "test-offer" });
+
+  const answer = await call("/api/domino/rooms/" + room.data.code + "/voice", {
+    method: "POST", body: { toPlayerId: "admin", type: "answer", payload: { sdp: "test-answer" } }, cookie: employee.cookie
+  });
+  assert.equal(answer.response.status, 200);
+  const adminInbox = await call("/api/domino/rooms/" + room.data.code + "/voice?after=0", { cookie: admin.cookie });
+  assert.equal(adminInbox.data.signals.length, 1);
+  assert.equal(adminInbox.data.signals[0].type, "answer");
+  assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM domino_voice_signals WHERE room_code=?").get(room.data.code).n, 2);
+});
+
+test("domino voice signaling rejects outsiders, invalid types, oversized payloads, and missing sessions", async () => {
+  const { call } = await setup();
+  const roster = (await call("/api/state")).data.employees;
+  const employee = await call("/api/employee/request", { method: "POST", body: { employeeId: roster[0].id } });
+  const outsider = await call("/api/employee/request", { method: "POST", body: { employeeId: roster[1].id } });
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const pending = (await call("/api/state", { cookie: admin.cookie })).data.pending;
+  for (const request of pending) await call("/api/admin/approve", { method: "POST", body: { requestId: request.id }, cookie: admin.cookie });
+  const room = await call("/api/domino/rooms", { method: "POST", body: { playerCount: 2, mode: "individual" }, cookie: admin.cookie });
+  await call("/api/domino/rooms/" + room.data.code + "/join", { method: "POST", body: {}, cookie: employee.cookie });
+  const path = "/api/domino/rooms/" + room.data.code + "/voice";
+
+  assert.equal((await call(path)).response.status, 401);
+  assert.equal((await call(path, { method: "POST", body: { toPlayerId: "admin", type: "offer" }, cookie: outsider.cookie })).response.status, 403);
+  assert.equal((await call(path, { method: "POST", body: { toPlayerId: String(roster[0].id), type: "bogus" }, cookie: admin.cookie })).response.status, 400);
+  assert.equal((await call(path, { method: "POST", body: { toPlayerId: String(roster[0].id), type: "offer", payload: { data: "x".repeat(13000) } }, cookie: admin.cookie })).response.status, 413);
+  assert.equal((await call(path, { method: "POST", body: { toPlayerId: "not-in-room", type: "offer", payload: {} }, cookie: admin.cookie })).response.status, 403);
+});
