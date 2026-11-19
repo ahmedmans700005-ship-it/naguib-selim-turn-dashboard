@@ -159,3 +159,129 @@
 #dominoPanel .dom-win{background:linear-gradient(145deg,#f7e2a2,#d5b56e)!important;color:#493315!important;border:2px solid #fff0b6!important}
 @media(min-width:761px){#dominoPanel .dom-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}#dominoPanel .dom-hand{gap:13px!important;padding:18px!important}}
 @media(max-width:760px){#dominoPanel{border-width:6px!important;padding:10px!important}#dominoPanel .dom-seats{min-height:145px!important;padding:8px!important;border-width:6px!important}#dominoPanel .dom-board{border-width:6px!important;padding:12px 8px!important}#dominoPanel .dom-hand .dom-tile{width:43px!important;min-width:43px!important;height:78px!important}#dominoPanel .dom-hand .dom-half{width:33px!important;height:33px!important}#dominoPanel .dom-hand .dom-half i{width:5px!important;height:5px!important}}
+
+
+/* Domino Cafe table mode: full-screen match surface, scoped to domino only */
+#dominoPanel .dom-game.dom-playing{
+  position:fixed!important;inset:0!important;z-index:99999!important;
+  width:100vw!important;height:100vh!important;height:100dvh!important;
+  max-width:none!important;max-height:none!important;margin:0!important;
+  padding:clamp(10px,1.5vw,22px)!important;overflow:hidden!important;
+  border:10px solid #56351f!important;border-radius:0!important;
+  background:
+    radial-gradient(ellipse at 50% 44%,#25a985 0%,#13866f 38%,#08634f 72%,#064638 100%)!important;
+  box-shadow:inset 0 0 0 3px #d9b978,inset 0 0 90px #003d2d!important;
+  color:#fff!important;display:grid!important;
+  grid-template-columns:minmax(76px,12vw) minmax(0,1fr) minmax(76px,12vw)!important;
+  grid-template-rows:auto auto minmax(0,1fr) auto auto!important;
+  gap:clamp(5px,1vh,12px)!important;isolation:isolate;
+}
+#dominoPanel .dom-game.dom-playing .dom-gamehead{
+  grid-column:1/4;grid-row:1;display:flex;align-items:center;justify-content:space-between;
+  margin:0;padding:4px 12px;background:#064b43d9!important;border:1px solid #d3b16b!important;
+  border-radius:13px;min-height:48px;
+}
+#dominoPanel .dom-game.dom-playing .dom-gamehead h2{font-size:clamp(16px,2vw,25px);margin:0;color:#fff4d2}
+#dominoPanel .dom-game.dom-playing .dom-gamehead small{color:#ffe5a6}
+#dominoPanel .dom-game.dom-playing .dom-seats{display:contents!important}
+#dominoPanel .dom-game.dom-playing .dom-seat{
+  position:relative;z-index:2;min-width:0;max-width:190px;padding:6px 9px!important;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  border:2px solid #c6a15d!important;border-radius:12px!important;
+  background:linear-gradient(145deg,#fff0cb,#dfc38b)!important;color:#493315!important;
+  box-shadow:0 4px 12px #00392d88!important;text-align:center;
+}
+#dominoPanel .dom-game.dom-playing .dom-seat b{font-size:clamp(11px,1.2vw,15px);color:#493315}
+#dominoPanel .dom-game.dom-playing .dom-seat small{font-size:clamp(9px,1vw,12px);color:#765a32}
+#dominoPanel .dom-game.dom-playing .dom-seat .dom-stone-count{padding:2px 6px;background:#08634f!important;color:#fff0c5!important}
+#dominoPanel .dom-game.dom-playing .dom-seat.active{border:3px solid #ffdf78!important;background:linear-gradient(145deg,#fff4c9,#e9c96d)!important;box-shadow:0 0 0 3px #ffdf7855,0 0 22px #ffdf78!important}
+#dominoPanel .dom-game.dom-playing .dom-seat[data-position="top"]{grid-column:2;grid-row:2;justify-self:center;align-self:center}
+#dominoPanel .dom-game.dom-playing .dom-seat[data-position="left"]{grid-column:1;grid-row:3;justify-self:stretch;align-self:center}
+#dominoPanel .dom-game.dom-playing .dom-seat[data-position="right"]{grid-column:3;grid-row:3;justify-self:stretch;align-self:center}
+#dominoPanel .dom-game.dom-playing .dom-seat[data-position="bottom"]{grid-column:2;grid-row:4;justify-self:center;align-self:start}
+#dominoPanel .dom-game.dom-playing .dom-board{
+  grid-column:2;grid-row:3;align-self:center;justify-self:stretch;width:100%;min-width:0;
+  min-height:clamp(100px,23vh,190px)!important;max-height:30vh;
+  display:flex;flex-wrap:nowrap;justify-content:flex-start;align-items:center;
+  overflow-x:auto;overflow-y:hidden;padding:clamp(10px,2vh,22px)!important;
+  background:radial-gradient(ellipse at center,#23a47d,#087052 72%,#064b3d)!important;
+  border:9px solid #68462a!important;border-radius:17px!important;
+  box-shadow:inset 0 0 0 2px #d7b77a,inset 0 0 35px #003b2e,0 10px 24px #002d2866!important;
+}
+#dominoPanel .dom-game.dom-playing .dom-board .dom-tile{width:clamp(52px,5vw,72px);height:clamp(28px,3vw,38px);min-width:clamp(52px,5vw,72px)}
+#dominoPanel .dom-game.dom-playing .dom-score{
+  grid-column:1/4;grid-row:2;justify-self:center;align-self:start;
+  padding:4px 14px;margin:0;background:#034d40c9!important;border:1px solid #c8a15c!important;
+  border-radius:20px;font-size:clamp(10px,1vw,13px);line-height:1.4;
+}
+#dominoPanel .dom-game.dom-playing .dom-turn{
+  grid-column:2;grid-row:3;align-self:end;justify-self:center;z-index:3;
+  margin:0 0 5px;padding:5px 14px;background:#064c40e8!important;
+  border:1px solid #e0bd70!important;border-radius:18px;font-size:clamp(12px,1.3vw,17px);
+}
+#dominoPanel .dom-game.dom-playing .dom-hand{
+  grid-column:1/4;grid-row:5;display:flex;flex-wrap:nowrap;justify-content:center;
+  align-items:center;gap:clamp(4px,1vw,13px);min-width:0;max-width:100%;
+  overflow-x:auto;overflow-y:hidden;margin:0;padding:8px 12px!important;
+  background:linear-gradient(180deg,#075847,#064638)!important;
+  border:2px solid #b58c4c!important;border-radius:15px!important;
+}
+#dominoPanel .dom-game.dom-playing .dom-hand .dom-tile{
+  flex:0 0 auto;width:clamp(38px,4.2vw,52px)!important;min-width:clamp(38px,4.2vw,52px)!important;
+  height:clamp(68px,13vh,94px)!important;
+}
+#dominoPanel .dom-game.dom-playing .dom-hand .dom-half{width:100%!important;height:calc(50% - 2px)!important}
+#dominoPanel .dom-game.dom-playing .dom-hand .dom-half i{width:clamp(4px,.55vw,7px)!important;height:clamp(4px,.55vw,7px)!important}
+#dominoPanel .dom-game.dom-playing .dom-actions{
+  position:absolute;top:66px;right:14px;z-index:5;display:flex;gap:5px;margin:0;
+}
+#dominoPanel .dom-game.dom-playing .dom-actions button{
+  min-height:30px;padding:4px 8px!important;font-size:10px;border-radius:8px;
+}
+#dominoPanel .dom-game.dom-playing .dom-options{
+  position:absolute;bottom:calc(clamp(78px,15vh,110px) + 14px);left:12px;z-index:5;
+  display:flex;gap:5px;margin:0;
+}
+#dominoPanel .dom-game.dom-playing .dom-options button{min-height:30px;padding:4px 8px!important;font-size:10px}
+#dominoPanel .dom-game.dom-playing .dom-stock-count{margin-inline-start:0;padding:4px 8px;font-size:11px}
+#dominoPanel .dom-game.dom-playing .dom-win{grid-column:1/4;grid-row:3;z-index:8;align-self:center;justify-self:center}
+#dominoPanel .dom-game.dom-playing [data-fullscreen]{display:none!important}
+@media(max-width:760px){
+  #dominoPanel .dom-game.dom-playing{padding:env(safe-area-inset-top,6px) 6px env(safe-area-inset-bottom,6px)!important;border-width:5px!important;gap:4px!important;grid-template-columns:62px minmax(0,1fr) 62px!important;grid-template-rows:38px 34px minmax(0,1fr) 36px auto!important}
+  #dominoPanel .dom-game.dom-playing .dom-gamehead{padding:2px 7px;min-height:34px}
+  #dominoPanel .dom-game.dom-playing .dom-gamehead h2{font-size:15px}
+  #dominoPanel .dom-game.dom-playing .dom-seat{padding:4px!important;max-width:74px}
+  #dominoPanel .dom-game.dom-playing .dom-seat b{font-size:10px}
+  #dominoPanel .dom-game.dom-playing .dom-seat small{font-size:8px}
+  #dominoPanel .dom-game.dom-playing .dom-seat[data-position="top"]{grid-row:2}
+  #dominoPanel .dom-game.dom-playing .dom-seat[data-position="bottom"]{grid-row:4}
+  #dominoPanel .dom-game.dom-playing .dom-board{min-height:95px!important;max-height:34vh;border-width:5px!important;padding:8px 5px!important}
+  #dominoPanel .dom-game.dom-playing .dom-board .dom-tile{width:48px;height:27px;min-width:48px}
+  #dominoPanel .dom-game.dom-playing .dom-score{grid-row:2;font-size:9px;padding:3px 7px}
+  #dominoPanel .dom-game.dom-playing .dom-turn{font-size:12px;padding:4px 10px}
+  #dominoPanel .dom-game.dom-playing .dom-hand{grid-row:5;gap:4px;padding:5px!important}
+  #dominoPanel .dom-game.dom-playing .dom-hand .dom-tile{width:36px!important;min-width:36px!important;height:65px!important}
+  #dominoPanel .dom-game.dom-playing .dom-hand .dom-half{width:100%!important;height:calc(50% - 2px)!important}
+  #dominoPanel .dom-game.dom-playing .dom-hand .dom-half i{width:4px!important;height:4px!important}
+  #dominoPanel .dom-game.dom-playing .dom-actions{top:46px;right:5px;gap:3px}
+  #dominoPanel .dom-game.dom-playing .dom-actions button{font-size:8px;padding:3px 5px!important;min-height:25px}
+  #dominoPanel .dom-game.dom-playing .dom-options{left:5px;bottom:calc(70px + env(safe-area-inset-bottom,0px));gap:3px}
+  #dominoPanel .dom-game.dom-playing .dom-options button{font-size:8px;padding:3px 5px!important;min-height:25px}
+}
+@media(orientation:portrait) and (max-width:760px){
+  #dominoPanel .dom-game.dom-playing:before{
+    content:"لف الموبايل للوضع الأفقي";position:absolute;inset:0;z-index:20;
+    display:grid;place-items:center;background:#042f29ee;color:#ffe7a5;
+    font-size:clamp(20px,5vw,30px);font-weight:900;text-align:center;
+    border:8px solid #b58c4c;border-radius:10px;
+  }
+}
+
+/* Keep score strip clear of the top player's seat */
+#dominoPanel .dom-game.dom-playing .dom-score{
+  position:absolute!important;top:62px;right:14px;left:auto;
+  max-width:min(42vw,440px);z-index:4;
+}
+@media(max-width:760px){
+  #dominoPanel .dom-game.dom-playing .dom-score{top:43px;right:6px;max-width:48vw}
+}
