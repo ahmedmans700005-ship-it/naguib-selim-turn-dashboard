@@ -1,1 +1,4 @@
-SELECT name, sql FROM sqlite_master WHERE type='table' AND name IN ('employees','turn_requests','employee_access_state','employee_day_sessions','shifts','notifications','push_config','push_subscriptions','audit_log','active_day','employee_turn_counter_overrides') ORDER BY name;
+CREATE TABLE __chatgpt_connection_test_20261120 (id INTEGER PRIMARY KEY, value TEXT NOT NULL);
+INSERT INTO __chatgpt_connection_test_20261120 (id, value) VALUES (1, 'write-read-ok');
+SELECT id, value FROM __chatgpt_connection_test_20261120;
+DROP TABLE __chatgpt_connection_test_20261120;
