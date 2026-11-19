@@ -1441,13 +1441,18 @@ async function handleApi(request, env) {
         if(!employee)return json({error:"الموظف غير موجود؛ حدّث الصفحة"},404);
         const busy=await env.DB.prepare("SELECT id FROM shifts WHERE COALESCE(assigned_employee_id,employee_id)=? AND received_at IS NOT NULL AND resolved_at IS NULL LIMIT 1").bind(id).first();
         if(busy)return json({error:"لا يمكن إزالة الموظف أثناء وجود عميل معه. سجّل نتيجة العميل أولًا."},409);
-        await env.DB.batch([
-          env.DB.prepare("UPDATE employees SET active=0,frozen=1 WHERE id=?").bind(id),
-          env.DB.prepare("INSERT INTO employee_access_state(employee_id,day_key,status,updated_at) VALUES(?,?,'forced_out',CURRENT_TIMESTAMP) ON CONFLICT(employee_id) DO UPDATE SET day_key=excluded.day_key,status='forced_out',updated_at=CURRENT_TIMESTAMP").bind(id,cairoDay()),
-          env.DB.prepare("DELETE FROM employee_presence WHERE employee_id=?").bind(id),
-          env.DB.prepare("UPDATE shifts SET result='skipped',resolved_at=CURRENT_TIMESTAMP WHERE COALESCE(assigned_employee_id,employee_id)=? AND resolved_at IS NULL AND received_at IS NULL").bind(id),
-          env.DB.prepare("UPDATE turn_requests SET status='cancelled',reviewed_at=CURRENT_TIMESTAMP WHERE employee_id=? AND status IN ('pending','approved')").bind(id)
-        ]);
+        const used=await env.DB.prepare("SELECT id FROM shifts WHERE COALESCE(assigned_employee_id,employee_id)=? LIMIT 1").bind(id).first();
+        if(!used){
+          await env.DB.prepare("DELETE FROM employees WHERE id=?").bind(id).run();
+        }else{
+          await env.DB.batch([
+            env.DB.prepare("UPDATE employees SET active=0,frozen=1 WHERE id=?").bind(id),
+            env.DB.prepare("INSERT INTO employee_access_state(employee_id,day_key,status,updated_at) VALUES(?,?,'forced_out',CURRENT_TIMESTAMP) ON CONFLICT(employee_id) DO UPDATE SET day_key=excluded.day_key,status='forced_out',updated_at=CURRENT_TIMESTAMP").bind(id,cairoDay()),
+            env.DB.prepare("DELETE FROM employee_presence WHERE employee_id=?").bind(id),
+            env.DB.prepare("UPDATE shifts SET result='skipped',resolved_at=CURRENT_TIMESTAMP WHERE COALESCE(assigned_employee_id,employee_id)=? AND resolved_at IS NULL AND received_at IS NULL").bind(id),
+            env.DB.prepare("UPDATE turn_requests SET status='cancelled',reviewed_at=CURRENT_TIMESTAMP WHERE employee_id=? AND status IN ('pending','approved')").bind(id)
+          ]);
+        }
       } else return json({ error: "إجراء غير معروف" }, 400);
       await audit(env.DB, "admin", "employee_" + input.action, id);
       if(input.action==="delete")await pushNextQueuedEmployee(env.DB,env);
