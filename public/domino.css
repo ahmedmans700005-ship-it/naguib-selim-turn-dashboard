@@ -57,3 +57,51 @@
 #dominoPanel .dom-seats-2 .dom-seat[data-seat="0"]{grid-column:2;grid-row:1}
 #dominoPanel .dom-seats-3 .dom-seat[data-seat="1"]{grid-column:3;grid-row:2}
 #dominoPanel .dom-seats-3 .dom-seat[data-seat="2"]{grid-column:2;grid-row:3}
+
+/* Premium domino lounge: isolated visual refresh */
+#dominoPanel{isolation:isolate;color:#edf5f2;background:radial-gradient(ellipse at 50% -20%,#244b58 0,#102b3b 42%,#0b1d2b 100%);border:1px solid #3b6870;border-radius:24px;box-shadow:0 24px 60px #06131f66;overflow:hidden}
+#dominoPanel .dom-head{padding:8px 4px 20px;border-bottom:1px solid #ffffff1a}
+#dominoPanel .dom-head h2{font-size:clamp(24px,3vw,34px);letter-spacing:-.5px;color:#fff}
+#dominoPanel .dom-head p{font-size:14px;color:#b9d0d1}
+#dominoPanel .dom-head small{font-size:10px;font-weight:900;letter-spacing:2.2px;color:#9bd9c8}
+#dominoPanel .dom-head>div:last-child>b{display:inline-flex;padding:9px 12px;border:1px solid #5b9787;background:#164b43;border-radius:999px;color:#c9f5df;font-size:12px}
+#dominoPanel .dom-card{background:linear-gradient(145deg,#183a48,#102b3a);border:1px solid #3c6870;border-radius:18px;box-shadow:0 12px 30px #04172040}
+#dominoPanel .dom-card h3{font-size:17px;color:#f4f8f6}
+#dominoPanel .dom-invitebar{background:#153643;border:1px solid #3d6a70;border-radius:16px}
+#dominoPanel .dom-invitebar label,#dominoPanel .dom-card label{color:#c5dcd7;font-weight:800}
+#dominoPanel .dom-invitebar select,#dominoPanel .dom-card select,#dominoPanel .dom-join input{background:#0b2531;border:1px solid #47717a;color:#f4fbf8;border-radius:11px;min-height:42px}
+#dominoPanel .dom-primary{background:linear-gradient(135deg,#d6b46a,#a9823e)!important;color:#172b2b!important;box-shadow:0 5px 14px #050f1738;font-weight:900}
+#dominoPanel .dom-options button,#dominoPanel .dom-room button,#dominoPanel .dom-game button{background:#173b48;border:1px solid #4a747a;color:#eaf5f1;border-radius:11px;min-height:40px}
+#dominoPanel .dom-options button.on{background:#d1ae63;border-color:#f2d895;color:#192c2d}
+#dominoPanel .dom-checklist{background:#0d2935;border-color:#41666d}
+#dominoPanel .dom-check{background:#173c48;border-color:#416b70}
+#dominoPanel .dom-room,#dominoPanel .dom-rank{background:#102d3a;border:1px solid #2c5962;border-radius:12px;padding:11px}
+#dominoPanel .dom-room>span{color:#a9d8c8;font-size:12px;font-weight:800}
+#dominoPanel .dom-rank strong{color:#f1d58e}
+#dominoPanel .dom-gamehead{padding:12px 14px;margin-bottom:14px;background:linear-gradient(100deg,#153d49,#102b38);border:1px solid #4a7475;border-radius:15px;flex-wrap:wrap}
+#dominoPanel .dom-gamehead h2{font-size:24px;color:#f5f4e9;letter-spacing:2px}
+#dominoPanel .dom-gamehead>b{padding:7px 11px;border-radius:999px;background:#1b594b;color:#d4f4e5;font-size:12px}
+#dominoPanel .dom-stock-count{display:inline-flex;align-items:center;margin-inline-start:auto;padding:7px 10px;border-radius:10px;background:#0c2630;border:1px solid #416b70;color:#d7e9df;font-weight:800}
+#dominoPanel .dom-seats{min-height:140px;padding:12px;border-radius:18px;background:radial-gradient(ellipse at center,#1a684f 0,#10503f 58%,#0b392f 100%);border:8px solid #68472d;box-shadow:inset 0 0 0 2px #c09a5c,inset 0 0 35px #031c16,0 9px 25px #061a1a80}
+#dominoPanel .dom-seat{background:linear-gradient(145deg,#153b49,#102b38);border:1px solid #5b827d;border-radius:13px;box-shadow:0 5px 12px #031a1c55;padding:11px 8px}
+#dominoPanel .dom-seat b{font-size:14px;color:#f5f7ed}
+#dominoPanel .dom-seat small{font-size:11px;color:#b9d2ca}
+#dominoPanel .dom-seat .dom-stone-count{display:inline-block;margin-top:4px;padding:4px 7px;border-radius:8px;background:#0b2730;color:#f0d99b;font-weight:900}
+#dominoPanel .dom-seat.active{border:2px solid #f0cf77;background:linear-gradient(145deg,#65512c,#3e3927);box-shadow:0 0 0 3px #f0cf7730,0 0 22px #f0cf7750}
+#dominoPanel .dom-seat.active .dom-stone-count{background:#8b6d32;color:#fff3c9}
+#dominoPanel .dom-board{display:flex;flex-wrap:nowrap;justify-content:flex-start;align-items:center;overflow-x:auto;overflow-y:hidden;min-height:112px;padding:20px 18px;background:radial-gradient(ellipse at center,#1d7559 0,#10503e 68%,#0b382f 100%);border:9px solid #65452d;box-shadow:inset 0 0 0 2px #c5a16a,inset 0 0 30px #031c16,0 10px 24px #041b1b88;border-radius:18px;scrollbar-color:#b99a60 #164b3c;scrollbar-width:thin}
+#dominoPanel .dom-board .dom-tile{flex:0 0 auto;width:70px;height:36px;min-width:70px;border-radius:5px!important;box-shadow:0 3px 5px #051d1c80,inset 0 1px #fff}
+#dominoPanel .dom-hand{justify-content:center;gap:10px;padding:16px 12px;background:linear-gradient(180deg,#102d39,#0b2531);border:1px solid #426a70;border-radius:16px;box-shadow:inset 0 1px #ffffff0c}
+#dominoPanel .dom-hand .dom-tile{width:82px;height:44px;min-width:82px;border-radius:7px!important;border:1px solid #c8c0ac!important;box-shadow:0 5px 9px #020e16a8,inset 0 1px #fff;cursor:pointer}
+#dominoPanel .dom-hand .dom-tile:focus-visible{outline:3px solid #f1d17c;outline-offset:3px}
+#dominoPanel .dom-turn{padding:13px;border-radius:12px;background:linear-gradient(90deg,#154a42,#1b5a4c);border:1px solid #6ca68c;color:#f7e6ae!important;font-size:15px}
+#dominoPanel .dom-score{background:#102f3a;border:1px solid #416a70;color:#f1dfae;font-weight:900;line-height:1.8}
+#dominoPanel .dom-waitbar{background:#102d3a;border:1px solid #416b70;border-radius:14px}
+#dominoPanel .dom-autostart{color:#c2e6d8;font-weight:800}
+#dominoPanel .dom-team-pick button.on{background:#d1ae63;color:#172b2b;border-color:#f2d895}
+#dominoPanel .dom-actions button{background:#173b48;border:1px solid #52767b;border-radius:10px}
+#dominoPanel .dom-win{padding:18px;border:1px solid #c4a45f;border-radius:15px;background:linear-gradient(145deg,#594a2a,#293b31);color:#fff0bd!important}
+#dominoPanel .dom-rules{background:#102d3a;border-color:#416b70;border-radius:15px}
+#dominoPanel .dom-rules summary{color:#f0d48d}
+#dominoPanel .dom-rules-body h4{color:#a9deca}
+@media(max-width:760px){#dominoPanel{border-radius:17px}#dominoPanel .dom-seats{min-height:126px;padding:8px;border-width:6px;gap:6px}#dominoPanel .dom-seat{padding:8px 5px}#dominoPanel .dom-board{min-height:94px;padding:13px 9px;border-width:6px}#dominoPanel .dom-board .dom-tile{width:62px;height:33px;min-width:62px}#dominoPanel .dom-hand{gap:7px;padding:12px 6px}#dominoPanel .dom-hand .dom-tile{width:69px;height:38px;min-width:69px}#dominoPanel .dom-stock-count{margin:0}}
