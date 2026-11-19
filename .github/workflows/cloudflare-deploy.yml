@@ -2,6 +2,9 @@ name: Deploy Turn Dashboard to Cloudflare
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/cloudflare-deploy.yml"
 
 permissions:
   contents: read
