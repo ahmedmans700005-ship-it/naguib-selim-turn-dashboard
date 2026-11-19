@@ -337,6 +337,15 @@ button.danger{background:linear-gradient(110deg,#d93e50,#ef6470);color:#fff;box-
 }
 
 #loungePanel .lounge-frame{min-height:0;height:min(70vh,720px)}#loungePanel .lounge-frame.hidden{display:none!important}#loungePanel #loungeLoadRadio{width:100%;min-height:54px;border-radius:13px}
+
+/* Desktop lounge visibility guard: keep the lounge entry and its page visible on wide screens */
+@media(min-width:761px){
+ .pro-sidebar .lounge-nav:not(.hidden){display:flex!important;visibility:visible!important;opacity:1!important}
+ .pro-main>#loungePanel:not(.hidden){display:block!important;grid-column:1/-1;width:100%;min-width:0}
+ #loungePanel{max-width:none!important;width:100%;margin:0 auto 24px!important}
+}
+.pro-sidebar .lounge-nav:not(.hidden){position:relative;z-index:2;pointer-events:auto}
+
 </style>
 <link rel="stylesheet" href="/domino.css"></head>
 <body>
