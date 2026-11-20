@@ -64,7 +64,7 @@ async function openRole(page, role) {
 
 test.describe('full dashboard responsive visual audit', () => {
   for (const role of ['admin', 'employee']) {
-    test(role + ' dashboard fits desktop, tablet and phone widths and keeps navigation after refresh', async ({ page }) => {
+    test(role + ' dashboard fits desktop, tablet and phone widths and keeps navigation after refresh', async ({ page }, testInfo) => {
       await openRole(page, role);
       const sizes = [
         { width: 1600, height: 1000, label: 'wide desktop' },
