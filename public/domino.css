@@ -378,3 +378,64 @@ body.domino-immersive #dominoPanel .dom-game.dom-playing{position:fixed!importan
 #dominoPanel .dom-game.dom-playing .dom-seat .dom-avatar{width:23px!important;height:23px!important;min-width:23px!important;margin:0!important;font-size:12px!important}
 #dominoPanel .dom-game.dom-playing .dom-seat .dom-stone-count{display:block!important;margin:1px 0 0!important;padding:1px 4px!important;font-size:9px!important;line-height:1.2!important;white-space:nowrap!important}
 #dominoPanel .dom-game.dom-playing .dom-board{top:31%!important;height:29%!important}
+
+
+/* GAME HUD SPACING FIX — compact status strip; clear the top player and table. */
+#dominoPanel .dom-game.dom-playing .dom-gamehead{
+  position:absolute!important;top:1%!important;left:2%!important;right:auto!important;
+  width:auto!important;max-width:calc(100% - 138px)!important;min-height:38px!important;
+  display:flex!important;align-items:center!important;justify-content:flex-start!important;
+  gap:10px!important;padding:3px 9px!important;
+  background:rgba(5,57,49,.94)!important;border:1px solid #d3b16b!important;
+  border-radius:11px!important;z-index:9!important;pointer-events:auto!important;
+}
+#dominoPanel .dom-game.dom-playing .dom-gamehead h2{
+  display:flex!important;align-items:center!important;gap:6px!important;
+  margin:0!important;font-size:clamp(13px,1.6vw,18px)!important;letter-spacing:1px!important;
+}
+#dominoPanel .dom-game.dom-playing .dom-gamehead>b{
+  display:inline-flex!important;align-items:center!important;
+  padding:4px 8px!important;border-radius:999px!important;
+  background:#f1d17d!important;color:#493315!important;
+  font-size:10px!important;line-height:1.2!important;white-space:nowrap!important;
+}
+#dominoPanel .dom-game.dom-playing .dom-stock-count{display:none!important}
+#dominoPanel .dom-game.dom-playing .dom-gamehead button{
+  min-height:24px!important;padding:2px 7px!important;font-size:10px!important;
+}
+#dominoPanel .dom-game.dom-playing .dom-actions{
+  top:1%!important;right:2%!important;left:auto!important;
+  z-index:10!important;gap:3px!important;
+}
+#dominoPanel .dom-game.dom-playing .dom-actions button{
+  min-height:25px!important;padding:3px 7px!important;font-size:10px!important;
+}
+#dominoPanel .dom-game.dom-playing .dom-seat[data-position="top"]{
+  top:11%!important;left:50%!important;transform:translateX(-50%)!important;
+}
+#dominoPanel .dom-game.dom-playing .dom-seat[data-position="bottom"]{
+  bottom:21%!important;left:50%!important;transform:translateX(-50%)!important;
+}
+#dominoPanel .dom-game.dom-playing .dom-score{
+  top:19%!important;left:2%!important;max-width:26%!important;
+}
+#dominoPanel .dom-game.dom-playing .dom-board{
+  top:33%!important;height:31%!important;left:15%!important;right:15%!important;width:70%!important;
+}
+#dominoPanel .dom-game.dom-playing .dom-turn{bottom:16%!important}
+#dominoPanel .dom-game.dom-playing .dom-hand{bottom:1%!important;height:14%!important}
+@media(max-width:760px){
+  #dominoPanel .dom-game.dom-playing .dom-gamehead{
+    top:1%!important;left:1%!important;max-width:calc(100% - 112px)!important;
+    min-height:32px!important;padding:2px 6px!important;gap:5px!important;
+  }
+  #dominoPanel .dom-game.dom-playing .dom-gamehead h2{font-size:12px!important}
+  #dominoPanel .dom-game.dom-playing .dom-gamehead>b{font-size:9px!important;padding:3px 6px!important}
+  #dominoPanel .dom-game.dom-playing .dom-actions{top:1%!important;right:1%!important}
+  #dominoPanel .dom-game.dom-playing .dom-actions button{min-height:22px!important;padding:2px 5px!important;font-size:9px!important}
+  #dominoPanel .dom-game.dom-playing .dom-seat[data-position="top"]{top:12%!important}
+  #dominoPanel .dom-game.dom-playing .dom-score{top:20%!important;max-width:24%!important}
+  #dominoPanel .dom-game.dom-playing .dom-board{top:34%!important;height:29%!important}
+  #dominoPanel .dom-game.dom-playing .dom-turn{bottom:16%!important}
+  #dominoPanel .dom-game.dom-playing .dom-hand{bottom:1%!important;height:14%!important}
+}
