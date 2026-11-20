@@ -111,7 +111,7 @@ test.describe('full dashboard responsive visual audit', () => {
             layout.employeeCard.bottom <= layout.currentCard.y || layout.currentCard.bottom <= layout.employeeCard.y,
             'Main employee and current-turn cards must not overlap on desktop').toBeTruthy();
         }
-        console.log('DASHBOARD_LAYOUT ' + role + ' ' + size.label + ' ' + JSON.stringify(layout));
+        console.log('DASHBOARD_LAYOUT ' + role + ' ' + size.label + ' ' + JSON.stringify(layout));\n        if (size.width === 1366 || size.width === 390) {\n          await page.screenshot({ path: testInfo.outputPath(role + '-' + (size.width === 1366 ? 'desktop' : 'mobile') + '.png'), fullPage: true });\n        }
       }
 
       await page.reload({ waitUntil: 'networkidle' });
@@ -122,7 +122,7 @@ test.describe('full dashboard responsive visual audit', () => {
   }
 });
 
-test('PWA manifest, service worker and standalone phone presentation are valid', async ({ page }) => {
+test('PWA manifest, service worker and standalone phone presentation are valid', async ({ page }, testInfo) => {
   await mockDashboardApi(page, 'employee');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => {
@@ -152,5 +152,5 @@ test('PWA manifest, service worker and standalone phone presentation are valid',
   expect(registration.some(reg => reg.active || reg.scriptURL?.endsWith('/sw.js'))).toBeTruthy();
   const width = await page.evaluate(() => ({ viewport: innerWidth, document: document.documentElement.scrollWidth }));
   expect(width.document).toBeLessThanOrEqual(width.viewport + 1);
-  console.log('PWA_STANDALONE_AUDIT ' + JSON.stringify({ manifest, registration, width }));
+  console.log('PWA_STANDALONE_AUDIT ' + JSON.stringify({ manifest, registration, width }));\n  await page.screenshot({ path: testInfo.outputPath('pwa-standalone-mobile.png'), fullPage: true });
 });
