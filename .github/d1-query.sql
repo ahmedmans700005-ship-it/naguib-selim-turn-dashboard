@@ -6,3 +6,5 @@ SELECT json_object(
 ) AS schema_audit;
 
 -- schema inventory only; no data writes
+
+-- read-only verification
