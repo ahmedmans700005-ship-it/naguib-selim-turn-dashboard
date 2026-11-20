@@ -83,7 +83,22 @@ function sameOrigin(request) {
   try { return new URL(origin).origin === new URL(request.url).origin; } catch { return false; }
 }
 
-async function audit(db, actor, action, details = "") {
+
+async function ensureAppErrorTables(db) {
+  await db.prepare("CREATE TABLE IF NOT EXISTS app_error_events (id INTEGER PRIMARY KEY AUTOINCREMENT, fingerprint TEXT NOT NULL UNIQUE, source TEXT NOT NULL, message TEXT NOT NULL, page TEXT NOT NULL, details TEXT NOT NULL DEFAULT '', occurrences INTEGER NOT NULL DEFAULT 1, first_seen TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, last_seen TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS idx_app_error_last_seen ON app_error_events(last_seen)").run();
+}
+async function recordAppError(db, input) {
+  await ensureAppErrorTables(db);
+  const source=String(input.source||"runtime").replace(/[^a-zA-Z0-9_./:-]/g,"").slice(0,180)||"runtime";
+  const message=String(input.message||"Unknown application error").replace(/[\\r\\n\\t]+/g," ").slice(0,500);
+  const page=String(input.page||"/").split("?")[0].slice(0,180);
+  const details=String(input.details||"").replace(/[\\r\\n\\t]+/g," ").slice(0,240);
+  const fingerprint=await sign(source+"|"+message+"|"+page,"app-error-v1");
+  await db.prepare("INSERT INTO app_error_events(fingerprint,source,message,page,details) VALUES(?,?,?,?,?) ON CONFLICT(fingerprint) DO UPDATE SET occurrences=MIN(app_error_events.occurrences+1,1000000),last_seen=CURRENT_TIMESTAMP,details=excluded.details").bind(fingerprint,source,message,page,details).run();
+  await db.prepare("DELETE FROM app_error_events WHERE id NOT IN (SELECT id FROM app_error_events ORDER BY last_seen DESC LIMIT 500)").run();
+}
+\nasync function audit(db, actor, action, details = "") {
   await db.prepare("INSERT INTO audit_log(actor, action, details) VALUES(?,?,?)")
     .bind(actor, action, String(details).slice(0, 500)).run();
 }
@@ -860,6 +875,18 @@ async function handleApi(request, env) {
   const employeeOnly = () => session?.role === "employee";
   if (path.startsWith("/api/domino/")) return await handleDominoApi(request,env,session,path);
   if (path.startsWith("/api/chat/")) return await handleChatApi(request,env,session,(role,employeeId,title,message,tag,targetUrl)=>pushToRecipient(env.DB,env,role,employeeId,title,message,tag,targetUrl));
+
+  if (request.method === "POST" && path === "/api/monitor/errors") {
+    const input=await body(request);
+    await recordAppError(env.DB,input);
+    return json({ok:true},202);
+  }
+  if (request.method === "GET" && path === "/api/admin/errors") {
+    if(!adminOnly()) return json({error:"غير مصرح"},403);
+    await ensureAppErrorTables(env.DB);
+    const rows=await env.DB.prepare("SELECT id,source,message,page,details,occurrences,first_seen,last_seen FROM app_error_events ORDER BY last_seen DESC LIMIT 100").all();
+    return json({errors:rows.results||[]});
+  }
 
   if (request.method === "GET" && path === "/api/push/config") {
     if(!session) return json({error:"سجل الدخول أولًا"},401);
