@@ -32,7 +32,7 @@ async function installApiSimulator(page, state, calls) {
     const url = new URL(request.url());
     let body = null;
     try { body = request.postDataJSON(); } catch {}
-    calls.push({ path: url.pathname, method: request.method(), body });
+    calls.push({ path: url.pathname, search: url.search, method: request.method(), body });
     let result = { ok: true };
     if (url.pathname === '/api/state') result = state;
     else if (url.pathname === '/api/employee/profile-photo') result = { photoData: null };
@@ -203,7 +203,7 @@ test('admin archive day, archive month and audit log buttons call their read API
   await page.locator('[data-go="admin"]').click();
 
   await page.locator('#archiveDay').click();
-  await expect.poll(() => calls.some(c => c.path === '/api/admin/archive' && new URLSearchParams(c.path.includes('?') ? c.path.split('?')[1] : '').get('period') === 'day')).toBeTruthy();
+  await expect.poll(() => calls.some(c => c.path === '/api/admin/archive' && new URLSearchParams(c.search).get('period') === 'day')).toBeTruthy();
 
   await page.locator('#archiveMonth').click();
   await expect.poll(() => calls.filter(c => c.path === '/api/admin/archive' && c.method === 'GET').length).toBe(2);
@@ -214,11 +214,14 @@ test('admin archive day, archive month and audit log buttons call their read API
 
 test('admin cancel-assignment control invokes its endpoint', async ({ page }) => {
   const calls = [];
-  await installApiSimulator(page, structuredClone(adminState), calls);
+  const state = structuredClone(adminState);
+  state.current.assignment_status = 'pending';
+  await installApiSimulator(page, state, calls);
   page.on('dialog', dialog => dialog.accept());
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.locator('[data-go="admin"]').click();
+  await expect(page.locator('#cancelAssignment')).toBeVisible();
   await page.locator('#cancelAssignment').click();
   await expect.poll(() => calls.some(c => c.path === '/api/admin/cancel-assignment' && c.method === 'POST')).toBeTruthy();
 });
