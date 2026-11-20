@@ -304,69 +304,51 @@
 @media(max-width:760px){#dominoPanel .dom-game.dom-playing .dom-actions [data-voice-status]{display:none}#dominoPanel .dom-game.dom-playing .dom-actions [data-voice-mic],#dominoPanel .dom-game.dom-playing .dom-actions [data-voice-mute]{font-size:8px;min-height:25px;padding:3px 5px!important}}
 
 
-/* Mobile-first gameplay: keep the table in normal page flow; never trap the page in fullscreen. */
-#dominoPanel .dom-game.dom-playing{
-  position:relative!important;inset:auto!important;z-index:1!important;
-  width:100%!important;height:auto!important;min-height:0!important;
-  max-width:100%!important;max-height:none!important;margin:14px 0!important;
-  padding:12px!important;overflow:visible!important;border-width:5px!important;
-  border-radius:18px!important;display:flex!important;flex-direction:column!important;
-  gap:12px!important;box-sizing:border-box!important;
-}
-#dominoPanel .dom-game.dom-playing .dom-gamehead{order:0;width:100%;box-sizing:border-box;min-height:48px}
-#dominoPanel .dom-game.dom-playing .dom-seats{
-  order:1;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
-  grid-template-rows:auto!important;gap:7px!important;min-height:0!important;
-  padding:9px!important;border-width:5px!important;
-}
+/* Domino Cafe-inspired immersive table: landscape, full viewport, all seats around the felt. */
+#dominoPanel .dom-game.dom-playing{box-sizing:border-box!important;position:relative!important;display:block!important}
+#dominoPanel .dom-game.dom-playing .dom-seat{background:linear-gradient(145deg,#173e39,#082c2b)!important;border:1px solid #c49a53!important;color:#fff4d4!important;border-radius:14px!important;box-shadow:0 5px 14px #001a18aa!important}
+#dominoPanel .dom-game.dom-playing .dom-seat.active{background:linear-gradient(145deg,#fff0bd,#d9b45b)!important;color:#26362d!important;border:2px solid #ffe08a!important;box-shadow:0 0 0 3px #ffe08a55,0 0 22px #ffe08a!important}
+#dominoPanel .dom-game.dom-playing .dom-seat small{color:inherit!important;font-size:clamp(9px,1.2vw,13px)!important}
+#dominoPanel .dom-game.dom-playing .dom-seat b{font-size:clamp(12px,1.55vw,18px)!important}
+#dominoPanel .dom-game.dom-playing .dom-seat .dom-avatar{display:grid;place-items:center;width:clamp(30px,4.2vw,48px);height:clamp(30px,4.2vw,48px);margin:0 auto 3px;border-radius:50%;background:linear-gradient(145deg,#f9e4a5,#a97734);border:2px solid #ffe8a8;color:#213a34;font-size:clamp(15px,2vw,22px);font-weight:900;box-shadow:0 2px 8px #001a18aa}
+#dominoPanel .dom-game.dom-playing .dom-gamehead{position:absolute;top:2%;left:2%;right:2%;z-index:7;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 8px;pointer-events:none}
+#dominoPanel .dom-game.dom-playing .dom-gamehead button{pointer-events:auto}
+#dominoPanel .dom-game.dom-playing .dom-gamehead h2{font-size:clamp(13px,1.8vw,20px);margin:2px 0;color:#ffe7ae}
+#dominoPanel .dom-game.dom-playing .dom-gamehead small{font-size:clamp(9px,1vw,12px)}
+#dominoPanel .dom-game.dom-playing .dom-stock-count{background:#123e39;border:1px solid #c79d54;border-radius:999px;padding:6px 12px;color:#ffe9b6!important}
+#dominoPanel .dom-game.dom-playing .dom-seats{display:contents!important}
 #dominoPanel .dom-game.dom-playing .dom-seat,
-#dominoPanel .dom-game.dom-playing .dom-seat[data-position]{
-  position:static!important;grid-column:auto!important;grid-row:auto!important;
-  justify-self:stretch!important;align-self:stretch!important;max-width:none!important;
-  min-width:0!important;min-height:64px!important;padding:7px 5px!important;
-}
-#dominoPanel .dom-game.dom-playing .dom-score{
-  order:2;position:static!important;inset:auto!important;max-width:none!important;
-  width:auto!important;margin:0!important;align-self:stretch!important;
-}
-#dominoPanel .dom-game.dom-playing .dom-board{
-  order:3;position:static!important;grid-column:auto!important;grid-row:auto!important;
-  width:100%!important;max-width:100%!important;box-sizing:border-box!important;
-  min-height:125px!important;max-height:38vh!important;overflow-x:auto!important;
-  overflow-y:hidden!important;flex-wrap:nowrap!important;justify-content:flex-start!important;
-}
-#dominoPanel .dom-game.dom-playing .dom-turn{
-  order:4;position:static!important;align-self:stretch!important;margin:0!important;
-}
-#dominoPanel .dom-game.dom-playing .dom-hand{
-  order:5;position:static!important;display:flex!important;flex-wrap:nowrap!important;
-  justify-content:flex-start!important;overflow-x:auto!important;overflow-y:hidden!important;
-  width:100%!important;max-width:100%!important;box-sizing:border-box!important;
-}
-#dominoPanel .dom-game.dom-playing .dom-hand .dom-tile{
-  flex:0 0 66px!important;width:66px!important;min-width:66px!important;
-  height:38px!important;min-height:38px!important;
-}
-#dominoPanel .dom-game.dom-playing .dom-hand .dom-half{width:29px!important;height:30px!important}
-#dominoPanel .dom-game.dom-playing .dom-hand .dom-half i{width:4px!important;height:4px!important}
-#dominoPanel .dom-game.dom-playing .dom-actions,
-#dominoPanel .dom-game.dom-playing .dom-options{
-  order:6;position:static!important;inset:auto!important;display:flex!important;
-  flex-wrap:wrap!important;justify-content:center!important;gap:7px!important;
-  width:100%!important;margin:0!important;
-}
-#dominoPanel .dom-game.dom-playing .dom-actions button,
-#dominoPanel .dom-game.dom-playing .dom-options button{
-  flex:1 1 auto!important;min-height:40px!important;font-size:12px!important;
-  padding:8px 10px!important;
-}
-#dominoPanel .dom-game.dom-playing .dom-win{order:7;position:static!important}
+#dominoPanel .dom-game.dom-playing .dom-seat[data-position]{position:absolute!important;z-index:4;display:flex!important;flex-direction:column!important;align-items:center;justify-content:center;min-width:92px!important;max-width:22vw!important;min-height:0!important;padding:6px 10px!important;transform:none}
+#dominoPanel .dom-game.dom-playing .dom-seat[data-position="top"]{top:12%;left:50%;transform:translateX(-50%)!important}
+#dominoPanel .dom-game.dom-playing .dom-seat[data-position="left"]{top:48%;left:2%;transform:translateY(-50%)!important}
+#dominoPanel .dom-game.dom-playing .dom-seat[data-position="right"]{top:48%;right:2%;transform:translateY(-50%)!important}
+#dominoPanel .dom-game.dom-playing .dom-seat[data-position="bottom"]{bottom:21%;left:50%;transform:translateX(-50%)!important}
+#dominoPanel .dom-game.dom-playing .dom-score{position:absolute!important;top:13%;left:2%;z-index:5;max-width:27%;margin:0;padding:6px 10px;background:#073d34eF!important;border:1px solid #c49a53;border-radius:12px;color:#ffedc5!important;font-size:clamp(9px,1.1vw,13px)}
+#dominoPanel .dom-game.dom-playing .dom-board{position:absolute!important;top:31%;left:15%;right:15%;width:70%!important;height:35%;min-height:0!important;max-height:none!important;z-index:2;display:flex!important;flex-wrap:nowrap!important;justify-content:center!important;align-items:center!important;gap:5px!important;overflow:auto!important;padding:10px!important;border:9px solid #704523!important;border-radius:22px!important;background:radial-gradient(ellipse at center,#2aa47a,#087052 72%,#064638)!important;box-shadow:inset 0 0 0 2px #e0bf7a,inset 0 0 36px #003b2e,0 12px 26px #001c18aa!important}
+#dominoPanel .dom-game.dom-playing .dom-board .dom-tile{flex:0 0 auto;width:clamp(48px,5vw,72px)!important;min-width:clamp(48px,5vw,72px)!important;height:clamp(26px,3vw,39px)!important}
+#dominoPanel .dom-game.dom-playing .dom-turn{position:absolute!important;bottom:17%;left:50%;transform:translateX(-50%);z-index:6;white-space:nowrap;margin:0;padding:5px 14px;background:#073f35ed!important;border:1px solid #e1bc70;border-radius:999px;color:#fff0c6!important;font-size:clamp(11px,1.25vw,15px)}
+#dominoPanel .dom-game.dom-playing .dom-hand{position:absolute!important;bottom:2%;left:20%;right:20%;width:60%!important;height:15%;min-height:70px!important;z-index:6;display:flex!important;flex-wrap:nowrap!important;justify-content:center!important;align-items:center!important;gap:clamp(3px,.65vw,9px)!important;overflow-x:auto!important;overflow-y:hidden!important;margin:0!important;padding:5px 10px!important;background:linear-gradient(180deg,#075847,#063d33)!important;border:2px solid #c49a53!important;border-radius:15px!important}
+#dominoPanel .dom-game.dom-playing .dom-hand .dom-tile{flex:0 0 auto!important;width:clamp(34px,4vw,50px)!important;min-width:clamp(34px,4vw,50px)!important;height:clamp(60px,12vh,88px)!important;flex-direction:column!important;gap:0!important;padding:3px!important}
+#dominoPanel .dom-game.dom-playing .dom-hand .dom-half{width:100%!important;height:calc(50% - 1px)!important}
+#dominoPanel .dom-game.dom-playing .dom-hand .dom-divider{width:90%!important;height:1px!important;min-height:1px!important}
+#dominoPanel .dom-game.dom-playing .dom-hand .dom-half i{width:clamp(3px,.45vw,6px)!important;height:clamp(3px,.45vw,6px)!important}
+#dominoPanel .dom-game.dom-playing .dom-actions{position:absolute!important;top:8%;right:2%;z-index:8;display:flex!important;flex-direction:column!important;gap:4px!important;margin:0!important}
+#dominoPanel .dom-game.dom-playing .dom-actions button{min-height:28px!important;padding:4px 8px!important;font-size:clamp(8px,.9vw,11px)!important}
+#dominoPanel .dom-game.dom-playing .dom-actions [data-voice-status]{display:none}
+#dominoPanel .dom-game.dom-playing .dom-options{position:absolute!important;bottom:3%;left:2%;z-index:8;display:flex!important;flex-direction:column!important;gap:4px!important;margin:0!important}
+#dominoPanel .dom-game.dom-playing .dom-options button{min-height:30px!important;padding:4px 8px!important;font-size:clamp(9px,1vw,12px)!important}
+#dominoPanel .dom-game.dom-playing .dom-win{position:absolute!important;inset:25% 20%!important;z-index:20}
 #dominoPanel .dom-game.dom-playing [data-fullscreen]{display:none!important}
+body.domino-immersive{overflow:hidden!important}
+body.domino-immersive #dominoPanel .dom-game.dom-playing{position:fixed!important;inset:0!important;z-index:2147483000!important;width:100vw!important;height:100dvh!important;min-height:0!important;max-width:none!important;max-height:none!important;margin:0!important;padding:8px!important;overflow:hidden!important;border:0!important;border-radius:0!important;background:linear-gradient(145deg,#4a2d19,#8a6034 14%,#422918)!important;box-shadow:none!important}
 @media(max-width:760px){
-  #dominoPanel .dom-game.dom-playing{padding:8px!important;gap:9px!important}
-  #dominoPanel .dom-game.dom-playing .dom-gamehead{min-height:44px}
-  #dominoPanel .dom-game.dom-playing .dom-board{min-height:115px!important;max-height:32vh!important;padding:10px 7px!important}
-  #dominoPanel .dom-game.dom-playing .dom-board .dom-tile{width:52px!important;min-width:52px!important;height:29px!important}
-  #dominoPanel .dom-game.dom-playing .dom-actions button,
-  #dominoPanel .dom-game.dom-playing .dom-options button{flex:1 1 calc(50% - 7px)!important}
+ #dominoPanel .dom-game.dom-playing .dom-seat{min-width:68px!important;padding:4px 5px!important}
+ #dominoPanel .dom-game.dom-playing .dom-board{left:13%;right:13%;width:74%!important;border-width:5px!important;padding:6px!important}
+ #dominoPanel .dom-game.dom-playing .dom-actions{top:9%;right:1%}
+ #dominoPanel .dom-game.dom-playing .dom-actions button{min-height:24px!important;padding:3px 5px!important}
+ #dominoPanel .dom-game.dom-playing .dom-hand{left:15%;right:15%;width:70%!important}
+ #dominoPanel .dom-game.dom-playing .dom-options{left:1%}
+}
+@media(orientation:portrait) and (max-width:760px){
+ body.domino-immersive #dominoPanel .dom-game.dom-playing{width:100dvh!important;height:100vw!important;left:100vw!important;top:0!important;right:auto!important;bottom:auto!important;transform:rotate(90deg)!important;transform-origin:top left!important}
 }
