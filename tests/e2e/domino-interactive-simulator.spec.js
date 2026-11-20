@@ -153,6 +153,11 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
   await expect.poll(() => page.evaluate(() => window.__simulatedPeerCreated || 0)).toBe(3);
   await expect.poll(() => page.evaluate(() => window.__simulatedOfferCreated || 0)).toBe(3);
   await expect.poll(() => voiceSignals.filter(signal => signal.type === 'offer').length).toBe(3);
+  // Four-player room: the application must create one offer for each of the
+  // other three players, not just the first opponent or the room host.
+  expect(voiceSignals.filter(signal => signal.type === 'offer').map(signal => String(signal.toPlayerId)).sort())
+    .toEqual(['2', '3', '4']);
+  expect(new Set(voiceSignals.filter(signal => signal.type === 'offer').map(signal => String(signal.toPlayerId))).size).toBe(3);
   await page.locator('[data-voice-mute]').click();
   await expect(page.locator('[data-voice-mute]')).toContainText('كتم صوت اللاعبين');
   await page.locator('[data-voice-mic]').click();
