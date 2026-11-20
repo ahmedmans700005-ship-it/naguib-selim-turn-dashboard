@@ -1730,3 +1730,23 @@ button.danger{color:#fff!important;background:linear-gradient(135deg,#c85d65,#a9
 @media(prefers-reduced-motion:reduce){
   .pro-workspace button{transition:none!important}
 }
+
+
+/* MOBILE NAV RELIABILITY — fixed to the viewport and independent of page height. */
+@media(max-width:900px){
+  .pro-shell{padding-bottom:calc(72px + env(safe-area-inset-bottom))!important}
+  .pro-main{padding-bottom:calc(92px + env(safe-area-inset-bottom))!important}
+  .pro-sidebar{
+    position:fixed!important;left:0!important;right:0!important;top:auto!important;bottom:0!important;
+    z-index:10000!important;display:flex!important;flex-direction:row!important;
+    width:100%!important;height:auto!important;min-height:64px!important;
+    padding:6px 7px calc(6px + env(safe-area-inset-bottom))!important;
+    overflow-x:auto!important;overflow-y:hidden!important;
+    background:rgba(8,35,73,.98)!important;
+    box-shadow:0 -8px 26px rgba(7,29,60,.2)!important;
+    backdrop-filter:blur(14px);
+  }
+  .pro-sidebar .pro-nav{flex:1 0 68px!important;min-width:68px!important;max-width:120px!important}
+  .pro-sidebar .pro-nav.hidden{display:none!important}
+  body.domino-immersive .pro-sidebar{display:none!important}
+}
