@@ -49,7 +49,7 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
       close() { this.connectionState = 'closed'; }
     }
     window.RTCPeerConnection = SimulatedPeerConnection;
-    const fakeTrack = { stop() { this.stopped = true; }, get stopped() { return !!this._stopped; }, set stopped(v) { this._stopped = v; } };
+    const fakeTrack = { enabled: true, stop() { this.stopped = true; }, get stopped() { return !!this._stopped; }, set stopped(v) { this._stopped = v; } };
     Object.defineProperty(navigator, 'mediaDevices', {
       configurable: true,
       value: { getUserMedia: async () => ({ getAudioTracks: () => [fakeTrack], getTracks: () => [fakeTrack] }) }
@@ -157,6 +157,23 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
   await page.locator('[data-voice-mic]').click();
   await expect(page.locator('[data-voice-status]')).toContainText('المايك مفتوح');
   await expect.poll(() => page.evaluate(() => window.__simulatedMicTrack)).toBeTruthy();
+
+  // Simulate Android background/foreground and BFCache return without leaving the room.
+  const roomGetsBeforeSuspend = apiCalls.filter(call => call.path === '/api/domino/rooms/SIM123' && call.method === 'GET').length;
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect.poll(() => page.evaluate(() => document.hidden)).toBeTruthy();
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+    window.dispatchEvent(new PageTransitionEvent('pageshow'));
+  });
+  await expect.poll(() => apiCalls.filter(call => call.path === '/api/domino/rooms/SIM123' && call.method === 'GET').length).toBeGreaterThan(roomGetsBeforeSuspend);
+  await expect(page.locator('#domGame')).toBeVisible();
+  await expect(page.locator('#domGame')).toContainText('مباراة جارية');
+  expect(await page.locator('body').evaluate(el => el.classList.contains('domino-immersive'))).toBeTruthy();
+
   await page.locator('[data-voice-mic]').click();
   await expect(page.locator('[data-voice-status]')).toContainText('المايك مقفول');
   await expect.poll(() => page.evaluate(() => window.__simulatedMicTrack)).toBeFalsy();
