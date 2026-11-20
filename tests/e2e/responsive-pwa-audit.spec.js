@@ -58,6 +58,20 @@ async function openRole(page, role) {
   } else {
     await expect(page.locator('[data-go="employeesCard"]')).toBeHidden();
     await expect(page.locator('[data-go="admin"]')).toBeHidden();
+    await expect(page.locator('[data-go="employeeTargets"]')).toBeVisible();
+    await expect(page.locator('[data-go="invoices"]')).toBeVisible();
+    await expect(page.locator('[data-go="lounge"]')).toBeVisible();
+    await page.locator('[data-go="employeeTargets"]').click();
+    await expect(page.locator('#employeeTargetPanel')).toBeVisible();
+    await expect(page.locator('.pro-workspace')).toBeHidden();
+    await page.locator('[data-go="invoices"]').click();
+    await expect(page.locator('#invoicePanel')).toBeVisible();
+    await expect(page.locator('.pro-workspace')).toBeHidden();
+    await page.locator('[data-go="lounge"]').click();
+    await expect(page.locator('#loungePanel')).toBeVisible();
+    await expect(page.locator('.pro-workspace')).toBeHidden();
+    await page.locator('[data-go="top"]').click();
+    await expect(page.locator('.pro-workspace')).toBeVisible();
   }
   expect(errors, 'No uncaught JS errors during role render').toEqual([]);
 }
@@ -121,6 +135,11 @@ test.describe('full dashboard responsive visual audit', () => {
       await expect(page.locator('.pro-sidebar')).toBeVisible();
       await expect(page.locator('[data-go="top"]')).toBeVisible();
       await expect(page.locator('[data-go="currentCard"]')).toBeVisible();
+      if (role === 'employee') {
+        await expect(page.locator('[data-go="employeeTargets"]')).toBeVisible();
+        await expect(page.locator('[data-go="invoices"]')).toBeVisible();
+        await expect(page.locator('[data-go="lounge"]')).toBeVisible();
+      }
     });
   }
 });
