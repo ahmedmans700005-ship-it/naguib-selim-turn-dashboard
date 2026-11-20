@@ -57,6 +57,40 @@ async function setup() {
   return { db, env, call };
 }
 
+
+test("manual start-new-day forces out active employees but preserves attendance and shift archive", async () => {
+  const { db, call } = await setup();
+  const employeeId = (await call("/api/state")).data.employees[0].id;
+  const employee = await call("/api/employee/request", { method: "POST", body: { employeeId } });
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const requestId = (await call("/api/state", { cookie: admin.cookie })).data.pending[0].id;
+  await call("/api/admin/approve", { method: "POST", body: { requestId }, cookie: admin.cookie });
+
+  const before = db.raw.prepare("SELECT COUNT(*) AS n FROM employee_day_sessions WHERE employee_id=?").get(employeeId).n;
+  assert.equal(before, 1);
+  const reset = await call("/api/admin/reset-day", { method: "POST", body: {}, cookie: admin.cookie });
+  assert.equal(reset.response.status, 200);
+  assert.equal(reset.data.loggedOut, 1);
+  assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM employee_presence WHERE employee_id=?").get(employeeId).n, 0);
+  assert.equal(db.raw.prepare("SELECT status FROM employee_access_state WHERE employee_id=?").get(employeeId).status, "forced_out");
+  assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM employee_day_sessions WHERE employee_id=?").get(employeeId).n, 1);
+  assert.equal(db.raw.prepare("SELECT result FROM shifts WHERE employee_id=? ORDER BY id DESC LIMIT 1").get(employeeId).result, "skipped");
+  assert.equal((await call("/api/state", { cookie: employee.cookie })).data.session, null);
+  assert.equal((await call("/api/state", { cookie: admin.cookie })).data.session, null, "manual day reset rotates the admin session too");
+
+  const returnRequest = await call("/api/employee/request", { method: "POST", body: { employeeId } });
+  assert.equal(returnRequest.response.status, 200);
+  assert.equal(returnRequest.data.requiresApproval, true, JSON.stringify(returnRequest.data));
+  const adminAgain = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  assert.equal((await call("/api/state", { cookie: adminAgain.cookie })).data.pending.length, 1);
+});
+
+test("admin employee reorder arrows submit through exactly one live-roster handler", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.equal(html.includes("$('employees').onclick="), false, "obsolete second live-arrow handler must stay removed");
+  assert.equal(html.includes("if(b.dataset.up||b.dataset.down)return;"), true, "employee admin must leave arrows to the single live-roster handler");
+});
+
 test("public employee ID cannot mint a second session after attendance", async () => {
   const { call } = await setup();
   const state = await call("/api/state");
