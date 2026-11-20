@@ -362,6 +362,25 @@ button.danger{background:linear-gradient(110deg,#d93e50,#ef6470);color:#fff;box-
 <div class="stack"><button id="reset" class="secondary">تصفير كل العدادات</button><button id="logout" class="danger">خروج</button></div></div></section>
 </main>
 <script>
+
+/* Lightweight privacy-safe telemetry: never collect form values, cookies, tokens or request bodies. */
+(()=>{
+ const originalFetch=window.fetch.bind(window), sent=new Set();
+ const report=(kind,message,source="",details="")=>{
+  const clean=String(message||"Unknown error").slice(0,500), key=kind+"|"+clean+"|"+location.pathname;
+  if(sent.has(key))return; sent.add(key); if(sent.size>80)sent.clear();
+  const payload=JSON.stringify({source:String(source||kind).split("?")[0].slice(0,180),message:clean,page:location.pathname,details:String(details||"").slice(0,240)});
+  try{if(navigator.sendBeacon){const blob=new Blob([payload],{type:"application/json"});if(navigator.sendBeacon("/api/monitor/errors",blob))return;}}catch{}
+  try{originalFetch("/api/monitor/errors",{method:"POST",headers:{"content-type":"application/json"},credentials:"same-origin",keepalive:true,body:payload}).catch(()=>{});}catch{}
+ };
+ window.addEventListener("error",event=>report("javascript",event.message||"Runtime error",event.filename||"runtime",(event.lineno||0)+":"+(event.colno||0)));
+ window.addEventListener("unhandledrejection",event=>{const reason=event.reason;report("unhandledrejection",reason?.message||String(reason||"Unhandled promise rejection"),"promise",reason?.name||"");});
+ window.fetch=async(...args)=>{
+  const requestUrl=typeof args[0]==="string"?args[0]:args[0]?.url||"";
+  try{const response=await originalFetch(...args);if(response.status>=500&&requestUrl.startsWith("/api/")&&!requestUrl.startsWith("/api/monitor/errors"))report("api", "API returned HTTP "+response.status,requestUrl);return response;}
+  catch(error){if(requestUrl.startsWith("/api/")&&!requestUrl.startsWith("/api/monitor/errors"))report("network",error?.message||"Network request failed",requestUrl);throw error;}
+ };
+})();
 /* Surface startup/runtime failures instead of leaving every control apparently dead. */
 window.addEventListener('error',event=>{
  const box=document.getElementById('notice');
