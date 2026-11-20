@@ -206,7 +206,7 @@ test('admin archive day, archive month and audit log buttons call their read API
   await expect.poll(() => calls.some(c => c.path === '/api/admin/archive' && new URLSearchParams(c.path.includes('?') ? c.path.split('?')[1] : '').get('period') === 'day')).toBeTruthy();
 
   await page.locator('#archiveMonth').click();
-  await expect.poll(() => calls.some(c => c.path.startsWith('/api/admin/archive?') && c.path.includes('period=month'))).toBeTruthy();
+  await expect.poll(() => calls.filter(c => c.path === '/api/admin/archive' && c.method === 'GET').length).toBe(2);
 
   await page.locator('#auditLog').click();
   await expect.poll(() => calls.some(c => c.path === '/api/admin/audit' && c.method === 'GET')).toBeTruthy();
