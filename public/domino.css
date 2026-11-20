@@ -353,3 +353,28 @@ body.domino-immersive #dominoPanel .dom-game.dom-playing{position:fixed!importan
 @media(orientation:portrait) and (max-width:760px){
  body.domino-immersive #dominoPanel .dom-game.dom-playing{width:100dvh!important;height:100vw!important;left:100vw!important;top:0!important;right:auto!important;bottom:auto!important;transform:rotate(90deg)!important;transform-origin:top left!important}
 }
+
+/* Layout audit fix: keep compact player seats clear of the central table and hand. */
+#dominoPanel .dom-game.dom-playing .dom-seat,
+#dominoPanel .dom-game.dom-playing .dom-seat[data-position]{
+  width:clamp(88px,13vw,112px)!important;
+  min-width:0!important;
+  max-width:clamp(88px,13vw,112px)!important;
+  height:58px!important;
+  min-height:58px!important;
+  max-height:58px!important;
+  padding:3px 5px!important;
+  overflow:hidden!important;
+  gap:2px!important;
+}
+#dominoPanel .dom-game.dom-playing .dom-seat[data-position="top"]{top:3%!important;left:50%!important;transform:translateX(-50%)!important}
+#dominoPanel .dom-game.dom-playing .dom-seat[data-position="bottom"]{bottom:19%!important;left:50%!important;transform:translateX(-50%)!important}
+#dominoPanel .dom-game.dom-playing .dom-seat[data-position="left"]{top:45%!important;left:1%!important;transform:translateY(-50%)!important}
+#dominoPanel .dom-game.dom-playing .dom-seat[data-position="right"]{top:45%!important;right:1%!important;transform:translateY(-50%)!important}
+#dominoPanel .dom-game.dom-playing .dom-seat>small:first-child,
+#dominoPanel .dom-game.dom-playing .dom-seat .dom-active-label,
+#dominoPanel .dom-game.dom-playing .dom-seat .dom-seat-timer{display:none!important}
+#dominoPanel .dom-game.dom-playing .dom-seat b{display:flex!important;align-items:center!important;justify-content:center!important;gap:4px!important;margin:0!important;font-size:11px!important;line-height:1.15!important}
+#dominoPanel .dom-game.dom-playing .dom-seat .dom-avatar{width:23px!important;height:23px!important;min-width:23px!important;margin:0!important;font-size:12px!important}
+#dominoPanel .dom-game.dom-playing .dom-seat .dom-stone-count{display:block!important;margin:1px 0 0!important;padding:1px 4px!important;font-size:9px!important;line-height:1.2!important;white-space:nowrap!important}
+#dominoPanel .dom-game.dom-playing .dom-board{top:31%!important;height:29%!important}
