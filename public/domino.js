@@ -97,7 +97,7 @@ function voiceSync(state){
  const me=String(window.__dominoPlayerId||"");
  for(const player of state.players||[]){if(String(player.id)===me)continue;voiceCreatePeer(player);voiceOfferIfNeeded(player)}
  for(const id of [...voicePeers.keys()])if(!(state.players||[]).some(p=>String(p.id)===id))voiceClosePeer(id);
- if(voiceStarted){voiceStatus(voiceMicStream?"المايك مفتوح • "+(voiceMuted?"الصوت مكتوم":"الصوت شغال"):"المايك مقفول • "+(voiceMuted?"اضغط تشغيل الصوت":"تقدر تسمع اللاعبين"));voicePollSignals(state.players||[])}
+ if(voiceStarted){voiceStatus(voiceMicStream?"المايك مفتوح • إرسال الصوت مفعّل":"المايك مقفول • تقدر تسمع اللاعبين بعد تشغيل الصوت");voicePollSignals(state.players||[])}
 }
 async function voiceToggleMic(){
  voiceUnlocked=true;
