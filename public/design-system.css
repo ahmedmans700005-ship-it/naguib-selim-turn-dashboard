@@ -1474,3 +1474,11 @@ button.danger{color:#fff!important;background:linear-gradient(135deg,#c85d65,#a9
   .pro-workspace{grid-template-columns:minmax(0,1.1fr) minmax(340px,.9fr)!important}
   .pro-workspace .card{padding:22px!important}
 }
+
+
+/* Immersive domino mode owns the full viewport; keep the fixed dashboard nav
+   from covering game controls on short/mobile landscape screens. */
+@media(max-width:900px){
+  body.domino-immersive .pro-sidebar{display:none!important}
+  body.domino-immersive .pro-main{padding-bottom:12px!important}
+}
