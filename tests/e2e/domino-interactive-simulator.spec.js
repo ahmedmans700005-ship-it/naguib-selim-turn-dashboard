@@ -137,9 +137,9 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
 
   // The fake peer connection and fake microphone keep this test fully simulated.
   console.log('SIM DEBUG ' + JSON.stringify({ apiCalls, voiceSignals, peerCreated: await page.evaluate(() => window.__simulatedPeerCreated || 0), offerCreated: await page.evaluate(() => window.__simulatedOfferCreated || 0), browserErrors }));
-  await expect.poll(() => page.evaluate(() => window.__simulatedPeerCreated || 0)).toBe(1);
-  await expect.poll(() => page.evaluate(() => window.__simulatedOfferCreated || 0)).toBe(1);
-  await expect.poll(() => voiceSignals.some(signal => signal.type === 'offer')).toBeTruthy();
+  await expect.poll(() => page.evaluate(() => window.__simulatedPeerCreated || 0)).toBe(3);
+  await expect.poll(() => page.evaluate(() => window.__simulatedOfferCreated || 0)).toBe(3);
+  await expect.poll(() => voiceSignals.filter(signal => signal.type === 'offer').length).toBe(3);
   await page.locator('[data-voice-mute]').click();
   await expect(page.locator('[data-voice-mute]')).toContainText('كتم صوت اللاعبين');
   await page.locator('[data-voice-mic]').click();
