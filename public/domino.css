@@ -368,7 +368,7 @@ body.domino-immersive #dominoPanel .dom-game.dom-playing{position:fixed!importan
   gap:2px!important;
 }
 #dominoPanel .dom-game.dom-playing .dom-seat[data-position="top"]{top:3%!important;left:50%!important;transform:translateX(-50%)!important}
-#dominoPanel .dom-game.dom-playing .dom-seat[data-position="bottom"]{bottom:19%!important;left:50%!important;transform:translateX(-50%)!important}
+#dominoPanel .dom-game.dom-playing .dom-seat[data-position="bottom"]{bottom:22%!important;left:50%!important;transform:translateX(-50%)!important}
 #dominoPanel .dom-game.dom-playing .dom-seat[data-position="left"]{top:45%!important;left:1%!important;transform:translateY(-50%)!important}
 #dominoPanel .dom-game.dom-playing .dom-seat[data-position="right"]{top:45%!important;right:1%!important;transform:translateY(-50%)!important}
 #dominoPanel .dom-game.dom-playing .dom-seat>small:first-child,
