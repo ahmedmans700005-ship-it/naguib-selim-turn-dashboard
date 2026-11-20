@@ -27,8 +27,19 @@ jobs:
         run: npm install --no-save --ignore-scripts @playwright/test
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
-      - name: Test live dashboard
+      - name: Start local dashboard preview
+        run: |
+          python3 -m http.server 8787 --directory public > /tmp/dashboard-http.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8787/ > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/dashboard-http.log
+          exit 1
+      - name: Test current branch dashboard
         run: npx playwright test
         env:
           CI: true
-          BASE_URL: https://naguib-selim-turn-dashboard.ahmed-mans-700005.workers.dev
+          BASE_URL: http://127.0.0.1:8787
