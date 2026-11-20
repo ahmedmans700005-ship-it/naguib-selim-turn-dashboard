@@ -7,7 +7,7 @@ const css = readFileSync(new URL("../public/domino.css", import.meta.url), "utf8
 
 test("domino fullscreen requests landscape without blocking when unsupported", () => {
   assert.match(js, /requestFullscreen\(\{navigationUI:"hide"\}\)/);
-  assert.match(js, /screen\.orientation\?\.lock\("landscape"\)\.catch\(\(\)=>\{\}\)/);
+  assert.match(js, /screen\\.orientation\\.lock\\("landscape"\\)\\.catch\\(\(\)=>\{\}\\)/);
   assert.match(js, /function releaseDominoFullscreen\(\)/);
 });
 
