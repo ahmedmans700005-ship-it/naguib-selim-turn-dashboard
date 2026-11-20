@@ -76,11 +76,13 @@ test("manual start-new-day forces out active employees but preserves attendance 
   assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM employee_day_sessions WHERE employee_id=?").get(employeeId).n, 1);
   assert.equal(db.raw.prepare("SELECT result FROM shifts WHERE employee_id=? ORDER BY id DESC LIMIT 1").get(employeeId).result, "skipped");
   assert.equal((await call("/api/state", { cookie: employee.cookie })).data.session, null);
+  assert.equal((await call("/api/state", { cookie: admin.cookie })).data.session, null, "manual day reset rotates the admin session too");
 
   const returnRequest = await call("/api/employee/request", { method: "POST", body: { employeeId } });
   assert.equal(returnRequest.response.status, 200);
   assert.equal(returnRequest.data.requiresApproval, true);
-  assert.equal((await call("/api/state", { cookie: admin.cookie })).data.pending.length, 1);
+  const adminAgain = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  assert.equal((await call("/api/state", { cookie: adminAgain.cookie })).data.pending.length, 1);
 });
 
 test("admin employee reorder arrows submit through exactly one live-roster handler", async () => {
