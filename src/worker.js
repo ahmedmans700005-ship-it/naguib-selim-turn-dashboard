@@ -776,8 +776,8 @@ async function handleDominoApi(request,env,session,path){
    let player,actingPlayerId=actorId,input;
    if(timedOut){
     if(!game.players.some(p=>p.id===actorId))return json({error:"أنت مش لاعب في الغرفة."},403);
-    if(!game.turnStartedAt)game.turnStartedAt=Date.now()-20000;
-    if(Date.now()-Number(game.turnStartedAt)<20000)return json({error:"لسه وقت الدور ما انتهيش."},409);
+    if(!game.turnStartedAt)game.turnStartedAt=Date.now();
+    if(Date.now()-Number(game.turnStartedAt)<60000)return json({error:"لسه وقت الدور ما انتهيش."},409);
     player=game.players[game.turn];if(!player)return json({error:"الدور الحالي غير معروف."},409);
     actingPlayerId=player.id;actorName=player.name;
     const choice=dominoLegalMoves(game,actingPlayerId)[0];
