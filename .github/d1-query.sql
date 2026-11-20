@@ -4,3 +4,5 @@ SELECT json_object(
  'employee_columns',(SELECT json_group_array(name) FROM pragma_table_info('employees')),
  'request_columns',(SELECT json_group_array(name) FROM pragma_table_info('turn_requests'))
 ) AS schema_audit;
+
+-- schema inventory only; no data writes
