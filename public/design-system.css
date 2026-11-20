@@ -1375,3 +1375,102 @@ button.danger{color:#fff!important;background:linear-gradient(135deg,#c85d65,#a9
   #adminPanel label,#adminPanel .muted,#adminPanel small,
   #archiveResults{text-align:right!important;direction:rtl!important}
 }
+
+
+/* PRODUCT UI POLISH — responsive RTL layout, visual hierarchy and touch targets.
+   CSS-only: preserves dashboard behavior, data, target integration and game surfaces. */
+:root{
+  --ui-ink:#142d4d;
+  --ui-muted:#71839a;
+  --ui-line:#e3eaf2;
+  --ui-surface:#fff;
+  --ui-shadow:0 8px 26px rgba(19,47,81,.065);
+}
+.pro-shell{direction:rtl!important;background:#f3f6fb;max-width:1920px!important}
+.pro-main{direction:rtl!important;text-align:right!important;min-width:0}
+.pro-welcome{direction:rtl!important;text-align:right!important;align-items:center!important;margin-bottom:22px!important}
+.pro-welcome>div:first-child{min-width:0}
+.pro-welcome h2{color:#142f53!important;font-size:clamp(22px,2vw,30px)!important;line-height:1.35!important}
+.pro-welcome p{font-size:13px!important;line-height:1.8!important}
+.pro-stats{gap:14px!important}
+.pro-stat{border-radius:18px!important;min-width:0;box-shadow:0 8px 22px rgba(19,47,81,.11)!important}
+.pro-stat-value{line-height:1.2!important}
+.pro-workspace{align-items:start!important;gap:18px!important;direction:rtl!important}
+.pro-workspace .card,.pro-workspace>#admin,.pro-main>#invoicePanel,.pro-main>#targetOnlyPanel,.pro-main>#loungePanel{
+  min-width:0!important;border:1px solid #e4ebf3!important;border-radius:18px!important;
+  background:#fff!important;box-shadow:0 5px 22px rgba(20,48,82,.055)!important;
+}
+.pro-workspace .card h2,.pro-workspace .card h3{direction:rtl!important;text-align:right!important;line-height:1.5!important}
+.pro-workspace .card p,.pro-workspace .card label,.pro-workspace .card small,
+.pro-workspace .card .muted,.pro-workspace .card .status{direction:rtl!important;text-align:right!important;line-height:1.75}
+.pro-workspace .field{min-width:0!important;align-items:stretch!important}
+.pro-workspace input,.pro-workspace select,.pro-workspace textarea{
+  min-height:43px;max-width:100%;box-sizing:border-box!important;text-align:right!important;
+}
+.pro-workspace button{min-height:40px;max-width:100%;white-space:normal;line-height:1.5}
+.pro-workspace #employees .row{
+  display:flex;flex-wrap:wrap;align-items:center;gap:9px;
+  border:1px solid #edf1f6;border-radius:13px;padding:12px 13px;margin:6px 0;
+  background:#fff!important;min-width:0;
+}
+.pro-workspace #employees .row>*{min-width:0}
+.pro-workspace #current{direction:rtl!important;text-align:right!important;line-height:1.6}
+.pro-workspace #currentTime{direction:rtl!important;text-align:right!important}
+.pro-sidebar{direction:rtl!important}
+.pro-sidebar .pro-nav{direction:rtl!important;text-align:right!important;justify-content:flex-start!important}
+
+/* Tablet and mobile: readable single-column cards and a compact, scrollable bottom nav. */
+@media(max-width:900px){
+  body{background:#f3f6fb!important}
+  .pro-shell{display:flex!important;flex-direction:column!important;width:100%!important;max-width:100%!important}
+  .pro-main{order:1!important;padding:14px 13px calc(92px + env(safe-area-inset-bottom))!important}
+  .pro-welcome{padding:5px 2px 8px!important;margin-bottom:13px!important;align-items:flex-start!important}
+  .pro-welcome h2{font-size:21px!important}
+  .pro-welcome p{font-size:12px!important}
+  .pro-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important;margin-bottom:14px!important}
+  .pro-stat{min-height:94px!important;padding:13px!important;border-radius:15px!important}
+  .pro-stat-value{font-size:25px!important}
+  .pro-stat-label{font-size:10px!important}
+  .pro-workspace{display:flex!important;flex-direction:column!important;gap:12px!important;width:100%!important}
+  .pro-workspace>.grid{display:flex!important;flex-direction:column!important;gap:12px!important;width:100%!important}
+  .pro-workspace .card,.pro-workspace>#admin,.pro-main>#invoicePanel,.pro-main>#targetOnlyPanel,.pro-main>#loungePanel{
+    width:100%!important;max-width:100%!important;padding:15px!important;border-radius:16px!important;
+  }
+  .pro-workspace .card h2{font-size:16px!important;margin-bottom:13px!important}
+  .pro-workspace #employees .row{padding:11px!important;gap:8px!important}
+  .pro-sidebar{
+    position:fixed!important;z-index:100!important;left:0!important;right:0!important;bottom:0!important;top:auto!important;
+    order:3!important;width:100%!important;height:auto!important;min-height:0!important;
+    padding:6px 7px calc(6px + env(safe-area-inset-bottom))!important;
+    display:flex!important;flex-direction:row!important;justify-content:flex-start!important;align-items:stretch!important;
+    gap:5px!important;overflow-x:auto!important;overflow-y:hidden!important;
+    background:rgba(8,35,73,.97)!important;backdrop-filter:blur(14px);
+    box-shadow:0 -7px 24px rgba(7,29,60,.18)!important;
+    scrollbar-width:none!important;
+  }
+  .pro-sidebar::-webkit-scrollbar{display:none!important}
+  .pro-sidebar .pro-nav{
+    flex:0 0 68px!important;width:68px!important;min-width:68px!important;min-height:53px!important;
+    padding:6px 4px!important;border-radius:11px!important;
+    display:flex!important;flex-direction:column!important;justify-content:center!important;align-items:center!important;
+    gap:3px!important;text-align:center!important;font-size:10px!important;line-height:1.25!important;
+  }
+  .pro-sidebar .pro-nav .nav-ico{font-size:17px!important;line-height:1.2!important;width:auto!important}
+  .pro-sidebar .pro-nav.active{background:rgba(255,255,255,.2)!important}
+  .pro-workspace button{min-height:42px!important}
+}
+@media(max-width:420px){
+  .pro-main{padding-inline:10px!important}
+  .pro-stats{gap:8px!important}
+  .pro-stat{min-height:86px!important;padding:11px!important}
+  .pro-stat-value{font-size:23px!important}
+  .pro-workspace .card,.pro-workspace>#admin{padding:13px!important}
+  .pro-sidebar .pro-nav{flex-basis:64px!important;width:64px!important;min-width:64px!important}
+}
+@media(min-width:901px){
+  .pro-shell{grid-template-columns:250px minmax(0,1fr)!important}
+  .pro-main{padding:clamp(24px,2.4vw,42px) clamp(24px,3vw,52px) 48px!important}
+  .pro-sidebar{padding:28px 17px!important}
+  .pro-workspace{grid-template-columns:minmax(0,1.1fr) minmax(340px,.9fr)!important}
+  .pro-workspace .card{padding:22px!important}
+}
