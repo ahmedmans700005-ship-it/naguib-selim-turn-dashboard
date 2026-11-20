@@ -74,8 +74,7 @@ test('employee simulator hides admin panels and marks admin navigation unavailab
   await expect(page.locator('#employeeProfile')).toContainText('Ahmed Simulator');
   await expect(page.locator('#employeeProfile')).toContainText('3 ترن');
   await expect(page.locator('#admin')).toBeHidden();
-  await expect(page.locator('[data-go="admin"]')).toHaveClass(/employee-nav-hide/);
-  await expect(page.locator('[data-go="admin"]')).toHaveClass(/hidden/);
+  await expect(page.locator('[data-go="admin"]')).toBeHidden();
   await expect(page.locator('#employeesCard')).toBeHidden();
   await expect(page.locator('#archiveResults')).toBeEmpty();
   expect(calls.some(call => call.path === '/api/admin/archive' || call.path === '/api/admin/audit')).toBeFalsy();
