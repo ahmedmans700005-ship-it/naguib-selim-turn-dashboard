@@ -36,7 +36,7 @@ async function installApiSimulator(page, state, calls) {
     let result = { ok: true };
     if (url.pathname === '/api/state') result = state;
     else if (url.pathname === '/api/employee/profile-photo') result = { photoData: null };
-    else if (url.pathname === '/api/targets') result = { employees: [], periodDays: 30, commitmentIncrease: 0, currentDay: 1, remainingDays: 29 };
+    else if (url.pathname === '/api/targets') result = { employees: [{ name: 'Ahmed Simulator', target: { consumer: 1000, commercial: 2000, total: 3000 }, commitment: { consumer: 500, commercial: 1000, total: 1500 }, sales: { consumer: 250, commercial: 750, total: 1000 }, gap: { consumer: 750, commercial: 1250, total: 2000 }, daily: { consumer: 50, commercial: 100, total: 150 }, pendingInvoices: { consumer: 10, commercial: 20, total: 30 }, targetPercent: 33.3, commitmentPercent: 66.7 }] , periodDays: 30, commitmentIncrease: 0, currentDay: 1, remainingDays: 29 };
     else if (url.pathname === '/api/invoices') result = { requests: [], invoices: [], summary: { count: 0, total: 0 }, byEmployee: [] };
     else if (url.pathname === '/api/push/config') result = { enabled: false, publicKey: null };
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(result) });
@@ -269,4 +269,37 @@ test('admin notification inbox marks notifications as read', async ({ page }) =>
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.locator('#markNotifications').click();
   await expect.poll(() => calls.some(c => c.path === '/api/notifications/read' && c.method === 'POST')).toBeTruthy();
+});
+
+
+test('employee target panel renders the employee-only target values instead of null', async ({ page }) => {
+  const calls = [];
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await installApiSimulator(page, structuredClone(employeeState), calls);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+
+  await page.locator('#employeeTargetsToggle').click();
+  await expect(page.locator('#employeeTargetsPanel')).toBeVisible();
+  await expect(page.locator('#employeeTargetsContent')).toContainText('3,000 ج.م');
+  await expect(page.locator('#employeeTargetsContent')).toContainText('1,500 ج.م');
+  await expect(page.locator('#employeeTargetsContent')).toContainText('33.3%');
+  await expect.poll(() => calls.some(call => call.path === '/api/targets' && call.method === 'GET')).toBeTruthy();
+  expect(await page.locator('#employeeTargetsContent').innerText()).not.toContain('null');
+  expect(errors).toEqual([]);
+});
+
+test('employee target panel shows a readable empty-state message when the API has no employee row', async ({ page }) => {
+  const calls = [];
+  await installApiSimulator(page, structuredClone(employeeState), calls);
+  await page.route('**/api/targets', async route => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ employees: [], periodDays: 30, commitmentIncrease: 0, currentDay: 1, remainingDays: 29 })
+  }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.locator('#employeeTargetsToggle').click();
+  await expect(page.locator('#employeeTargetsContent')).toContainText('لا توجد بيانات');
+  expect(await page.locator('#employeeTargetsContent').innerText()).not.toContain('null');
 });
