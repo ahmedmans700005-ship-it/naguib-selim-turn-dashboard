@@ -1750,3 +1750,6 @@ button.danger{color:#fff!important;background:linear-gradient(135deg,#c85d65,#a9
   .pro-sidebar .pro-nav.hidden{display:none!important}
   body.domino-immersive .pro-sidebar{display:none!important}
 }
+
+/* Ensure view-level hidden state wins over later layout display rules. */
+.pro-workspace.hidden,#employeeTargetPanel.hidden,#invoicePanel.hidden,#loungePanel.hidden,#targetOnlyPanel.hidden{display:none!important}
