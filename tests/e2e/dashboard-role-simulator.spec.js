@@ -172,3 +172,53 @@ test('admin resolves a specific employee client as success or failure', async ({
     call.body?.result === 'success'
   )).toBeTruthy();
 });
+
+
+test('admin turn resolution, skip, advance and notifications invoke matching APIs', async ({ page }) => {
+  const calls = [];
+  await installApiSimulator(page, structuredClone(adminState), calls);
+  page.on('dialog', dialog => dialog.accept());
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.locator('[data-go="admin"]').click();
+
+  await page.locator('#countCurrent').click();
+  await expect.poll(() => calls.some(c => c.path === '/api/admin/resolve' && c.body?.result === 'counted')).toBeTruthy();
+
+  await page.locator('#skipCurrent').click();
+  await expect.poll(() => calls.some(c => c.path === '/api/admin/resolve' && c.body?.result === 'skipped')).toBeTruthy();
+
+  await page.locator('#advanceCurrent').click();
+  await expect.poll(() => calls.some(c => c.path === '/api/admin/advance' && c.method === 'POST')).toBeTruthy();
+
+  await page.locator('#notifyCurrent').click();
+  await expect.poll(() => calls.some(c => c.path === '/api/admin/notify-current' && c.method === 'POST')).toBeTruthy();
+});
+
+test('admin archive day, archive month and audit log buttons call their read APIs', async ({ page }) => {
+  const calls = [];
+  await installApiSimulator(page, structuredClone(adminState), calls);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.locator('[data-go="admin"]').click();
+
+  await page.locator('#archiveDay').click();
+  await expect.poll(() => calls.some(c => c.path === '/api/admin/archive' && new URLSearchParams(c.path.includes('?') ? c.path.split('?')[1] : '').get('period') === 'day')).toBeTruthy();
+
+  await page.locator('#archiveMonth').click();
+  await expect.poll(() => calls.some(c => c.path.startsWith('/api/admin/archive?') && c.path.includes('period=month'))).toBeTruthy();
+
+  await page.locator('#auditLog').click();
+  await expect.poll(() => calls.some(c => c.path === '/api/admin/audit' && c.method === 'GET')).toBeTruthy();
+});
+
+test('admin cancel-assignment control invokes its endpoint', async ({ page }) => {
+  const calls = [];
+  await installApiSimulator(page, structuredClone(adminState), calls);
+  page.on('dialog', dialog => dialog.accept());
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.locator('[data-go="admin"]').click();
+  await page.locator('#cancelAssignment').click();
+  await expect.poll(() => calls.some(c => c.path === '/api/admin/cancel-assignment' && c.method === 'POST')).toBeTruthy();
+});
