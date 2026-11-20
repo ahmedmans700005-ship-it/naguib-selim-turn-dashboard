@@ -83,6 +83,7 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(result) });
   });
 
+  await page.setViewportSize({ width: 844, height: 390 });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('.pro-shell')).toBeVisible();
   await page.locator('[data-go="lounge"]').click();
@@ -91,6 +92,40 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
   await page.locator('#domCreate').click();
   await expect(page.locator('#domGame')).toBeVisible();
   await expect(page.locator('#domGame')).toContainText('مباراة جارية');
+  // Mobile-landscape table simulation: every seat, board and hand must be visible.
+  await expect(page.locator('#domGame .dom-seat')).toHaveCount(2);
+  await expect(page.locator('#domGame .dom-seat[data-position="bottom"]')).toContainText('Ahmed Simulator');
+  await expect(page.locator('#domGame .dom-seat[data-position="top"]')).toContainText('Tarek Simulator');
+  await expect(page.locator('#domGame .dom-board')).toBeVisible();
+  await expect(page.locator('#domGame .dom-hand')).toBeVisible();
+  const tableLayout = await page.locator('#domGame').evaluate(root => {
+    const rect = selector => {
+      const el = root.querySelector(selector);
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) };
+    };
+    return {
+      viewport: { width: innerWidth, height: innerHeight },
+      fullscreenRoom: document.body.classList.contains('domino-immersive'),
+      table: rect('.dom-board'), hand: rect('.dom-hand'),
+      seats: [...root.querySelectorAll('.dom-seat')].map(el => ({
+        name: el.innerText.replace(/\\s+/g, ' ').trim(),
+        position: el.dataset.position,
+        rect: (() => { const r = el.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), right: Math.round(r.right), bottom: Math.round(r.bottom) }; })()
+      }))
+    };
+  });
+  expect(tableLayout.fullscreenRoom).toBeTruthy();
+  expect(tableLayout.table.width).toBeGreaterThan(0);
+  expect(tableLayout.hand.height).toBeGreaterThan(0);
+  for (const seat of tableLayout.seats) {
+    expect(seat.rect.x).toBeGreaterThanOrEqual(0);
+    expect(seat.rect.y).toBeGreaterThanOrEqual(0);
+    expect(seat.rect.right).toBeLessThanOrEqual(tableLayout.viewport.width);
+    expect(seat.rect.bottom).toBeLessThanOrEqual(tableLayout.viewport.height);
+  }
+  console.log('DOMINO MOBILE SIMULATOR ' + JSON.stringify(tableLayout));
   await expect(page.locator('[data-voice-mic]')).toBeVisible();
   await expect(page.locator('[data-voice-mute]')).toBeVisible();
 
