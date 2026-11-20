@@ -723,7 +723,6 @@ function bindTargetRefreshButton(id){
 bindTargetRefreshButton('refreshAdminTargets');
 bindTargetRefreshButton('refreshEmployeeTargets');
 document.addEventListener('click',event=>{
- if(event.target?.closest?.('#employeeTargetsToggle')){event.preventDefault();event.stopPropagation();const nav=document.querySelector('.employee-target-nav');if(nav&&!nav.classList.contains('hidden'))nav.click();else{$('employeeTargetsPanel')?.classList.remove('hidden');$('employeeTargetPanel')?.classList.remove('hidden');document.querySelector('.pro-workspace')?.classList.add('hidden');document.querySelector('.pro-welcome')?.classList.add('hidden');$('proStats')?.classList.add('hidden');}loadTargets();$('employeeTargetPanel')?.scrollIntoView({behavior:'smooth',block:'start'});}
  if(event.target?.id==='exportAdminTargets'){
   const data=targetDataCache;
   if(!data?.employees?.length){notice('بيانات التارجت غير محمّلة؛ راجع إعدادات ربط Google Sheets ثم حدّث الأرقام.');return;}
