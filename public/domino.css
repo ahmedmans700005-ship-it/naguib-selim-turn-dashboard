@@ -254,7 +254,7 @@
   #dominoPanel .dom-game.dom-playing .dom-seat b{font-size:10px}
   #dominoPanel .dom-game.dom-playing .dom-seat small{font-size:8px}
   #dominoPanel .dom-game.dom-playing .dom-seat[data-position="top"]{grid-row:2}
-  #dominoPanel .dom-game.dom-playing .dom-seat[data-position="bottom"]{grid-row:4}
+  #dominoPanel .dom-game.dom-playing .dom-seat[data-position="bottom"]{grid-row:4;height:40px;max-height:40px;overflow:hidden}
   #dominoPanel .dom-game.dom-playing .dom-board{min-height:95px!important;max-height:34vh;border-width:5px!important;padding:8px 5px!important}
   #dominoPanel .dom-game.dom-playing .dom-board .dom-tile{width:48px;height:27px;min-width:48px}
   #dominoPanel .dom-game.dom-playing .dom-score{grid-row:2;font-size:9px;padding:3px 7px}
