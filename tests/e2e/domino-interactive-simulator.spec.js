@@ -19,17 +19,21 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
     myLastClientDecision: null, targetOnline: false
   };
   const game = {
-    code: 'SIM123', status: 'playing', playerCount: 2, mode: 'individual',
+    code: 'SIM123', status: 'playing', playerCount: 4, mode: 'individual',
     hostId: 1, turn: 0, turnStartedAt: Date.now(),
     players: [
       { id: 1, name: 'Ahmed Simulator', seat: 0 },
-      { id: 2, name: 'Tarek Simulator', seat: 1 }
+      { id: 2, name: 'Tarek Simulator', seat: 1 },
+      { id: 3, name: 'Abdullah Simulator', seat: 2 },
+      { id: 4, name: 'Ibrahim Simulator', seat: 3 }
     ],
     hands: {
       1: [{ id: 'tile-1', a: 6, b: 6 }],
-      2: [{ id: 'tile-2', a: 5, b: 4 }]
+      2: [{ id: 'tile-2', a: 5, b: 4 }],
+      3: [{ id: 'tile-3', a: 3, b: 2 }],
+      4: [{ id: 'tile-4', a: 1, b: 0 }]
     },
-    handCounts: { 1: 1, 2: 1 }, stock: Array(14).fill({}),
+    handCounts: { 1: 1, 2: 1, 3: 1, 4: 1 }, stock: Array(14).fill({}),
     board: [], matchScores: { 1: 0, 2: 0 }, lastMove: null
   };
 
@@ -65,7 +69,7 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
     if (path === '/api/state') result = state;
     else if (path === '/api/employee/profile-photo') result = { photoData: null };
     else if (path === '/api/domino/lobby') result = {
-      staff: [{ id: 1, name: 'Ahmed Simulator' }, { id: 2, name: 'Tarek Simulator' }],
+      staff: [{ id: 1, name: 'Ahmed Simulator' }, { id: 2, name: 'Tarek Simulator' }, { id: 3, name: 'Abdullah Simulator' }, { id: 4, name: 'Ibrahim Simulator' }],
       rooms: [], leaderboard: [], history: [], invites: [], playerId: 1, isAdmin: false, month: 'SIM'
     };
     else if (path === '/api/domino/rooms' && method === 'POST') result = { code: 'SIM123' };
@@ -93,9 +97,11 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
   await expect(page.locator('#domGame')).toBeVisible();
   await expect(page.locator('#domGame')).toContainText('مباراة جارية');
   // Mobile-landscape table simulation: every seat, board and hand must be visible.
-  await expect(page.locator('#domGame .dom-seat')).toHaveCount(2);
+  await expect(page.locator('#domGame .dom-seat')).toHaveCount(4);
   await expect(page.locator('#domGame .dom-seat[data-position="bottom"]')).toContainText('Ahmed Simulator');
-  await expect(page.locator('#domGame .dom-seat[data-position="top"]')).toContainText('Tarek Simulator');
+  await expect(page.locator('#domGame .dom-seat[data-position="left"]')).toContainText('Tarek Simulator');
+  await expect(page.locator('#domGame .dom-seat[data-position="top"]')).toContainText('Abdullah Simulator');
+  await expect(page.locator('#domGame .dom-seat[data-position="right"]')).toContainText('Ibrahim Simulator');
   await expect(page.locator('#domGame .dom-board')).toBeVisible();
   await expect(page.locator('#domGame .dom-hand')).toBeVisible();
   const tableLayout = await page.locator('#domGame').evaluate(root => {
