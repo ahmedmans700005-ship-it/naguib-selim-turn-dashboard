@@ -1,1 +1,1 @@
-SELECT json_object('saved_admin_credential_rows',(SELECT COUNT(*) FROM admin_credentials),'failed_attempt_rows',(SELECT COUNT(*) FROM login_attempts),'recent_failed_attempts',(SELECT COUNT(*) FROM login_attempts WHERE attempted_at >= datetime('now','-15 minutes')),'active_day',(SELECT json_object('day_key',day_key,'started_at',started_at,'started_by',started_by) FROM active_day WHERE id=1)) AS admin_login_diagnostic;
+DELETE FROM login_attempts;
