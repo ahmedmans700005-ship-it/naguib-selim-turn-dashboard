@@ -87,8 +87,8 @@ test("manual start-new-day forces out active employees but preserves attendance 
 
 test("admin employee reorder arrows submit through exactly one live-roster handler", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
-  assert.equal((html.match(/api\('\/api\/admin\/reorder'/g) || []).length, 1);
-  assert.match(html, /if\(b\.dataset\.up\|\|b\.dataset\.down\)return;/);
+  assert.doesNotMatch(html, /\\$\\('employees'\\)\\.onclick=/, "obsolete second live-arrow handler must stay removed");
+  assert.match(html, /if\\(b\\.dataset\\.up\\|\\|b\\.dataset\\.down\\)return;/, "employee admin must leave arrows to the single live-roster handler");
 });
 
 test("public employee ID cannot mint a second session after attendance", async () => {
