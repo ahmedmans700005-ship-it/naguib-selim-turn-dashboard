@@ -1351,15 +1351,31 @@ async function handleApi(request, env) {
     }
     if (path === "/api/admin/reset-day") {
       const day=cairoDay();
-      await env.DB.batch([
+      // A manual day reset can happen without the Cairo date changing. Explicitly
+      // invalidate every employee session that has logged in during this day,
+      // just like the dedicated force-logout action, while preserving attendance
+      // history in employee_day_sessions and the shifts archive.
+      await ensureEmployeePresence(env.DB);
+      const loggedIn=await env.DB.prepare(
+        "SELECT DISTINCT e.id,e.name FROM employees e JOIN employee_day_sessions d ON d.employee_id=e.id AND d.day_key=? LEFT JOIN employee_access_state x ON x.employee_id=e.id AND x.day_key=d.day_key WHERE e.active=1 AND e.frozen=0 AND (x.status IS NULL OR x.status='active') ORDER BY e.sort_order,e.id"
+      ).bind(day).all();
+      const operations=[
         env.DB.prepare("UPDATE shifts SET result='skipped',resolved_at=CURRENT_TIMESTAMP WHERE resolved_at IS NULL AND received_at IS NULL"),
         env.DB.prepare("UPDATE turn_requests SET status='cancelled',reviewed_at=CURRENT_TIMESTAMP WHERE status IN ('pending','approved')"),
         env.DB.prepare("UPDATE active_day SET day_key=?,started_at=CURRENT_TIMESTAMP,started_by='admin' WHERE id=1").bind(day),
-        env.DB.prepare("UPDATE employees SET turns=0")
-      ]);
+        env.DB.prepare("UPDATE employees SET turns=0"),
+        env.DB.prepare("DELETE FROM employee_presence")
+      ];
+      for(const employee of (loggedIn.results||[])){
+        operations.push(
+          env.DB.prepare("INSERT INTO employee_access_state(employee_id,day_key,status,updated_at) VALUES(?,?,'forced_out',CURRENT_TIMESTAMP) ON CONFLICT(employee_id) DO UPDATE SET day_key=excluded.day_key,status='forced_out',updated_at=CURRENT_TIMESTAMP").bind(employee.id,day)
+        );
+      }
+      await env.DB.batch(operations);
       await ensureCurrentTurn(env.DB);
       await audit(env.DB,"admin","day_started",day);
-      return json({ok:true,day});
+      await audit(env.DB,"admin","day_reset_forced_logout",(loggedIn.results||[]).length);
+      return json({ok:true,day,loggedOut:(loggedIn.results||[]).length});
     }
     if (path === "/api/admin/resolve-client") {
       const shiftId=Number(input.shiftId);
