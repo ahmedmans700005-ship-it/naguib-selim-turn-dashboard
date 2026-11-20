@@ -25,5 +25,5 @@ test("domino pips stay inside equal 3x3 halves", () => {
 
 test("long domino chains remain horizontally scrollable on mobile", () => {
   assert.match(css, /\.dom-game\.dom-playing \.dom-board\{[\s\S]*?overflow-x:auto!important/);
-  assert.match(css, /@media\(max-width:760px\)[\s\S]*?\.dom-board\{[\s\S]*?min-height:clamp\(170px,40vh,330px\)!important/);
+  assert.match(css, /@media\(max-width:760px\)[\s\S]*?\.dom-board\{[\s\S]*?min-height:clamp\(96px,26vh,220px\)!important/);
 });
