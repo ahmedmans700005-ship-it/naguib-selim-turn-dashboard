@@ -80,7 +80,7 @@ test("manual start-new-day forces out active employees but preserves attendance 
 
   const returnRequest = await call("/api/employee/request", { method: "POST", body: { employeeId } });
   assert.equal(returnRequest.response.status, 200);
-  assert.equal(returnRequest.data.requiresApproval, true);
+  assert.equal(returnRequest.data.requiresApproval, true, JSON.stringify(returnRequest.data));
   const adminAgain = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
   assert.equal((await call("/api/state", { cookie: adminAgain.cookie })).data.pending.length, 1);
 });
