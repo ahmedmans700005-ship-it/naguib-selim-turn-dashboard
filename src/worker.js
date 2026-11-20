@@ -1671,7 +1671,10 @@ export default {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/api/")) {
       try { return withSecurityHeaders(await handleApi(request, env)); }
-      catch { return withSecurityHeaders(json({ error: "حدث خطأ داخلي أثناء تنفيذ الطلب." }, 500)); }
+      catch (error) {
+        try { await recordAppError(env.DB,{source:url.pathname,message:error?.message||"Worker request failed",page:url.pathname,details:"server-side exception"}); } catch {}
+        return withSecurityHeaders(json({ error: "حدث خطأ داخلي أثناء تنفيذ الطلب." }, 500));
+      }
     }
     if (env.ASSETS) return withSecurityHeaders(await env.ASSETS.fetch(request));
     return withSecurityHeaders(new Response("Naguib Selim Turn Dashboard", { status: 200 }));
