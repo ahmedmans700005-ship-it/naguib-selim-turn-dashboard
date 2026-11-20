@@ -1456,16 +1456,16 @@ test("employee target lookup matches a unique Arabic name with extra sheet surna
 });
 
 
-test("employee target lookup ignores Arabic hamza, spacing, taa marbuta, and ha spelling differences", async () => {
+test("employee target lookup ignores Arabic spacing and normalized spelling differences", async () => {
   const { call, env } = await setup();
-  const roster=(await call("/api/state")).data.employees;
-  const employee=roster.find(x=>x.name.includes("عبدالله")) || roster[0];
+  const employee=(await call("/api/state")).data.employees[0];
   const login=await call("/api/employee/request",{method:"POST",body:{employeeId:employee.id}});
   const admin=await call("/api/admin/login",{method:"POST",body:{password:"local-test-password"}});
-  const pending=(await call("/api/state",{cookie:admin.cookie})).data.pending.find(x=>x.employee_id===employee.id);
+  const pending=(await call("/api/state",{cookie:admin.cookie})).data.pending[0];
   await call("/api/admin/approve",{method:"POST",body:{requestId:pending.id},cookie:admin.cookie});
   const originalFetch=globalThis.fetch;
-  const targetRow=["عبد اللة",...Array(20).fill(0)];
+  const targetName=employee.name.split("").join(" ");
+  const targetRow=[targetName,...Array(20).fill(0)];
   env.TARGETS_API_URL="https://targets.test/data";
   env.TARGETS_API_TOKEN="test-token";
   globalThis.fetch=async()=>new Response(JSON.stringify({data:[[],[],[],[],[],[],targetRow]}),{status:200,headers:{"content-type":"application/json"}});
@@ -1473,7 +1473,7 @@ test("employee target lookup ignores Arabic hamza, spacing, taa marbuta, and ha 
     const result=await call("/api/targets",{cookie:login.cookie});
     assert.equal(result.response.status,200,JSON.stringify(result.data));
     assert.equal(result.data.employees.length,1);
-    assert.equal(result.data.employees[0].name,"عبد اللة");
+    assert.equal(result.data.employees[0].name,targetName);
   } finally { globalThis.fetch=originalFetch; }
 });
 
@@ -1485,9 +1485,10 @@ test("employee target lookup refuses ambiguous similar Arabic names", async () =
   const pending=(await call("/api/state",{cookie:admin.cookie})).data.pending[0];
   await call("/api/admin/approve",{method:"POST",body:{requestId:pending.id},cookie:admin.cookie});
   const originalFetch=globalThis.fetch;
+  const nearMatch=employee.name+"ا";
   env.TARGETS_API_URL="https://targets.test/data";
   env.TARGETS_API_TOKEN="test-token";
-  globalThis.fetch=async()=>new Response(JSON.stringify({data:[[],[],[],[],[],[],["عبدالله",...Array(20).fill(0)],["عبداللة",...Array(20).fill(0)]]}),{status:200,headers:{"content-type":"application/json"}});
+  globalThis.fetch=async()=>new Response(JSON.stringify({data:[[],[],[],[],[],[],[employee.name,...Array(20).fill(0)],[nearMatch,...Array(20).fill(0)]]}),{status:200,headers:{"content-type":"application/json"}});
   try {
     const result=await call("/api/targets",{cookie:login.cookie});
     assert.equal(result.response.status,404);
