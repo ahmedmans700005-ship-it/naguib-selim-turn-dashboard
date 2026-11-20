@@ -298,11 +298,13 @@ function findTargetEmployee(rows, employeeName) {
     const rowWords=targetNameWords(row.name);
     const smaller=wantedWords.length<=rowWords.length?wantedWords:rowWords;
     const larger=wantedWords.length<=rowWords.length?rowWords:wantedWords;
+    const normalizedRowName=targetName(row.name);
+    const exactNormalizedMatch=!!wanted && wanted===normalizedRowName;
     const exactTokenSubset=smaller.length>0 && smaller.every(word=>larger.includes(word));
     const tokenScore=smaller.length?smaller.reduce((sum,word)=>
       sum+Math.max(0,...larger.map(candidate=>targetNameSimilarity(word,candidate))),0)/smaller.length:0;
-    const joinedScore=targetNameSimilarity(wanted,targetName(row.name));
-    return {row,score:exactTokenSubset?1:Math.max(tokenScore,joinedScore)};
+    const joinedScore=targetNameSimilarity(wanted,normalizedRowName);
+    return {row,score:exactNormalizedMatch||exactTokenSubset?1:Math.max(tokenScore,joinedScore)};
   }).filter(item=>item.score>=0.78).sort((a,b)=>b.score-a.score);
   if(!ranked.length) return null;
   if(ranked.length>1 && ranked[0].score-ranked[1].score<0.08) return null;
