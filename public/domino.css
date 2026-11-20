@@ -173,7 +173,7 @@
   box-shadow:inset 0 0 0 3px #d9b978,inset 0 0 90px #003d2d!important;
   color:#fff!important;display:grid!important;
   grid-template-columns:minmax(76px,12vw) minmax(0,1fr) minmax(76px,12vw)!important;
-  grid-template-rows:auto auto minmax(0,1fr) auto auto!important;
+  grid-template-rows:auto auto minmax(96px,1fr) minmax(42px,auto) auto!important;
   gap:clamp(5px,1vh,12px)!important;isolation:isolate;
 }
 #dominoPanel .dom-game.dom-playing .dom-gamehead{
@@ -198,10 +198,10 @@
 #dominoPanel .dom-game.dom-playing .dom-seat[data-position="top"]{grid-column:2;grid-row:2;justify-self:center;align-self:center}
 #dominoPanel .dom-game.dom-playing .dom-seat[data-position="left"]{grid-column:1;grid-row:3;justify-self:stretch;align-self:center}
 #dominoPanel .dom-game.dom-playing .dom-seat[data-position="right"]{grid-column:3;grid-row:3;justify-self:stretch;align-self:center}
-#dominoPanel .dom-game.dom-playing .dom-seat[data-position="bottom"]{grid-column:2;grid-row:4;justify-self:center;align-self:start}
+#dominoPanel .dom-game.dom-playing .dom-seat[data-position="bottom"]{grid-column:2;grid-row:4;justify-self:center;align-self:center;margin:0;max-height:48px}
 #dominoPanel .dom-game.dom-playing .dom-board{
   grid-column:2;grid-row:3;align-self:center;justify-self:stretch;width:100%;min-width:0;
-  min-height:clamp(100px,23vh,190px)!important;max-height:30vh;
+  min-height:clamp(84px,19vh,150px)!important;max-height:24vh;
   display:flex;flex-wrap:nowrap;justify-content:flex-start;align-items:center;
   overflow-x:auto;overflow-y:hidden;padding:clamp(10px,2vh,22px)!important;
   background:radial-gradient(ellipse at center,#23a47d,#087052 72%,#064b3d)!important;
