@@ -307,7 +307,7 @@ function findTargetEmployee(rows, employeeName) {
     return {row,score:exactNormalizedMatch||exactTokenSubset?1:Math.max(tokenScore,joinedScore)};
   }).filter(item=>item.score>=0.78).sort((a,b)=>b.score-a.score);
   if(!ranked.length) return null;
-  if(ranked.length>1 && ranked[0].score-ranked[1].score<0.08) return null;
+  if(ranked.length>1 && ranked[0].score-ranked[1].score<0.15) return null;
   return ranked[0].row;
 }
 async function readTargets(env, force = false) {
