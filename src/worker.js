@@ -91,14 +91,15 @@ async function ensureAppErrorTables(db) {
 async function recordAppError(db, input) {
   await ensureAppErrorTables(db);
   const source=String(input.source||"runtime").replace(/[^a-zA-Z0-9_./:-]/g,"").slice(0,180)||"runtime";
-  const message=String(input.message||"Unknown application error").replace(/[\\r\\n\\t]+/g," ").slice(0,500);
+  const message=String(input.message||"Unknown application error").replace(/[\r\n\t]+/g," ").slice(0,500);
   const page=String(input.page||"/").split("?")[0].slice(0,180);
-  const details=String(input.details||"").replace(/[\\r\\n\\t]+/g," ").slice(0,240);
+  const details=String(input.details||"").replace(/[\r\n\t]+/g," ").slice(0,240);
   const fingerprint=await sign(source+"|"+message+"|"+page,"app-error-v1");
   await db.prepare("INSERT INTO app_error_events(fingerprint,source,message,page,details) VALUES(?,?,?,?,?) ON CONFLICT(fingerprint) DO UPDATE SET occurrences=MIN(app_error_events.occurrences+1,1000000),last_seen=CURRENT_TIMESTAMP,details=excluded.details").bind(fingerprint,source,message,page,details).run();
   await db.prepare("DELETE FROM app_error_events WHERE id NOT IN (SELECT id FROM app_error_events ORDER BY last_seen DESC LIMIT 500)").run();
 }
-\nasync function audit(db, actor, action, details = "") {
+
+async function audit(db, actor, action, details = "") {
   await db.prepare("INSERT INTO audit_log(actor, action, details) VALUES(?,?,?)")
     .bind(actor, action, String(details).slice(0, 500)).run();
 }
