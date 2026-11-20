@@ -489,7 +489,7 @@ body.domino-immersive #dominoPanel .dom-game.dom-playing{position:fixed!importan
   grid-template-rows:36px 38px minmax(0,1fr) 34px auto!important;
  }
  #dominoPanel .dom-game.dom-playing .dom-board{
-  min-height:clamp(170px,40vh,330px)!important;max-height:48vh!important;
+  min-height:clamp(96px,26vh,220px)!important;max-height:29vh!important;
   padding:10px 7px!important;gap:7px!important;
  }
  #dominoPanel .dom-game.dom-playing .dom-board .dom-tile{
