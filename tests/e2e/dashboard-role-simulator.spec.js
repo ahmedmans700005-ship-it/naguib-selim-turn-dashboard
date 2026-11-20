@@ -222,3 +222,48 @@ test('admin cancel-assignment control invokes its endpoint', async ({ page }) =>
   await page.locator('#cancelAssignment').click();
   await expect.poll(() => calls.some(c => c.path === '/api/admin/cancel-assignment' && c.method === 'POST')).toBeTruthy();
 });
+
+
+test('employee receives assigned turn and sends approval and admin notification requests', async ({ page }) => {
+  const calls = [];
+  const state = structuredClone(employeeState);
+  state.current = { employee_id: 1, assignment_status: 'pending', started_at: '2026-11-20T09:00:00Z' };
+  await installApiSimulator(page, state, calls);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+
+  await expect(page.locator('#employeeTurnActions')).toBeVisible();
+  await page.locator('#acceptAssignedTurn').click();
+  await expect.poll(() => calls.some(c => c.path === '/api/employee/accept-turn' && c.method === 'POST')).toBeTruthy();
+
+  await page.locator('#requestInterviewApproval').click();
+  await expect.poll(() => calls.some(c => c.path === '/api/employee/request-approval' && c.method === 'POST')).toBeTruthy();
+
+  await page.locator('#notifyAdmin').click();
+  await expect.poll(() => calls.some(c => c.path === '/api/employee/notify-admin' && c.method === 'POST' && c.body?.message)).toBeTruthy();
+});
+
+test('employee receive-client button submits the receive-turn action', async ({ page }) => {
+  const calls = [];
+  const state = structuredClone(employeeState);
+  state.current = { employee_id: 1, started_at: '2026-11-20T09:00:00Z', assignment_status: null };
+  state.myClient = null;
+  await installApiSimulator(page, state, calls);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+
+  await expect(page.locator('#receiveClient')).toBeVisible();
+  await page.locator('#receiveTurn').click();
+  await expect.poll(() => calls.some(c => c.path === '/api/employee/receive-turn' && c.method === 'POST')).toBeTruthy();
+});
+
+test('admin notification inbox marks notifications as read', async ({ page }) => {
+  const calls = [];
+  const state = structuredClone(adminState);
+  state.notifications = [{ id: 12, message: 'Test notice', created_at: '2026-11-20T09:00:00Z' }];
+  await installApiSimulator(page, state, calls);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.locator('#markNotifications').click();
+  await expect.poll(() => calls.some(c => c.path === '/api/notifications/read' && c.method === 'POST')).toBeTruthy();
+});
