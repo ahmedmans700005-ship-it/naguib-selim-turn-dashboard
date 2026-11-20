@@ -131,6 +131,16 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
     expect(seat.rect.right).toBeLessThanOrEqual(tableLayout.viewport.width);
     expect(seat.rect.bottom).toBeLessThanOrEqual(tableLayout.viewport.height);
   }
+
+  const rects = [tableLayout.table, tableLayout.hand, ...tableLayout.seats.map(seat => seat.rect)];
+  const overlaps = (a,b) => a.x < b.right && a.right > b.x && a.y < b.bottom && a.bottom > b.y;
+  const tableRect = { ...tableLayout.table, right: tableLayout.table.x + tableLayout.table.width, bottom: tableLayout.table.y + tableLayout.table.height };
+  const handRect = { ...tableLayout.hand, right: tableLayout.hand.x + tableLayout.hand.width, bottom: tableLayout.hand.y + tableLayout.hand.height };
+  for (const seat of tableLayout.seats) {
+    expect(overlaps(seat.rect, tableRect), seat.position + ' seat must not cover the table').toBeFalsy();
+    expect(overlaps(seat.rect, handRect), seat.position + ' seat must not cover the hand').toBeFalsy();
+  }
+
   console.log('DOMINO MOBILE SIMULATOR ' + JSON.stringify(tableLayout));
   await expect(page.locator('[data-voice-mic]')).toBeVisible();
   await expect(page.locator('[data-voice-mute]')).toBeVisible();
