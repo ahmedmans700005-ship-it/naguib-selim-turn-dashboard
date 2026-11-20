@@ -1470,7 +1470,7 @@ test("employee target lookup ignores Arabic spacing and normalized spelling diff
   env.TARGETS_API_TOKEN="test-token";
   globalThis.fetch=async()=>new Response(JSON.stringify({data:[[],[],[],[],[],[],targetRow]}),{status:200,headers:{"content-type":"application/json"}});
   try {
-    const result=await call("/api/targets",{cookie:login.cookie});
+    const result=await call("/api/targets?refresh=1",{cookie:login.cookie});
     assert.equal(result.response.status,200,JSON.stringify(result.data));
     assert.equal(result.data.employees.length,1);
     assert.equal(result.data.employees[0].name,targetName);
@@ -1490,7 +1490,7 @@ test("employee target lookup refuses ambiguous similar Arabic names", async () =
   env.TARGETS_API_TOKEN="test-token";
   globalThis.fetch=async()=>new Response(JSON.stringify({data:[[],[],[],[],[],[],[employee.name,...Array(20).fill(0)],[nearMatch,...Array(20).fill(0)]]}),{status:200,headers:{"content-type":"application/json"}});
   try {
-    const result=await call("/api/targets",{cookie:login.cookie});
+    const result=await call("/api/targets?refresh=1",{cookie:login.cookie});
     assert.equal(result.response.status,404);
   } finally { globalThis.fetch=originalFetch; }
 });
