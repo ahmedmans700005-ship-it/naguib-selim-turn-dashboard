@@ -1329,3 +1329,49 @@ button.danger{color:#fff!important;background:linear-gradient(135deg,#c85d65,#a9
   .pro-workspace .card{overflow:visible!important}
   .pro-workspace button{max-width:100%!important;white-space:normal!important}
 }
+
+ 
+/* DESKTOP RTL ALIGNMENT FIX — keep desktop content anchored to the right,
+   while preserving intentionally centered game boards, stats and illustrations. */
+@media (min-width: 901px){
+  .pro-shell{direction:rtl!important}
+  .pro-main{direction:rtl!important;text-align:right!important}
+  .pro-welcome,
+  .pro-welcome>div:first-child,
+  .pro-workspace>.grid>.card,
+  .pro-workspace>.card,
+  .pro-workspace>#admin,
+  #invoicePanel,
+  #targetOnlyPanel,
+  #loungePanel{
+    direction:rtl!important;text-align:right!important;
+  }
+  .pro-welcome{justify-content:space-between!important}
+  .pro-welcome h2,.pro-welcome p,
+  .pro-workspace .card h2,.pro-workspace .card h3,
+  .pro-workspace .card p,.pro-workspace .card label,
+  .pro-workspace .card .muted,.pro-workspace .card small,
+  .pro-workspace .card .status,
+  #invoicePanel h2,#invoicePanel h3,
+  #targetOnlyPanel h2,#targetOnlyPanel p,
+  #loungePanel h2,#loungePanel p{
+    text-align:right!important;
+  }
+  .pro-sidebar .pro-nav{
+    flex-direction:row!important;justify-content:flex-start!important;
+    align-items:center!important;text-align:right!important;
+  }
+  .pro-sidebar .pro-nav .nav-ico{width:25px!important;text-align:center!important}
+  .pro-stats .pro-stat{text-align:right!important}
+  .pro-stats .pro-stat>div:first-child{text-align:right!important}
+  .pro-workspace .field{align-items:stretch!important;text-align:right!important}
+  .pro-workspace .field label{align-self:stretch!important}
+  .pro-workspace #employeeProfile{text-align:right!important}
+  .pro-workspace #employees .row{text-align:right!important}
+  .pro-workspace #employees .row>span:first-child{margin-inline-start:0!important}
+  .pro-workspace #current{text-align:right!important}
+  .pro-workspace #currentTime{text-align:right!important}
+  #adminPanel,#adminPanel h2,#adminPanel h3,#adminPanel p,
+  #adminPanel label,#adminPanel .muted,#adminPanel small,
+  #archiveResults{text-align:right!important;direction:rtl!important}
+}
