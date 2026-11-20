@@ -429,6 +429,41 @@ test("dashboard script parses and contains the on-screen ghost animation states"
   assert.match(html, /يلا وريني هتعمل إيه يا بطل/);
 });
 
+test("push setup registers a device subscription to the authenticated employee", async () => {
+  const { db, call } = await setup();
+  const employeeId = (await call("/api/state")).data.employees[0].id;
+  const login = await call("/api/employee/request", { method: "POST", body: { employeeId } });
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const requestId = (await call("/api/state", { cookie: admin.cookie })).data.pending[0].id;
+  await call("/api/admin/approve", { method: "POST", body: { requestId }, cookie: admin.cookie });
+
+  assert.equal((await call("/api/push/config")).response.status, 401);
+  const config = await call("/api/push/config", { cookie: login.cookie });
+  assert.equal(config.response.status, 200);
+  assert.match(config.data.publicKey, /^[A-Za-z0-9_-]+$/);
+
+  const subscription = {
+    endpoint: "https://fcm.googleapis.com/fcm/send/test-subscription",
+    expirationTime: null,
+    keys: { p256dh: "test-public-key", auth: "test-auth-secret" }
+  };
+  const registered = await call("/api/push/subscribe", {
+    method: "POST", body: { subscription }, cookie: login.cookie
+  });
+  assert.equal(registered.response.status, 200);
+  assert.equal(registered.data.ok, true);
+  const row = db.raw.prepare("SELECT role,employee_id,subscription_json FROM push_subscriptions WHERE endpoint=?")
+    .get(subscription.endpoint);
+  assert.equal(row.role, "employee");
+  assert.equal(row.employee_id, employeeId);
+  assert.deepEqual(JSON.parse(row.subscription_json), subscription);
+
+  const invalid = await call("/api/push/subscribe", {
+    method: "POST", body: { subscription: { ...subscription, endpoint: "https://example.com/not-a-push-service" } }, cookie: login.cookie
+  });
+  assert.equal(invalid.response.status, 400);
+});
+
 test("service worker shows a background push and opens the board on click", async () => {
   const source = await readFile(new URL("../public/sw.js", import.meta.url), "utf8");
   const listeners = {};
