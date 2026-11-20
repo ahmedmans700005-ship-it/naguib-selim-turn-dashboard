@@ -95,3 +95,24 @@ test('dashboard has no horizontal page overflow at common phone, tablet and desk
     expect(metrics.body, JSON.stringify({ viewport, metrics })).toBeLessThanOrEqual(metrics.viewport + 1);
   }
 });
+
+test('removing an invoice item recalculates subtotal and discounted total', async ({ page }) => {
+  const calls = [];
+  await installApiSimulator(page, employeeState, calls);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.locator('[data-go="invoices"]').click();
+  const form = page.locator('#invoiceRequestForm');
+  await expect(form).toBeVisible();
+
+  await form.locator('[name="itemPrice"]').first().fill('100');
+  await form.locator('[name="itemDiscount"]').first().fill('0');
+  await expect(form.locator('[data-invoice-subtotal]')).toHaveValue('100.00');
+  await form.locator('[data-invoice-add]').click();
+  await form.locator('[data-invoice-item-row]').nth(1).locator('[name="itemPrice"]').fill('50');
+  await expect(form.locator('[data-invoice-subtotal]')).toHaveValue('150.00');
+  await form.locator('[data-invoice-item-row]').nth(1).locator('[data-invoice-remove]').click();
+
+  await expect(form.locator('[data-invoice-subtotal]')).toHaveValue('100.00');
+  await expect(form.locator('[data-invoice-total]')).toHaveValue('١٠٠ جنيه');
+});
