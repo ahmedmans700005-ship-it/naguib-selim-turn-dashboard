@@ -268,14 +268,7 @@
   #dominoPanel .dom-game.dom-playing .dom-options{left:5px;bottom:calc(70px + env(safe-area-inset-bottom,0px));gap:3px}
   #dominoPanel .dom-game.dom-playing .dom-options button{font-size:8px;padding:3px 5px!important;min-height:25px}
 }
-@media(orientation:portrait) and (max-width:760px){
-  #dominoPanel .dom-game.dom-playing:before{
-    content:"لف الموبايل للوضع الأفقي";position:absolute;inset:0;z-index:20;
-    display:grid;place-items:center;background:#042f29ee;color:#ffe7a5;
-    font-size:clamp(20px,5vw,30px);font-weight:900;text-align:center;
-    border:8px solid #b58c4c;border-radius:10px;
-  }
-}
+
 
 /* Keep score strip clear of the top player's seat */
 #dominoPanel .dom-game.dom-playing .dom-score{
@@ -351,8 +344,8 @@ body.domino-immersive #dominoPanel .dom-game.dom-playing{position:fixed!importan
  #dominoPanel .dom-game.dom-playing .dom-options{left:1%}
 }
 @media(orientation:portrait) and (max-width:760px){
- body.domino-immersive #dominoPanel .dom-game.dom-playing{width:100dvh!important;height:100vw!important;left:100vw!important;top:0!important;right:auto!important;bottom:auto!important;transform:rotate(90deg)!important;transform-origin:top left!important}
-}
+  body.domino-immersive #dominoPanel .dom-game.dom-playing{width:100vw!important;height:100dvh!important;left:0!important;top:0!important;right:0!important;bottom:0!important;transform:none!important;transform-origin:center!important}
+ }
 
 /* Layout audit fix: keep compact player seats clear of the central table and hand. */
 #dominoPanel .dom-game.dom-playing .dom-seat,
