@@ -652,6 +652,7 @@ let targetDataCache=null,targetLoadedAt=0,targetLoading=false,targetCacheKey='',
 const money=n=>new Intl.NumberFormat('en-US',{maximumFractionDigits:0}).format(Number(n)||0)+' ج.م';
 const targetValue=(label,value)=>'<div><span>'+label+'</span><b>'+money(value)+'</b></div>';
 function targetMetric(title,obj,kind='standard',includeTotal=true){
+ obj=obj&&typeof obj==='object'?obj:{};
  return '<div class="target-metric '+kind+'"><div class="target-metric-label">'+title+'</div>'+(includeTotal?'<div class="target-metric-total">'+money(obj.total)+'</div>':'')+'<div class="target-metric-split">'+targetValue('استهلاكي',obj.consumer)+targetValue('تجاري',obj.commercial)+'</div></div>';
 }
 function targetProgress(label,value){
@@ -660,6 +661,7 @@ function targetProgress(label,value){
  return '<div class="target-progress"><div class="target-progress-head"><span>'+label+'</span><b>'+raw.toFixed(1)+'%</b></div><div class="target-progress-track"><div class="target-progress-fill '+tone+'" style="width:'+pct+'%"></div></div></div>';
 }
 function targetEmployeeCard(e){
+ if(!e||typeof e!=='object')return '<p class="muted">بيانات التارجت غير مكتملة لهذا الموظف.</p>';
  return '<div class="target-metric-grid">'+
  targetMetric('التارجت الأساسي',e.target)+
  targetMetric('الكوميتمنت',e.commitment)+
@@ -686,11 +688,14 @@ async function loadTargets(force=false){
  try{
   const data=await api('/api/targets'+(force?'?refresh=1':''));
   if(version!==targetLoadVersion)return;
-  targetDataCache=data;targetLoadedAt=Date.now();
+  if(!data||!Array.isArray(data.employees))throw new Error('استجابة التارجت غير مكتملة: لم تصل قائمة الموظفين من الشيت.');
+  const rows=data.employees.filter(e=>e&&typeof e==='object');
+  targetDataCache={...data,employees:rows};targetLoadedAt=Date.now();
   const employeeMode=snapshot?.session?.role==='employee',targetMode=snapshot?.session?.role==='target';
-  if(employeeMode&&$('employeeTargetsContent'))$('employeeTargetsContent').innerHTML=data.employees.map(targetEmployeeCard).join('');
-  if(targetMode&&$('targetOnlyContent'))$('targetOnlyContent').innerHTML=data.employees.map(targetEmployeeCard).join('');
-  if(!employeeMode&&!targetMode&&$('adminTargetsContent')){const host=$('adminTargetsContent'),oldWrap=host.querySelector('.target-table-wrap');if(oldWrap)targetTableScrollLeft=oldWrap.scrollLeft;host.innerHTML=targetAdminTable(data);const newWrap=host.querySelector('.target-table-wrap');if(newWrap){newWrap.scrollLeft=targetTableScrollLeft;newWrap.addEventListener('scroll',()=>{targetTableScrollLeft=newWrap.scrollLeft},{passive:true});}}
+  const emptyMessage='<p class="muted">لا توجد بيانات تارجت مطابقة لهذا الحساب حاليًا. راجع اسم الموظف في الشيت أو حدّث الأرقام.</p>';
+  if(employeeMode&&$('employeeTargetsContent'))$('employeeTargetsContent').innerHTML=rows.length===1?targetEmployeeCard(rows[0]):emptyMessage;
+  if(targetMode&&$('targetOnlyContent'))$('targetOnlyContent').innerHTML=rows.length?rows.map(targetEmployeeCard).join(''):emptyMessage;
+  if(!employeeMode&&!targetMode&&$('adminTargetsContent')){const host=$('adminTargetsContent'),oldWrap=host.querySelector('.target-table-wrap');if(oldWrap)targetTableScrollLeft=oldWrap.scrollLeft;host.innerHTML=rows.length?targetAdminTable({...data,employees:rows}):emptyMessage;const newWrap=host.querySelector('.target-table-wrap');if(newWrap){newWrap.scrollLeft=targetTableScrollLeft;newWrap.addEventListener('scroll',()=>{targetTableScrollLeft=newWrap.scrollLeft},{passive:true});}}
   return {ok:true,data};
  }catch(e){
   if(version!==targetLoadVersion)return;
