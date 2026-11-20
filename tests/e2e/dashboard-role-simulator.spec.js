@@ -106,6 +106,7 @@ test('removing an invoice item recalculates subtotal and discounted total', asyn
   await expect(form).toBeVisible();
 
   await form.locator('[name="itemPrice"]').first().fill('100');
+  await form.locator('[name="itemDiscount"]').first().fill('0');
   await expect(form.locator('[data-invoice-subtotal]')).toHaveValue('100.00');
   await form.locator('[data-invoice-add]').click();
   await form.locator('[data-invoice-item-row]').nth(1).locator('[name="itemPrice"]').fill('50');
@@ -113,5 +114,5 @@ test('removing an invoice item recalculates subtotal and discounted total', asyn
   await form.locator('[data-invoice-item-row]').nth(1).locator('[data-invoice-remove]').click();
 
   await expect(form.locator('[data-invoice-subtotal]')).toHaveValue('100.00');
-  await expect(form.locator('[data-invoice-total]')).toHaveValue(/100/);
+  await expect(form.locator('[data-invoice-total]')).toHaveValue('١٠٠ جنيه');
 });
