@@ -432,3 +432,10 @@ body.domino-immersive #dominoPanel .dom-game.dom-playing{position:fixed!importan
   #dominoPanel .dom-game.dom-playing .dom-turn{bottom:16%!important}
   #dominoPanel .dom-game.dom-playing .dom-hand{bottom:1%!important;height:14%!important}
 }
+
+/* Touch-first domino controls: no separate left/right selector buttons. */
+#dominoPanel .dom-hand .dom-tile{touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;cursor:pointer}
+#dominoPanel .dom-hand .dom-tile:active{transform:scale(.96);filter:brightness(.96)}
+#dominoPanel .dom-touch-hint{margin:8px auto 4px;text-align:center;color:#fff0bd!important;font-size:12px;line-height:1.6}
+#dominoPanel .dom-feedback{position:sticky;top:8px;z-index:20;margin:8px auto;padding:10px 14px;max-width:560px;border:1px solid #f1c56a;border-radius:11px;background:#fff5d9;color:#714900;font-weight:800;text-align:center;box-shadow:0 5px 18px #0002}
+#dominoPanel .dom-feedback[hidden]{display:none!important}
