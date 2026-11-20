@@ -1517,3 +1517,33 @@ button.danger{color:#fff!important;background:linear-gradient(135deg,#c85d65,#a9
   .pro-workspace>.grid>.card{width:100%!important;max-width:100%!important}
   .pro-workspace>#employeesCard,.pro-workspace>.pro-activity,.pro-workspace>#admin{width:100%!important;max-width:100%!important}
 }
+
+
+/* DESKTOP GRID SELECTOR CORRECTION:
+   employeeCard/currentCard remain children of .grid in the DOM.
+   .grid is display:contents, so target the actual nested cards. */
+@media(min-width:1121px){
+  .pro-workspace{
+    display:grid!important;
+    grid-template-columns:repeat(12,minmax(0,1fr))!important;
+    align-items:start!important;
+    gap:20px!important;
+    width:100%!important;
+    min-width:0!important;
+  }
+  .pro-workspace>.grid{display:contents!important}
+  .pro-workspace>.grid>#employeeCard{grid-column:span 7!important;grid-row:1!important;min-width:0!important;width:auto!important}
+  .pro-workspace>.grid>#currentCard{grid-column:span 5!important;grid-row:1!important;min-width:0!important;width:auto!important}
+  .pro-workspace>#employeesCard,
+  .pro-workspace>.pro-activity,
+  .pro-workspace>#admin{grid-column:1/-1!important;min-width:0!important}
+}
+@media(min-width:901px) and (max-width:1120px){
+  .pro-workspace{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:14px!important}
+  .pro-workspace>.grid{display:contents!important}
+  .pro-workspace>.grid>#employeeCard,
+  .pro-workspace>.grid>#currentCard,
+  .pro-workspace>#employeesCard,
+  .pro-workspace>.pro-activity,
+  .pro-workspace>#admin{grid-column:1/-1!important;grid-row:auto!important;min-width:0!important;width:100%!important}
+}
