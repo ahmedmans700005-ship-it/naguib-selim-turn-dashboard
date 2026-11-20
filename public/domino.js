@@ -49,7 +49,7 @@ function voiceCreatePeer(player){
  const record={pc,transceiver,audio,remoteSet:false,candidates:[],restarting:false};voicePeers.set(id,record);
  pc.ontrack=e=>{audio.srcObject=e.streams?.[0]||new MediaStream([e.track]);const track=e.track;if(track)track.onunmute=()=>{if(voiceUnlocked&&!voiceMuted&&!document.hidden)audio.play().catch(()=>voiceStatus("اضغط تشغيل صوت اللاعبين"))};if(!voiceMuted&&!document.hidden)audio.play().catch(()=>voiceStatus("اضغط تشغيل صوت اللاعبين للسماح بسماع اللاعبين"))};
  pc.onicecandidate=e=>{if(e.candidate)voiceSend(id,"candidate",e.candidate.toJSON?e.candidate.toJSON():e.candidate)};
- pc.onconnectionstatechange=()=>{if(pc.connectionState==="connected")voiceStatus("الصوت متصل مع "+player.name);else if(pc.connectionState==="disconnected")voiceStatus("اتصال الصوت مع "+player.name انقطع مؤقتًا؛ جاري إعادة المحاولة");else if(pc.connectionState==="failed")voiceStatus("فشل اتصال الصوت مع "+player.name+"؛ راجع اتصال الإنترنت وأذونات الصوت")};
+ pc.onconnectionstatechange=()=>{if(pc.connectionState==="connected")voiceStatus("الصوت متصل مع "+player.name);else if(pc.connectionState==="disconnected")voiceStatus("اتصال الصوت مع "+player.name+" انقطع مؤقتًا؛ جاري إعادة المحاولة");else if(pc.connectionState==="failed")voiceStatus("فشل اتصال الصوت مع "+player.name+"؛ راجع اتصال الإنترنت وأذونات الصوت")};
  if(voiceMicStream){const track=voiceMicStream.getAudioTracks()[0];if(track)transceiver.sender.replaceTrack(track).catch(()=>{})}
  return record;
 }
