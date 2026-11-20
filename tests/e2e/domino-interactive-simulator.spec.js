@@ -34,7 +34,7 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
       4: [{ id: 'tile-4', a: 1, b: 0 }]
     },
     handCounts: { 1: 1, 2: 1, 3: 1, 4: 1 }, stock: Array(14).fill({}),
-    board: [], matchScores: { 1: 0, 2: 0 }, lastMove: null
+    board: [{ left: 6, right: 6, tile: { id: 'board-start', a: 6, b: 6 }, by: 2 }], matchScores: { 1: 0, 2: 0 }, lastMove: null
   };
 
   page.on('pageerror', error => browserErrors.push(error.message));
@@ -159,9 +159,9 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
   await expect(page.locator('[data-voice-status]')).toContainText('المايك مقفول');
   await expect.poll(() => page.evaluate(() => window.__simulatedMicTrack)).toBeFalsy();
 
-  await page.locator('[data-side="left"]').click();
-  await expect(page.locator('[data-side="left"]')).toHaveClass(/on/);
-  await page.locator('[data-tile="tile-1"]').click();
+  await expect(page.locator('[data-side]')).toHaveCount(0);
+  const tile = page.locator('[data-tile="tile-1"]');
+  await tile.click({ position: { x: 2, y: 20 } });
   await expect.poll(() => gameActions.length).toBe(1);
   expect(gameActions[0]).toMatchObject({ type: 'play', tileId: 'tile-1', side: 'left' });
 
