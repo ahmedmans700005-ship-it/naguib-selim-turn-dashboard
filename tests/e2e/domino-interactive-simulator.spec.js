@@ -96,8 +96,9 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
   await page.locator('#domCreate').click();
   await expect(page.locator('#domGame')).toBeVisible();
   await expect(page.locator('#domGame')).toContainText('مباراة جارية');
-  // The game must not force fullscreen/orientation UI that can trap mobile players.
-  expect(await page.evaluate(() => !!document.fullscreenElement)).toBeFalsy();
+  // Fullscreen is requested for the game; unsupported orientation locking must never block controls.
+  expect(await page.evaluate(() => !!document.fullscreenElement)).toBeTruthy();
+  await expect(page.locator("#domGame")).toBeVisible();
   // Mobile-landscape table simulation: every seat, board and hand must be visible.
   await expect(page.locator('#domGame .dom-seat')).toHaveCount(4);
   await expect(page.locator('#domGame .dom-seat[data-position="bottom"]')).toContainText('Ahmed Simulator');
