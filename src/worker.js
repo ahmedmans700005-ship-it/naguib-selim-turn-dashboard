@@ -261,14 +261,30 @@ function targetNumber(value) {
   const n=Number(s.replace("%",""));
   return Number.isFinite(n)?n:0;
 }
-function targetName(value) {
+function targetNameWords(value) {
   return String(value||"").normalize("NFKC")
     .replace(/[\u064B-\u065F\u0670\u0640]/g,"")
     .replace(/[أإآٱ]/g,"ا")
     .replace(/[ىي]/g,"ي")
-    .replace(/\s+/g,"")
     .trim()
-    .toLowerCase();
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
+}
+function targetName(value) { return targetNameWords(value).join(""); }
+function findTargetEmployee(rows, employeeName) {
+  const wanted=targetName(employeeName);
+  const exact=(rows||[]).filter(row=>targetName(row.name)===wanted);
+  if(exact.length===1) return exact[0];
+  if(exact.length>1) return null;
+  const wantedWords=targetNameWords(employeeName);
+  const matches=(rows||[]).filter(row=>{
+    const rowWords=targetNameWords(row.name);
+    const smaller=wantedWords.length<=rowWords.length?wantedWords:rowWords;
+    const larger=new Set(wantedWords.length<=rowWords.length?rowWords:wantedWords);
+    return smaller.length>0 && smaller.every(word=>larger.has(word));
+  });
+  return matches.length===1?matches[0]:null;
 }
 async function readTargets(env, force = false) {
   if(!force && targetsCache.value && Date.now()-targetsCache.at<60*1000) return targetsCache.value;
@@ -287,8 +303,9 @@ async function readTargets(env, force = false) {
   const meta=rows[2]||[];
   const employees=[];
   for(const r of rows.slice(6)){
-    const name=targetName(r[0]);
-    if(!name || /الإجمالي|الاجمالي|total/i.test(name)) continue;
+    const name=String(r[0]||"").trim();
+    const normalizedName=targetName(name);
+    if(!normalizedName || /الإجمالي|الاجمالي|total/i.test(normalizedName)) continue;
     const pct=v=>targetNumber(v);
     employees.push({
       name,
@@ -312,15 +329,15 @@ async function authorizedTargets(db, session, env, force = false) {
     const data=await readTargets(env, force);
     if(session.role==="admin") return json({...data,employees:data.employees});
     if(session.role==="target"){
-      const own=data.employees.find(x=>targetName(x.name)===targetName("طارق"));
+      const own=findTargetEmployee(data.employees,"طارق");
       if(!own) return json({error:"لا توجد بيانات تارجت مطابقة لاسم طارق في الشيت"},404);
       return json({...data,employees:[own]});
     }
     const employee=await db.prepare("SELECT name FROM employees WHERE id=?").bind(session.employeeId).first();
     if(!employee) return json({error:"الموظف غير موجود"},404);
     if(targetName(employee.name)==="طارق") return json({error:"بيانات طارق متاحة للأدمن فقط"},403);
-    const own=data.employees.find(x=>targetName(x.name)===targetName(employee.name));
-    if(!own) return json({error:"لا توجد بيانات تارجت مطابقة لاسمك في الشيت"},404);
+    const own=findTargetEmployee(data.employees,employee.name);
+    if(!own) return json({error:"لا توجد مطابقة واحدة لاسم الموظف في الشيت؛ راجع الاسم أو أزل التكرار"},404);
     return json({...data,employees:[own]});
   } catch(error) {
     return json({error:error?.message||"تعذر تحميل بيانات التارجت"},502);
