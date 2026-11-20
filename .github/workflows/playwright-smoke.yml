@@ -43,3 +43,16 @@ jobs:
         env:
           CI: true
           BASE_URL: http://127.0.0.1:8787
+      - name: Audit deployed production desktop, mobile and PWA presentation
+        run: npx playwright test tests/e2e/responsive-pwa-audit.spec.js
+        env:
+          CI: true
+          BASE_URL: https://naguib-selim-turn-dashboard.ahmed-mans-700005.workers.dev
+      - name: Upload dashboard visual audit screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-responsive-visual-audit
+          path: test-results/**/*.png
+          if-no-files-found: warn
+          retention-days: 7
