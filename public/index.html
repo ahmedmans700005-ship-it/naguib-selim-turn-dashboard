@@ -723,7 +723,7 @@ function bindTargetRefreshButton(id){
 bindTargetRefreshButton('refreshAdminTargets');
 bindTargetRefreshButton('refreshEmployeeTargets');
 document.addEventListener('click',event=>{
- if(event.target?.id==='employeeTargetsToggle'){
+ if(event.target?.closest?.('#employeeTargetsToggle')){
   const panel=$('employeeTargetsPanel'),section=$('employeeTargetPanel');panel.classList.remove('hidden');section?.classList.remove('hidden');document.querySelector('.pro-workspace')?.classList.add('hidden');document.querySelector('.pro-welcome')?.classList.add('hidden');$('proStats')?.classList.add('hidden');document.querySelectorAll('.pro-nav').forEach(x=>x.classList.toggle('active',x.dataset.go==='employeeTargets'));loadTargets();section?.scrollIntoView({behavior:'smooth',block:'start'});
  }
  if(event.target?.id==='exportAdminTargets'){
