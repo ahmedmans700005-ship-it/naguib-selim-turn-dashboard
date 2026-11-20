@@ -116,3 +116,59 @@ test('removing an invoice item recalculates subtotal and discounted total', asyn
   await expect(form.locator('[data-invoice-subtotal]')).toHaveValue('100.00');
   await expect(form.locator('[data-invoice-total]')).toHaveValue('١٠٠ جنيه');
 });
+
+
+test('admin daily reset and force-logout controls send their intended actions', async ({ page }) => {
+  const calls = [];
+  await installApiSimulator(page, structuredClone(adminState), calls);
+  page.on('dialog', dialog => dialog.accept());
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.locator('[data-go="admin"]').click();
+  await expect(page.locator('#adminPanel')).toBeVisible();
+
+  await page.locator('#startNewDay').click();
+  await expect.poll(() => calls.some(call =>
+    call.path === '/api/admin/reset-day' && call.method === 'POST'
+  )).toBeTruthy();
+
+  await page.locator('#forceLogoutAll').click();
+  await expect.poll(() => calls.some(call =>
+    call.path === '/api/admin/force-logout' &&
+    call.method === 'POST' &&
+    call.body?.all === true
+  )).toBeTruthy();
+});
+
+test('admin live-order arrow submits the new roster order exactly once', async ({ page }) => {
+  const calls = [];
+  await installApiSimulator(page, structuredClone(adminState), calls);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+
+  await page.locator('#employees [data-live-down="1"]').click();
+  await expect.poll(() => calls.filter(call =>
+    call.path === '/api/admin/reorder' && call.method === 'POST'
+  ).length).toBe(1);
+  const reorder = calls.find(call => call.path === '/api/admin/reorder');
+  expect(reorder.body.ids).toEqual([2, 1]);
+});
+
+test('admin resolves a specific employee client as success or failure', async ({ page }) => {
+  const calls = [];
+  const state = structuredClone(adminState);
+  state.employees[0].pending_client_shift_id = 77;
+  await installApiSimulator(page, state, calls);
+  page.on('dialog', dialog => dialog.accept());
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.locator('[data-go="admin"]').click();
+
+  await page.locator('#employeeAdmin [data-client-win="77"]').click();
+  await expect.poll(() => calls.some(call =>
+    call.path === '/api/admin/resolve-client' &&
+    call.method === 'POST' &&
+    call.body?.shiftId === 77 &&
+    call.body?.result === 'success'
+  )).toBeTruthy();
+});
