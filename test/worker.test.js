@@ -1310,7 +1310,11 @@ test("domino timeout rejects early requests and automatically plays a legal matc
   db.raw.prepare("UPDATE domino_rooms SET state_json=? WHERE code=?").run(JSON.stringify(state), room.data.code);
   const early = await call("/api/domino/rooms/" + room.data.code + "/timeout", { method: "POST", body: {}, cookie: callerCookie });
   assert.equal(early.response.status, 409, "timeout cannot play before the 20-second deadline");
-  state.turnStartedAt = Date.now() - 21000;
+  state.turnStartedAt = Date.now() - 41000;
+  db.raw.prepare("UPDATE domino_rooms SET state_json=? WHERE code=?").run(JSON.stringify(state), room.data.code);
+  const grace = await call("/api/domino/rooms/" + room.data.code + "/timeout", { method: "POST", body: {}, cookie: callerCookie });
+  assert.equal(grace.response.status, 409, "timeout must remain blocked during the hidden 40-second grace period");
+  state.turnStartedAt = Date.now() - 61000;
   db.raw.prepare("UPDATE domino_rooms SET state_json=? WHERE code=?").run(JSON.stringify(state), room.data.code);
   const timed = await call("/api/domino/rooms/" + room.data.code + "/timeout", { method: "POST", body: {}, cookie: callerCookie });
   assert.equal(timed.response.status, 200);
@@ -1338,7 +1342,7 @@ test("domino timeout honors the mandatory opening tile and never invents an ille
   state.requiredOpeningTile = "6-6";
   state.hands[current.id] = [{ id: "1-1", a: 1, b: 1 }, { id: "6-6", a: 6, b: 6 }];
   state.hands[state.players.find(p => p.id !== current.id).id] = [{ id: "6-5", a: 6, b: 5 }];
-  state.turnStartedAt = Date.now() - 21000;
+  state.turnStartedAt = Date.now() - 61000;
   db.raw.prepare("UPDATE domino_rooms SET state_json=? WHERE code=?").run(JSON.stringify(state), room.data.code);
   const timed = await call("/api/domino/rooms/" + room.data.code + "/timeout", { method: "POST", body: {}, cookie: callerCookie });
   assert.equal(timed.response.status, 200);
