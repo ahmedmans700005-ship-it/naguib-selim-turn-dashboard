@@ -107,6 +107,7 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
   await expect(page.locator('#domGame .dom-seat[data-position="right"]')).toContainText('Ibrahim Simulator');
   await expect(page.locator('#domGame .dom-board')).toBeVisible();
   await expect(page.locator('#domGame .dom-hand')).toBeVisible();
+  await page.screenshot({ path: 'test-results/domino-fullscreen-simulator.png', fullPage: false });
   const tableLayout = await page.locator('#domGame').evaluate(root => {
     const rect = selector => {
       const el = root.querySelector(selector);
