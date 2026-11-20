@@ -32,7 +32,7 @@ async function installApiSimulator(page, state, calls) {
     const url = new URL(request.url());
     let body = null;
     try { body = request.postDataJSON(); } catch {}
-    calls.push({ path: url.pathname, method: request.method(), body });
+    calls.push({ path: url.pathname, search: url.search, method: request.method(), body });
     let result = { ok: true };
     if (url.pathname === '/api/state') result = state;
     else if (url.pathname === '/api/employee/profile-photo') result = { photoData: null };
@@ -171,4 +171,102 @@ test('admin resolves a specific employee client as success or failure', async ({
     call.body?.shiftId === 77 &&
     call.body?.result === 'success'
   )).toBeTruthy();
+});
+
+
+test('admin turn resolution, skip, advance and notifications invoke matching APIs', async ({ page }) => {
+  const calls = [];
+  await installApiSimulator(page, structuredClone(adminState), calls);
+  page.on('dialog', dialog => dialog.accept());
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.locator('[data-go="admin"]').click();
+
+  await page.locator('#countCurrent').click();
+  await expect.poll(() => calls.some(c => c.path === '/api/admin/resolve' && c.body?.result === 'counted')).toBeTruthy();
+
+  await page.locator('#skipCurrent').click();
+  await expect.poll(() => calls.some(c => c.path === '/api/admin/resolve' && c.body?.result === 'skipped')).toBeTruthy();
+
+  await page.locator('#advanceCurrent').click();
+  await expect.poll(() => calls.some(c => c.path === '/api/admin/advance' && c.method === 'POST')).toBeTruthy();
+
+  await page.locator('#notifyCurrent').click();
+  await expect.poll(() => calls.some(c => c.path === '/api/admin/notify-current' && c.method === 'POST')).toBeTruthy();
+});
+
+test('admin archive day, archive month and audit log buttons call their read APIs', async ({ page }) => {
+  const calls = [];
+  await installApiSimulator(page, structuredClone(adminState), calls);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.locator('[data-go="admin"]').click();
+
+  await page.locator('#archiveDay').click();
+  await expect.poll(() => calls.some(c => c.path === '/api/admin/archive' && new URLSearchParams(c.search).get('period') === 'day')).toBeTruthy();
+
+  await page.locator('#archiveMonth').click();
+  await expect.poll(() => calls.filter(c => c.path === '/api/admin/archive' && c.method === 'GET').length).toBe(2);
+
+  await page.locator('#auditLog').click();
+  await expect.poll(() => calls.some(c => c.path === '/api/admin/audit' && c.method === 'GET')).toBeTruthy();
+});
+
+test('admin cancel-assignment control invokes its endpoint', async ({ page }) => {
+  const calls = [];
+  const state = structuredClone(adminState);
+  state.current.assignment_status = 'pending';
+  await installApiSimulator(page, state, calls);
+  page.on('dialog', dialog => dialog.accept());
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.locator('[data-go="admin"]').click();
+  await expect(page.locator('#cancelAssignment')).toBeVisible();
+  await page.locator('#cancelAssignment').click();
+  await expect.poll(() => calls.some(c => c.path === '/api/admin/cancel-assignment' && c.method === 'POST')).toBeTruthy();
+});
+
+
+test('employee receives assigned turn and sends approval and admin notification requests', async ({ page }) => {
+  const calls = [];
+  const state = structuredClone(employeeState);
+  state.current = { employee_id: 1, assignment_status: 'pending', started_at: '2026-11-20T09:00:00Z' };
+  await installApiSimulator(page, state, calls);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+
+  await expect(page.locator('#employeeTurnActions')).toBeVisible();
+  await page.locator('#acceptAssignedTurn').click();
+  await expect.poll(() => calls.some(c => c.path === '/api/employee/accept-turn' && c.method === 'POST')).toBeTruthy();
+
+  await page.locator('#requestInterviewApproval').click();
+  await expect.poll(() => calls.some(c => c.path === '/api/employee/request-approval' && c.method === 'POST')).toBeTruthy();
+
+  await page.locator('#notifyAdmin').click();
+  await expect.poll(() => calls.some(c => c.path === '/api/employee/notify-admin' && c.method === 'POST' && c.body?.message)).toBeTruthy();
+});
+
+test('employee receive-client button submits the receive-turn action', async ({ page }) => {
+  const calls = [];
+  const state = structuredClone(employeeState);
+  state.current = { employee_id: 1, started_at: '2026-11-20T09:00:00Z', assignment_status: null };
+  state.myClient = null;
+  await installApiSimulator(page, state, calls);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+
+  await expect(page.locator('#receiveClient')).toBeVisible();
+  await page.locator('#receiveTurn').click();
+  await expect.poll(() => calls.some(c => c.path === '/api/employee/receive-turn' && c.method === 'POST')).toBeTruthy();
+});
+
+test('admin notification inbox marks notifications as read', async ({ page }) => {
+  const calls = [];
+  const state = structuredClone(adminState);
+  state.notifications = [{ id: 12, message: 'Test notice', created_at: '2026-11-20T09:00:00Z' }];
+  await installApiSimulator(page, state, calls);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.locator('#markNotifications').click();
+  await expect.poll(() => calls.some(c => c.path === '/api/notifications/read' && c.method === 'POST')).toBeTruthy();
 });
