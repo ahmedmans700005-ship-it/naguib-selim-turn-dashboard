@@ -340,6 +340,7 @@
 #dominoPanel .dom-game.dom-playing .dom-win{position:absolute!important;inset:25% 20%!important;z-index:20}
 #dominoPanel .dom-game.dom-playing [data-fullscreen]{display:none!important}
 body.domino-immersive{overflow:hidden!important}
+body.domino-immersive #dominoPanel .dom-game{position:fixed!important;inset:0!important;z-index:2147483000!important;width:100vw!important;height:100dvh!important;min-height:0!important;max-width:none!important;max-height:none!important;margin:0!important;padding:12px!important;overflow:auto!important;border:0!important;border-radius:0!important;background:linear-gradient(145deg,#4a2d19,#8a6034 14%,#422918)!important;box-shadow:none!important}
 body.domino-immersive #dominoPanel .dom-game.dom-playing{position:fixed!important;inset:0!important;z-index:2147483000!important;width:100vw!important;height:100dvh!important;min-height:0!important;max-width:none!important;max-height:none!important;margin:0!important;padding:8px!important;overflow:hidden!important;border:0!important;border-radius:0!important;background:linear-gradient(145deg,#4a2d19,#8a6034 14%,#422918)!important;box-shadow:none!important}
 @media(max-width:760px){
  #dominoPanel .dom-game.dom-playing .dom-seat{min-width:68px!important;padding:4px 5px!important}
