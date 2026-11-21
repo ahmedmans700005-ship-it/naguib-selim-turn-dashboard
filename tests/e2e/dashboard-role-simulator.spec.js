@@ -280,8 +280,9 @@ test('employee target panel renders the employee-only target values instead of n
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
 
+  expect(await page.locator('#employeeTargetsContent').count()).toBe(1);
   await page.locator('#employeeTargetsToggle').click();
-  await expect(page.locator('#employeeTargetsPanel')).toBeVisible();
+  await expect(page.locator('#employeeTargetPanel')).toBeVisible();
   await expect(page.locator('#employeeTargetsContent')).toContainText('3,000 ج.م');
   await expect(page.locator('#employeeTargetsContent')).toContainText('1,500 ج.م');
   await expect(page.locator('#employeeTargetsContent')).toContainText('33.3%');
