@@ -301,27 +301,35 @@ function findTargetEmployee(rows, employeeName) {
   if(second && second.containment===best.containment && Math.abs(second.coverage-best.coverage)<0.0001 && second.overlap===best.overlap) return null;
   return best.row;
 }
+function targetRowCells(row) {
+  if (Array.isArray(row)) return row;
+  if (row && typeof row === "object") return Object.keys(row).sort((a,b)=>{
+    const ai=Number(String(a).replace(/^column_?/i,""))||1;
+    const bi=Number(String(b).replace(/^column_?/i,""))||1;
+    return ai-bi;
+  }).map(key=>row[key]);
+  return [];
+}
 async function readTargets(env, force = false) {
   if(!force && targetsCache.value && Date.now()-targetsCache.at<60*1000) return targetsCache.value;
   if(!env.TARGETS_API_URL || !env.TARGETS_API_TOKEN) {
     throw new Error("إعدادات ربط التارجت الخاص غير مكتملة؛ تم إيقاف القراءة العامة لحماية البيانات.");
   }
-  const response=await fetch(env.TARGETS_API_URL,{
-    method:"POST",
-    headers:{"content-type":"application/json","accept":"application/json"},
-    body:JSON.stringify({token:env.TARGETS_API_TOKEN})
-  });
+  const endpoint=new URL(env.TARGETS_API_URL);
+  endpoint.searchParams.set("key",env.TARGETS_API_TOKEN);
+  const response=await fetch(endpoint.toString(),{method:"GET",headers:{"accept":"application/json"},redirect:"follow"});
   if(!response.ok) throw new Error("تعذر الاتصال بربط Google Sheets الخاص");
   const payload=await response.json();
-  if(!Array.isArray(payload.data) || !payload.data.length) throw new Error("ربط Google Sheets لم يرجع بيانات صحيحة");
-  const rows=payload.data;
-  const meta=rows[2]||[];
-  const employees=[];
-  for(const r of rows.slice(6)){
-    const name=String(r[0]||"").trim();
-    const normalizedName=targetName(name);
-    if(!normalizedName || /الإجمالي|الاجمالي|total/i.test(normalizedName)) continue;
-    const pct=v=>targetNumber(v);
+  if(payload?.success===false) throw new Error(payload.error||"Google Sheets رفض مفتاح الوصول");
+  let rows, newSheetFormat=false;
+  if(Array.isArray(payload?.rows)){rows=payload.rows.map(targetRowCells);newSheetFormat=true;}
+  else if(Array.isArray(payload?.data)) rows=payload.data.map(targetRowCells);
+  else throw new Error("ربط Google Sheets لم يرجع صفوفًا مفهومة");
+  if(!rows.length) throw new Error("ربط Google Sheets لم يرجع بيانات صحيحة");
+  const meta=rows[0]||[], employees=[];
+  for(const r of rows.slice(newSheetFormat?3:6)){
+    const name=String(r[0]||"").trim(), normalizedName=targetName(name);
+    if(!normalizedName || /^(الإجمالي|الاجمالي|اجمالي|total)/i.test(name)) continue;
     employees.push({
       name,
       target:{consumer:targetNumber(r[1]),commercial:targetNumber(r[2]),total:targetNumber(r[3])},
@@ -330,19 +338,16 @@ async function readTargets(env, force = false) {
       gap:{consumer:targetNumber(r[10]),commercial:targetNumber(r[11]),total:targetNumber(r[12])},
       daily:{consumer:targetNumber(r[13]),commercial:targetNumber(r[14]),total:targetNumber(r[15])},
       pendingInvoices:{consumer:targetNumber(r[16]),commercial:targetNumber(r[17]),total:targetNumber(r[18])},
-      targetPercent:pct(r[19]),commitmentPercent:pct(r[20])
+      targetPercent:targetNumber(r[19]),commitmentPercent:targetNumber(r[20])
     });
   }
-  // Collapse repeated sheet rows that differ only by Arabic spelling/spacing.
-  // Prefer the most complete row; on a tie, the later row wins (latest sheet entry).
   const uniqueEmployees=new Map();
   for(const employee of employees){
     const key=targetName(employee.name);
-    const completeness=Object.values(employee).filter(value=>value&&typeof value==="object")
-      .flatMap(value=>Object.values(value)).filter(value=>Number(value)!==0).length;
+    const completeness=[employee.target,employee.daily,employee.pendingInvoices,employee.sales]
+      .flatMap(group=>Object.values(group)).filter(value=>Number(value)!==0).length;
     const previous=uniqueEmployees.get(key);
-    if(!previous || completeness>=previous.completeness)
-      uniqueEmployees.set(key,{employee,completeness});
+    if(!previous || completeness>previous.completeness) uniqueEmployees.set(key,{employee,completeness});
   }
   const deduplicatedEmployees=[...uniqueEmployees.values()].map(item=>item.employee);
   const value={periodDays:targetNumber(meta[1]),commitmentIncrease:targetNumber(meta[3]),currentDay:targetNumber(meta[5]),remainingDays:targetNumber(meta[7]),employees:deduplicatedEmployees};
@@ -350,7 +355,6 @@ async function readTargets(env, force = false) {
   targetsCache={at:Date.now(),value};
   return value;
 }
-
 function targetDiagnose(rows, employeeName) {
   const wanted=targetName(employeeName);
   const list=(rows||[]).filter(r=>r&&r.name);

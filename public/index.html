@@ -664,12 +664,9 @@ function targetEmployeeCard(e){
  if(!e||typeof e!=='object')return '<p class="muted">بيانات التارجت غير مكتملة لهذا الموظف.</p>';
  return '<div class="target-metric-grid">'+
  targetMetric('التارجت الأساسي',e.target)+
- targetMetric('الكوميتمنت',e.commitment)+
- targetMetric('المبيعات المحققة',e.sales,'standard',false)+
  targetMetric('الفواتير المعلقة',e.pendingInvoices,'standard',false)+
- targetMetric('التارجت اليومي',e.daily,'target-daily')+
- targetProgress('تحقيق التارجت',e.targetPercent)+
- targetProgress('تحقيق الكوميتمنت',e.commitmentPercent)+
+ targetMetric('الديلي تارجت',e.daily)+
+ targetProgress('نسبة تحقيق التارجت',e.targetPercent)+
  '</div>';
 }
 function targetAdminTable(data){
