@@ -293,7 +293,7 @@ test('employee target panel renders the employee-only target values instead of n
 test('employee target panel shows a readable empty-state message when the API has no employee row', async ({ page }) => {
   const calls = [];
   await installApiSimulator(page, structuredClone(employeeState), calls);
-  await page.route('**/api/targets', async route => route.fulfill({
+  await page.route('**/api/targets**', async route => route.fulfill({
     status: 200, contentType: 'application/json',
     body: JSON.stringify({ employees: [], periodDays: 30, commitmentIncrease: 0, currentDay: 1, remainingDays: 29 })
   }));
