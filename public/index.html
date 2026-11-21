@@ -693,7 +693,7 @@ async function loadTargets(force=false){
   if(!data||!Array.isArray(data.employees))throw new Error('استجابة التارجت غير مكتملة: لم تصل قائمة الموظفين من الشيت.');
   const rows=data.employees.filter(e=>e&&typeof e==='object');
   targetDataCache={...data,employees:rows};targetLoadedAt=Date.now();
-  const employeeMode=snapshot?.session?.role==='employee',targetMode=snapshot?.session?.role==='target';
+  const employeeMode=snapshot?.session?.role==='employee'||!!snapshot?.employeeProfile,targetMode=snapshot?.session?.role==='target';
   const emptyMessage='<p class="muted">لا توجد بيانات تارجت مطابقة لهذا الحساب حاليًا. راجع اسم الموظف في الشيت أو حدّث الأرقام.</p>';
   if(employeeMode&&$('employeeTargetsContent'))$('employeeTargetsContent').innerHTML=rows.length===1?targetEmployeeCard(rows[0]):emptyMessage;
   if(targetMode&&$('targetOnlyContent'))$('targetOnlyContent').innerHTML=rows.length?rows.map(targetEmployeeCard).join(''):emptyMessage;
