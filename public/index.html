@@ -459,7 +459,7 @@ function setupProLayout(){
   if(snapshot?.session?.role==='target')targetOnlyView=isInvoices?'invoices':'targets';
   if(isInvoices){if(snapshot?.session?.role==='admin')invoiceAdminView='pending';loadInvoices();invoicePanel.scrollIntoView({behavior:'smooth',block:'start'});return;}
   if(isLounge){loungePanel.scrollIntoView({behavior:'smooth',block:'start'});return;}
-  if(isEmployeeTargets){loadTargets();targetEmployeePanel.scrollIntoView({behavior:'smooth',block:'start'});return;}
+  if(isEmployeeTargets){loadTargets(true);targetEmployeePanel.scrollIntoView({behavior:'smooth',block:'start'});return;}
   if(isTargetOnly){loadTargets();targetOnlyPanel.scrollIntoView({behavior:'smooth',block:'start'});return;}
   if(go==='targets'){const panel=$('adminTargetsPanel'),toggle=$('adminTargetsToggle');if(panel?.classList.contains('hidden')){panel.classList.remove('hidden');if(toggle)toggle.textContent='إخفاء لوحة التارجت';loadTargets();}$('adminTargets')?.scrollIntoView({behavior:'smooth',block:'start'});return;}
   const target=go==='top'?welcome:$(go);target?.scrollIntoView({behavior:'smooth',block:'start'});
