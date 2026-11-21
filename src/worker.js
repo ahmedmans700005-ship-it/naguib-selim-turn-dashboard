@@ -263,12 +263,14 @@ function targetNumber(value) {
 }
 function targetNameWords(value) {
   return String(value||"").normalize("NFKC")
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF\u00A0]/g," ")
     .replace(/[\u064B-\u065F\u0670\u0640]/g,"")
     .replace(/[أإآٱ]/g,"ا")
     .replace(/[ىيئ]/g,"ي")
     .replace(/ة/g,"ه")
     .replace(/ؤ/g,"و")
     .replace(/ء/g,"")
+    .replace(/[^\p{L}\p{N}\s]/gu," ")
     .trim()
     .toLowerCase()
     .split(/\s+/)
@@ -278,23 +280,11 @@ function targetName(value) { return targetNameWords(value).join(""); }
 function findTargetEmployee(rows, employeeName) {
   const wanted=targetName(employeeName);
   const list=(rows||[]).filter(row=>row&&row.name);
-  if(!wanted) return null;
   const exact=list.filter(row=>targetName(row.name)===wanted);
   if(exact.length) return exact.sort((a,b)=>{
     const score=row=>Object.values(row).filter(v=>v!==null&&v!==undefined&&v!=="").length;
     return score(b)-score(a);
   })[0];
-
-  // Match compound Arabic names after normalization before splitting into words.
-  // e.g. "عبدالرحمن" must match "عبد الرحمن سعيد", and "عبدالله" must
-  // match "عبد الله حسن". Only accept a prefix/contained-name match when unique.
-  const compactMatches=list.filter(row=>{
-    const candidate=targetName(row.name);
-    return candidate.startsWith(wanted) || (wanted.length>=6 && wanted.startsWith(candidate));
-  });
-  if(compactMatches.length===1) return compactMatches[0];
-  if(compactMatches.length>1) return null;
-
   const wantedWords=targetNameWords(employeeName);
   if(!wantedWords.length) return null;
   const scored=list.map(row=>{
@@ -360,6 +350,35 @@ async function readTargets(env, force = false) {
   targetsCache={at:Date.now(),value};
   return value;
 }
+
+function targetDiagnose(rows, employeeName) {
+  const wanted=targetName(employeeName);
+  const list=(rows||[]).filter(r=>r&&r.name);
+  const exact=list.filter(r=>targetName(r.name)===wanted).length;
+  const similar=list.filter(r=>{const n=targetName(r.name);return n&&wanted&&(n.includes(wanted)||wanted.includes(n));}).length;
+  const found=findTargetEmployee(list,employeeName);
+  const hasNumbers=found?[found.target,found.commitment,found.sales,found.gap,found.daily,found.pendingInvoices]
+    .some(g=>Object.values(g).some(v=>Number(v)!==0)):false;
+  let reason="ok";
+  if(!found) reason=exact>1||similar>1?"ambiguous":"no_candidate";
+  else if(!hasNumbers) reason="matched_but_all_zero";
+  return {reason,exact,similar,matched:!!found,hasNumbers};
+}
+function targetHidden(value){return /[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF\u00A0\u0640]/.test(String(value||""));}
+async function targetsDebug(db, session, env) {
+  if(session?.role!=="admin") return json({error:"للأدمن فقط"},403);
+  try {
+    const data=await readTargets(env,true);
+    const emps=await db.prepare("SELECT id,name FROM employees ORDER BY id").all();
+    return json({
+      sheetRows:data.employees.length,
+      sheetNames:data.employees.map(r=>({raw:r.name,rawLength:String(r.name).length,normalized:targetName(r.name),hiddenChars:targetHidden(r.name)})),
+      employees:(emps.results||[]).map(e=>({id:e.id,name:e.name,normalized:targetName(e.name),hiddenChars:targetHidden(e.name),...targetDiagnose(data.employees,e.name)}))
+    });
+  } catch(error) {
+    return json({error:error?.message||"تعذر التشخيص"},502);
+  }
+}
 async function authorizedTargets(db, session, env, force = false) {
   if(!session || !["admin","employee","target"].includes(session.role)) return json({error:"سجل الدخول أولًا"},401);
   try {
@@ -374,7 +393,7 @@ async function authorizedTargets(db, session, env, force = false) {
     if(!employee) return json({error:"الموظف غير موجود"},404);
     if(targetName(employee.name)==="طارق") return json({error:"بيانات طارق متاحة للأدمن فقط"},403);
     const own=findTargetEmployee(data.employees,employee.name);
-    if(!own) return json({error:"لا توجد مطابقة واحدة لاسم الموظف في الشيت؛ راجع الاسم أو أزل التكرار"},404);
+    if(!own){const d=targetDiagnose(data.employees,employee.name);return json({error:"لا توجد مطابقة واحدة لاسم الموظف في الشيت؛ راجع الاسم أو أزل التكرار",reason:d.reason,exact:d.exact,similar:d.similar,sheetRows:data.employees.length},404);}
     return json({...data,employees:[own]});
   } catch(error) {
     return json({error:error?.message||"تعذر تحميل بيانات التارجت"},502);
@@ -972,6 +991,7 @@ async function handleApi(request, env) {
     return json({error:"انتهت جلسة الدخول. سجّل الدخول من جديد لحماية حسابك."},401);
   }
   if (request.method === "GET" && path === "/api/state") return json(await state(env.DB, session));
+  if (request.method === "GET" && path === "/api/targets/debug") return await targetsDebug(env.DB, session, env);
   if (request.method === "GET" && path === "/api/targets") return await authorizedTargets(env.DB, session, env, url.searchParams.get("refresh")==="1");
   if (request.method === "GET" && path === "/api/employee/profile-photo") {
     if (!employeeOnly()) return json({error:"سجل دخول الموظف أولًا"},401);
