@@ -1456,7 +1456,7 @@ test("employee target lookup collapses duplicate Arabic sheet names before match
   }
 });
 
-test("employee target lookup matches a unique Arabic name with extra sheet surname", async () => {
+test("employee target lookup never matches a different full name by shared first-name text", async () => {
   const { call, env } = await setup();
   const initial = (await call("/api/state")).data;
   const employee = initial.employees[0];
@@ -1474,9 +1474,8 @@ test("employee target lookup matches a unique Arabic name with extra sheet surna
   }), { status: 200, headers: { "content-type": "application/json" } });
   try {
     const targets = await call("/api/targets?refresh=1", { cookie: login.cookie });
-    assert.equal(targets.response.status, 200, JSON.stringify(targets.data));
-    assert.equal(targets.data.employees.length, 1);
-    assert.equal(targets.data.employees[0].name, employee.name + " منصور");
+    assert.equal(targets.response.status, 404, JSON.stringify(targets.data));
+    assert.equal(targets.data.reason, "no_candidate");
   } finally {
     globalThis.fetch = originalFetch;
   }
