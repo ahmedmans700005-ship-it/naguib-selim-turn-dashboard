@@ -183,6 +183,13 @@ button{border-radius:10px}
 .target-table tbody tr:last-child td{border-bottom:0}
 .target-table .target-grand-total td{background:#e8f1ff;color:#103d7a;font-weight:900;border-top:2px solid #7da8df}
 .target-table .target-grand-total td:first-child{position:sticky;right:0;z-index:1;background:#dceaff}
+.target-branch-total{margin-top:16px;padding:14px;border:1px solid #b9d2f4;border-radius:14px;background:#f2f7ff}
+.target-branch-total-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.target-branch-total-item{min-width:0;padding:10px;border:1px solid #dce8f8;border-radius:10px;background:#fff;display:flex;flex-direction:column;gap:5px}
+.target-branch-total-item b{font-size:12px;color:#36577f}
+.target-branch-total-item strong{font-size:18px;color:#103d7a}
+.target-branch-total-item small{font-size:10px;color:#667b98;line-height:1.6}
+@media(max-width:600px){.target-branch-total{padding:10px}.target-branch-total-grid{gap:6px}.target-branch-total-item{padding:8px}.target-branch-total-item strong{font-size:15px}}
 @media(max-width:600px){.target-table .target-grand-total td{font-size:12px;padding:11px 9px}}
 .target-table td:first-child,.target-table th:first-child{text-align:right;font-weight:900;color:#123d78}
 .target-percent{font-weight:900}
@@ -670,8 +677,11 @@ function targetProgress(label,value){
  const tone=raw<50?'low':raw<80?'mid':raw<100?'high':'complete';
  return '<div class="target-progress"><div class="target-progress-head"><span>'+label+'</span><b>'+raw.toFixed(1)+'%</b></div><div class="target-progress-track"><div class="target-progress-fill '+tone+'" style="width:'+pct+'%"></div></div></div>';
 }
-function targetEmployeeCard(e){
+function targetEmployeeCard(e,totalRow=null){
  if(!e||typeof e!=='object')return '<p class="muted">بيانات التارجت غير مكتملة لهذا الموظف.</p>';
+ const branchTotal=totalRow?'<section class="target-branch-total"><div class="target-panel-heading"><div><span class="target-eyebrow">إجمالي الفرع</span><h3>الإجمالي الكلي</h3></div><span class="target-live">كل الموظفين</span></div><div class="target-branch-total-grid">'+
+ [['التارجت الأساسي',totalRow.target],['الكوميتمنت',totalRow.commitment],['المبيعات المحققة',totalRow.sales],['الجاب المتبقي',totalRow.gap],['الديلي تارجت',totalRow.daily],['الفواتير المعلقة',totalRow.pendingInvoices]].map(([label,obj])=>'<div class="target-branch-total-item"><b>'+label+'</b><strong>'+money(obj?.total)+'</strong><small>استهلاكي: '+money(obj?.consumer)+' · تجاري: '+money(obj?.commercial)+'</small></div>').join('')+
+ '</div></section>':'';
  return '<div class="target-panel-heading"><div><span class="target-eyebrow">ملخص الأداء الشهري</span><h3>'+escapeHtml(e.name||'تارجتي')+'</h3></div><span class="target-live">بيانات محدثة</span></div>'+
  '<div class="target-metric-grid">'+
  targetMetric('التارجت الأساسي',e.target)+
@@ -682,7 +692,7 @@ function targetEmployeeCard(e){
  targetMetric('الفواتير المعلقة',e.pendingInvoices,'standard',false)+
  targetProgress('نسبة تحقيق التارجت',e.targetPercent)+
  targetProgress('نسبة تحقيق الكوميتمنت',e.commitmentPercent)+
- '</div>';
+ '</div>'+branchTotal;
 }
 function targetAdminTable(data){
  const fmt=n=>money(n);
@@ -707,8 +717,8 @@ async function loadTargets(force=false){
   targetDataCache={...data,employees:rows};targetLoadedAt=Date.now();
   const employeeMode=snapshot?.session?.role==='employee'||!!snapshot?.employeeProfile,targetMode=snapshot?.session?.role==='target';
   const emptyMessage='<p class="muted">لا توجد بيانات تارجت مطابقة لهذا الحساب حاليًا. راجع اسم الموظف في الشيت أو حدّث الأرقام.</p>';
-  if(employeeMode&&$('employeeTargetsContent'))$('employeeTargetsContent').innerHTML=rows.length===1?targetEmployeeCard(rows[0]):emptyMessage;
-  if(targetMode&&$('targetOnlyContent'))$('targetOnlyContent').innerHTML=rows.length?rows.map(targetEmployeeCard).join(''):emptyMessage;
+  if(employeeMode&&$('employeeTargetsContent'))$('employeeTargetsContent').innerHTML=rows.length===1?targetEmployeeCard(rows[0],data.totalRow):emptyMessage;
+  if(targetMode&&$('targetOnlyContent'))$('targetOnlyContent').innerHTML=rows.length?rows.map(e=>targetEmployeeCard(e,data.totalRow)).join(''):emptyMessage;
   if(!employeeMode&&!targetMode&&$('adminTargetsContent')){const host=$('adminTargetsContent'),oldWrap=host.querySelector('.target-table-wrap');if(oldWrap)targetTableScrollLeft=oldWrap.scrollLeft;host.innerHTML=rows.length?targetAdminTable({...data,employees:rows}):emptyMessage;const newWrap=host.querySelector('.target-table-wrap');if(newWrap){newWrap.scrollLeft=targetTableScrollLeft;newWrap.addEventListener('scroll',()=>{targetTableScrollLeft=newWrap.scrollLeft},{passive:true});}}
   return {ok:true,data};
  }catch(e){
