@@ -277,29 +277,19 @@ function targetNameWords(value) {
     .filter(Boolean);
 }
 function targetName(value) { return targetNameWords(value).join(""); }
+// Target rows are linked only by the six dashboard employee names.
+const TARGET_EMPLOYEE_NAMES = new Set(["احمد","محمد","طارق","عبدالله","ابراهيم","عبدالرحمن"].map(targetName));
 function findTargetEmployee(rows, employeeName) {
   const wanted=targetName(employeeName);
-  const list=(rows||[]).filter(row=>row&&row.name);
-  const exact=list.filter(row=>targetName(row.name)===wanted);
-  if(exact.length) return exact.sort((a,b)=>{
+  if(!TARGET_EMPLOYEE_NAMES.has(wanted)) return null;
+  const matches=(rows||[]).filter(row=>row&&row.name&&targetName(row.name)===wanted);
+  if(!matches.length) return null;
+  // If the sheet contains duplicate spellings of the same employee, use the
+  // row with the most populated numeric fields; never fall back to another name.
+  return matches.sort((a,b)=>{
     const score=row=>Object.values(row).filter(v=>v!==null&&v!==undefined&&v!=="").length;
     return score(b)-score(a);
   })[0];
-  const wantedWords=targetNameWords(employeeName);
-  if(!wantedWords.length) return null;
-  const scored=list.map(row=>{
-    const words=targetNameWords(row.name);
-    const overlap=wantedWords.filter(word=>words.includes(word)).length;
-    const coverage=overlap/Math.min(wantedWords.length,words.length||1);
-    const normalized=targetName(row.name);
-    const containment=normalized.includes(wanted)||wanted.includes(normalized);
-    return {row,overlap,coverage,containment};
-  }).filter(x=>x.overlap>0)
-    .sort((a,b)=>Number(b.containment)-Number(a.containment)||b.coverage-a.coverage||b.overlap-a.overlap);
-  if(!scored.length) return null;
-  const best=scored[0], second=scored[1];
-  if(second && second.containment===best.containment && Math.abs(second.coverage-best.coverage)<0.0001 && second.overlap===best.overlap) return null;
-  return best.row;
 }
 function targetRowCells(row) {
   if (Array.isArray(row)) return row;
