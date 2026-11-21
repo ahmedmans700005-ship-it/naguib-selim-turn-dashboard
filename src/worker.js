@@ -321,8 +321,20 @@ async function readTargets(env, force = false) {
       targetPercent:pct(r[19]),commitmentPercent:pct(r[20])
     });
   }
-  const value={periodDays:targetNumber(meta[1]),commitmentIncrease:targetNumber(meta[3]),currentDay:targetNumber(meta[5]),remainingDays:targetNumber(meta[7]),employees};
-  if(!employees.length) throw new Error("لم أجد صفوف موظفين في الشيت المنشور؛ راجع ترتيب الأعمدة");
+  // Collapse repeated sheet rows that differ only by Arabic spelling/spacing.
+  // Prefer the most complete row; on a tie, the later row wins (latest sheet entry).
+  const uniqueEmployees=new Map();
+  for(const employee of employees){
+    const key=targetName(employee.name);
+    const completeness=Object.values(employee).filter(value=>value&&typeof value==="object")
+      .flatMap(value=>Object.values(value)).filter(value=>Number(value)!==0).length;
+    const previous=uniqueEmployees.get(key);
+    if(!previous || completeness>=previous.completeness)
+      uniqueEmployees.set(key,{employee,completeness});
+  }
+  const deduplicatedEmployees=[...uniqueEmployees.values()].map(item=>item.employee);
+  const value={periodDays:targetNumber(meta[1]),commitmentIncrease:targetNumber(meta[3]),currentDay:targetNumber(meta[5]),remainingDays:targetNumber(meta[7]),employees:deduplicatedEmployees};
+  if(!deduplicatedEmployees.length) throw new Error("لم أجد صفوف موظفين في الشيت المنشور؛ راجع ترتيب الأعمدة");
   targetsCache={at:Date.now(),value};
   return value;
 }
