@@ -277,17 +277,27 @@ function targetNameWords(value) {
 function targetName(value) { return targetNameWords(value).join(""); }
 function findTargetEmployee(rows, employeeName) {
   const wanted=targetName(employeeName);
-  const exact=(rows||[]).filter(row=>targetName(row.name)===wanted);
-  if(exact.length===1) return exact[0];
-  if(exact.length>1) return null;
+  const list=(rows||[]).filter(row=>row&&row.name);
+  const exact=list.filter(row=>targetName(row.name)===wanted);
+  if(exact.length) return exact.sort((a,b)=>{
+    const score=row=>Object.values(row).filter(v=>v!==null&&v!==undefined&&v!=="").length;
+    return score(b)-score(a);
+  })[0];
   const wantedWords=targetNameWords(employeeName);
-  const matches=(rows||[]).filter(row=>{
-    const rowWords=targetNameWords(row.name);
-    const smaller=wantedWords.length<=rowWords.length?wantedWords:rowWords;
-    const larger=new Set(wantedWords.length<=rowWords.length?rowWords:wantedWords);
-    return smaller.length>0 && smaller.every(word=>larger.has(word));
-  });
-  return matches.length===1?matches[0]:null;
+  if(!wantedWords.length) return null;
+  const scored=list.map(row=>{
+    const words=targetNameWords(row.name);
+    const overlap=wantedWords.filter(word=>words.includes(word)).length;
+    const coverage=overlap/Math.min(wantedWords.length,words.length||1);
+    const normalized=targetName(row.name);
+    const containment=normalized.includes(wanted)||wanted.includes(normalized);
+    return {row,overlap,coverage,containment};
+  }).filter(x=>x.overlap>0)
+    .sort((a,b)=>Number(b.containment)-Number(a.containment)||b.coverage-a.coverage||b.overlap-a.overlap);
+  if(!scored.length) return null;
+  const best=scored[0], second=scored[1];
+  if(second && second.containment===best.containment && Math.abs(second.coverage-best.coverage)<0.0001 && second.overlap===best.overlap) return null;
+  return best.row;
 }
 async function readTargets(env, force = false) {
   if(!force && targetsCache.value && Date.now()-targetsCache.at<60*1000) return targetsCache.value;
