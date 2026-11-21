@@ -403,8 +403,7 @@ async function authorizedTargets(db, session, env, force = false) {
     if(session.role==="target"){
       const own=findTargetEmployee(data.employees,"طارق");
       if(!own) return json({error:"لا توجد بيانات تارجت مطابقة لاسم طارق في الشيت"},404);
-      const {totalRow,...employeeData}=data;
-      return json({...employeeData,employees:[own]});
+      return json({...data,employees:[own]});
     }
     const employee=await db.prepare("SELECT name FROM employees WHERE id=?").bind(session.employeeId).first();
     if(!employee) return json({error:"الموظف غير موجود"},404);
