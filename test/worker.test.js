@@ -303,7 +303,8 @@ test("employee target access is limited to their row and Tarek remains target-on
     assert.equal(all.data.employees.length, 2, "grand total must not be treated as an employee");
     assert.equal(all.data.totalRow.name, "الإجمالي الكلي");
     assert.deepEqual(all.data.totalRow.target, { consumer: 1200, commercial: 800, total: 2000 });
-    assert.equal(Object.hasOwn(own.data, "totalRow"), false, "employee sessions must not receive company-wide totals");
+    assert.equal(own.data.totalRow.name, "الإجمالي الكلي", "employees must receive the branch grand total for display");
+    assert.deepEqual(own.data.totalRow.target, { consumer: 1200, commercial: 800, total: 2000 });
     db.raw.prepare("INSERT INTO employees(name,sort_order) VALUES('طارق',99)").run();
     await call("/api/state", { cookie: admin.cookie }); // Seed routine forces Tarek out of the employee roster.
     const tarekId = db.raw.prepare("SELECT id FROM employees WHERE name='طارق'").get().id;
