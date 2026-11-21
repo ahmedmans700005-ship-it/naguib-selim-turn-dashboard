@@ -1429,6 +1429,33 @@ test("employees can request entry after midnight and must receive fresh admin ap
 });
 
 
+test("employee target lookup collapses duplicate Arabic sheet names before matching", async () => {
+  const { call, env } = await setup();
+  const initial = (await call("/api/state")).data;
+  const employee = initial.employees[0];
+  const login = await call("/api/employee/request", { method: "POST", body: { employeeId: employee.id } });
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const request = (await call("/api/state", { cookie: admin.cookie })).data.pending[0];
+  await call("/api/admin/approve", { method: "POST", body: { requestId: request.id }, cookie: admin.cookie });
+
+  const originalFetch = globalThis.fetch;
+  const emptyRow = [employee.name, ...Array(20).fill(0)];
+  const populatedRow = [employee.name + " ", 9, 8, 17, ...Array(17).fill(0)];
+  env.TARGETS_API_URL = "https://targets.test/data";
+  env.TARGETS_API_TOKEN = "test-token";
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    data: [[], [], [], [], [], [], emptyRow, populatedRow]
+  }), { status: 200, headers: { "content-type": "application/json" } });
+  try {
+    const targets = await call("/api/targets", { cookie: login.cookie });
+    assert.equal(targets.response.status, 200, JSON.stringify(targets.data));
+    assert.equal(targets.data.employees.length, 1);
+    assert.equal(targets.data.employees[0].target.total, 17);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("employee target lookup matches a unique Arabic name with extra sheet surname", async () => {
   const { call, env } = await setup();
   const initial = (await call("/api/state")).data;
