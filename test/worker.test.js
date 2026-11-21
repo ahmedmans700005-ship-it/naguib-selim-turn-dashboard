@@ -1473,7 +1473,7 @@ test("employee target lookup matches a unique Arabic name with extra sheet surna
     data: [[], [], [], [], [], [], targetRow, ["موظف تجريبي آخر", ...Array(20).fill(0)]]
   }), { status: 200, headers: { "content-type": "application/json" } });
   try {
-    const targets = await call("/api/targets", { cookie: login.cookie });
+    const targets = await call("/api/targets?refresh=1", { cookie: login.cookie });
     assert.equal(targets.response.status, 200, JSON.stringify(targets.data));
     assert.equal(targets.data.employees.length, 1);
     assert.equal(targets.data.employees[0].name, employee.name + " منصور");
