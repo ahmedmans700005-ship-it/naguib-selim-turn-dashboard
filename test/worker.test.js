@@ -280,7 +280,9 @@ test("employee target access is limited to their row and Tarek remains target-on
   const { db, env, call } = await setup();
   const originalFetch = globalThis.fetch;
   const makeRow = name => { const row = Array(21).fill(0); row[0] = name; return row; };
-  const targetRows = [[], [], [], Array(8).fill(0), [], [], makeRow("عبدالرحمن"), makeRow("طارق")];
+  const grandTotal = makeRow("الإجمالي الكلي");
+  grandTotal[1]=1200; grandTotal[2]=800; grandTotal[3]=2000;
+  const targetRows = [[], [], [], Array(8).fill(0), [], [], makeRow("عبدالرحمن"), makeRow("طارق"), grandTotal];
   globalThis.fetch = async () => new Response(JSON.stringify({ data: targetRows }), { headers: { "content-type": "application/json" } });
   try {
     env.TARGETS_API_URL = "https://private.test/targets";
@@ -298,6 +300,10 @@ test("employee target access is limited to their row and Tarek remains target-on
     const all = await call("/api/targets?refresh=1", { cookie: admin.cookie });
     assert.equal(all.response.status, 200);
     assert.ok(all.data.employees.some(row => row.name === "طارق"));
+    assert.equal(all.data.employees.length, 2, "grand total must not be treated as an employee");
+    assert.equal(all.data.totalRow.name, "الإجمالي الكلي");
+    assert.deepEqual(all.data.totalRow.target, { consumer: 1200, commercial: 800, total: 2000 });
+    assert.equal(Object.hasOwn(own.data, "totalRow"), false, "employee sessions must not receive company-wide totals");
     db.raw.prepare("INSERT INTO employees(name,sort_order) VALUES('طارق',99)").run();
     await call("/api/state", { cookie: admin.cookie }); // Seed routine forces Tarek out of the employee roster.
     const tarekId = db.raw.prepare("SELECT id FROM employees WHERE name='طارق'").get().id;
