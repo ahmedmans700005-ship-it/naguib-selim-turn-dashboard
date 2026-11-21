@@ -413,7 +413,7 @@ body.domino-immersive #dominoPanel .dom-game.dom-playing{position:fixed!importan
   top:19%!important;left:2%!important;max-width:26%!important;
 }
 #dominoPanel .dom-game.dom-playing .dom-board{
-  top:33%!important;height:31%!important;left:15%!important;right:15%!important;width:70%!important;
+  top:33%!important;height:29%!important;left:15%!important;right:15%!important;width:70%!important;
 }
 #dominoPanel .dom-game.dom-playing .dom-turn{bottom:16%!important}
 #dominoPanel .dom-game.dom-playing .dom-hand{bottom:1%!important;height:14%!important}
