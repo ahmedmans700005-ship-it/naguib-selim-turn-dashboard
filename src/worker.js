@@ -410,8 +410,7 @@ async function authorizedTargets(db, session, env, force = false) {
     if(targetName(employee.name)==="طارق") return json({error:"بيانات طارق متاحة للأدمن فقط"},403);
     const own=findTargetEmployee(data.employees,employee.name);
     if(!own){const d=targetDiagnose(data.employees,employee.name);return json({error:"لا توجد مطابقة واحدة لاسم الموظف في الشيت؛ راجع الاسم أو أزل التكرار",reason:d.reason,exact:d.exact,similar:d.similar,sheetRows:data.employees.length},404);}
-    const {totalRow,...employeeData}=data;
-    return json({...employeeData,employees:[own]});
+    return json({...data,employees:[own]});
   } catch(error) {
     return json({error:error?.message||"تعذر تحميل بيانات التارجت"},502);
   }
