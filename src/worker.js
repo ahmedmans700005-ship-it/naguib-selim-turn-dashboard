@@ -1160,12 +1160,9 @@ async function handleApi(request, env) {
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip));
     const ipHash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,"0")).join("");
     await ensureAdminRecoveryTables(env.DB);
-    const attempts = await env.DB.prepare("SELECT COUNT(*) AS n FROM login_attempts WHERE ip_hash=? AND attempted_at >= datetime('now','-15 minutes')").bind(ipHash).first();
-    if (attempts.n >= 5) return json({ error: "محاولات كتير؛ استنى 15 دقيقة وجرب تاني" }, 429);
     const savedCredential=await env.DB.prepare("SELECT salt,password_hash FROM admin_credentials WHERE id=1").first();
     const passwordOk=typeof input.password==="string" && input.password.length<=200 && (savedCredential ? constantEqual(await passwordDigest(input.password,savedCredential.salt),savedCredential.password_hash) : input.password===adminPassword);
     if (!passwordOk) {
-      await env.DB.prepare("INSERT INTO login_attempts(ip_hash) VALUES(?)").bind(ipHash).run();
       return json({ error: "كلمة المرور غير صحيحة" }, 401);
     }
     await env.DB.prepare("DELETE FROM login_attempts WHERE attempted_at < datetime('now','-1 day')").run();
