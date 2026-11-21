@@ -277,12 +277,21 @@ function targetNameWords(value) {
     .filter(Boolean);
 }
 function targetName(value) { return targetNameWords(value).join(""); }
-// Target rows are linked only by the six dashboard employee names.
-const TARGET_EMPLOYEE_NAMES = new Set(["احمد","محمد","طارق","عبدالله","ابراهيم","عبدالرحمن"].map(targetName));
+// Explicit dashboard-name -> canonical Google Sheet row-name mapping.
+// Normalization only absorbs Arabic spelling variants (hamza/alef, taa marbuta,
+// spacing and invisible characters); it never matches partial or surname text.
+const TARGET_SHEET_NAME_BY_DASHBOARD_NAME = new Map([
+  ["احمد","احمد"],
+  ["عبدالله","عبدالله"],
+  ["ابراهيم","ابراهيم"],
+  ["محمد","محمد"],
+  ["عبدالرحمن","عبدالرحمن"],
+  ["طارق","طارق"]
+].map(([dashboardName,sheetName])=>[targetName(dashboardName),targetName(sheetName)]));
 function findTargetEmployee(rows, employeeName) {
-  const wanted=targetName(employeeName);
-  if(!TARGET_EMPLOYEE_NAMES.has(wanted)) return null;
-  const matches=(rows||[]).filter(row=>row&&row.name&&targetName(row.name)===wanted);
+  const sheetName=TARGET_SHEET_NAME_BY_DASHBOARD_NAME.get(targetName(employeeName));
+  if(!sheetName) return null;
+  const matches=(rows||[]).filter(row=>row&&row.name&&targetName(row.name)===sheetName);
   if(!matches.length) return null;
   // If the sheet contains duplicate spellings of the same employee, use the
   // row with the most populated numeric fields; never fall back to another name.
