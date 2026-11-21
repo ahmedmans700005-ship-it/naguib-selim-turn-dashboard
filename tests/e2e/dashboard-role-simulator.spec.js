@@ -303,3 +303,20 @@ test('employee target panel shows a readable empty-state message when the API ha
   await expect(page.locator('#employeeTargetsContent')).toContainText('لا توجد بيانات');
   expect(await page.locator('#employeeTargetsContent').innerText()).not.toContain('null');
 });
+
+
+test('employee sidebar target shortcut forces a fresh load and displays target values', async ({ page }) => {
+  const calls = [];
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await installApiSimulator(page, structuredClone(employeeState), calls);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+
+  await page.locator('.employee-target-nav').click();
+  await expect(page.locator('#employeeTargetPanel')).toBeVisible();
+  await expect(page.locator('#employeeTargetsContent')).toContainText('3,000 ج.م');
+  await expect(page.locator('#employeeTargetsContent')).toContainText('1,500 ج.م');
+  await expect.poll(() => calls.some(call => call.path === '/api/targets' && call.search.includes('refresh=1'))).toBeTruthy();
+  expect(errors).toEqual([]);
+});
