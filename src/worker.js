@@ -278,11 +278,23 @@ function targetName(value) { return targetNameWords(value).join(""); }
 function findTargetEmployee(rows, employeeName) {
   const wanted=targetName(employeeName);
   const list=(rows||[]).filter(row=>row&&row.name);
+  if(!wanted) return null;
   const exact=list.filter(row=>targetName(row.name)===wanted);
   if(exact.length) return exact.sort((a,b)=>{
     const score=row=>Object.values(row).filter(v=>v!==null&&v!==undefined&&v!=="").length;
     return score(b)-score(a);
   })[0];
+
+  // Match compound Arabic names after normalization before splitting into words.
+  // e.g. "عبدالرحمن" must match "عبد الرحمن سعيد", and "عبدالله" must
+  // match "عبد الله حسن". Only accept a prefix/contained-name match when unique.
+  const compactMatches=list.filter(row=>{
+    const candidate=targetName(row.name);
+    return candidate.startsWith(wanted) || (wanted.length>=6 && wanted.startsWith(candidate));
+  });
+  if(compactMatches.length===1) return compactMatches[0];
+  if(compactMatches.length>1) return null;
+
   const wantedWords=targetNameWords(employeeName);
   if(!wantedWords.length) return null;
   const scored=list.map(row=>{
