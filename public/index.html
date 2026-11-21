@@ -460,7 +460,6 @@ function setupProLayout(){
   targetOnlyPanel.classList.toggle('hidden',!isTargetOnly);
   loungePanel.classList.toggle('hidden',!isLounge);
   targetEmployeePanel.classList.toggle('hidden',!isEmployeeTargets);
-  $('employeeTargetsPanel').classList.toggle('hidden',!isEmployeeTargets);
   welcome.classList.toggle('hidden',isDedicated);
   stats.classList.toggle('hidden',isDedicated||snapshot?.session?.role==='employee');
   workspace.classList.toggle('hidden',isDedicated);
