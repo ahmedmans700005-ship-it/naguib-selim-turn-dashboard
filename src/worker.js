@@ -980,6 +980,8 @@ async function handleApi(request, env) {
     if (!adminOnly()) return json({error:"إدارة الكارتلات متاحة للأدمن فقط."},403);
     await env.DB.prepare("CREATE TABLE IF NOT EXISTS cartel_items (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, material TEXT NOT NULL DEFAULT '', material_color TEXT NOT NULL DEFAULT '', price REAL NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
     await env.DB.prepare("CREATE TABLE IF NOT EXISTS cartel_units (id INTEGER PRIMARY KEY AUTOINCREMENT, item_id INTEGER NOT NULL REFERENCES cartel_items(id) ON DELETE CASCADE, unit_no INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'available' CHECK(status IN ('available','assigned','missing')), employee_id INTEGER REFERENCES employees(id), employee_name TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(item_id,unit_no))").run();
+    try { await env.DB.prepare("ALTER TABLE cartel_units ADD COLUMN unit_kind TEXT NOT NULL DEFAULT 'غير محدد'").run(); } catch (_) {}
+
     if (request.method === "GET" && path === "/api/cartels/list") {
       const [items,units,employees]=await Promise.all([
         env.DB.prepare("SELECT * FROM cartel_items ORDER BY name").all(),
@@ -991,13 +993,19 @@ async function handleApi(request, env) {
     if (request.method === "POST" && path === "/api/cartels/item") {
       const x=await body(request), name=String(x.name||"").trim();
       if(!name || name.length>180) return json({error:"اكتب اسم الكارتلة."},400);
-      const count=Math.max(0,Math.min(5000,Math.floor(Number(x.count)||0)));
+      const legacy=Math.max(0,Math.min(5000,Math.floor(Number(x.count)||0)));
+      const leather=Math.max(0,Math.min(5000,Math.floor(Number(x.leatherCount)||0)));
+      const carton=Math.max(0,Math.min(5000,Math.floor(Number(x.cartonCount)||0)));
+      const counts=(x.leatherCount!==undefined||x.cartonCount!==undefined)?[{kind:"جلد",count:leather},{kind:"كرتون",count:carton}]:[{kind:"غير محدد",count:legacy}];
+      if(counts.reduce((n,v)=>n+v.count,0)>5000) return json({error:"إجمالي العدد لا يزيد عن 5000 قطعة."},400);
       const price=Math.max(0,Math.min(100000000,Number(x.price)||0));
       try {
         const ins=await env.DB.prepare("INSERT INTO cartel_items(name,material,material_color,price) VALUES(?,?,?,?)").bind(name,String(x.material||"").slice(0,100),String(x.color||"").slice(0,80),price).run();
-        const id=ins.meta.last_row_id;
-        if(count) await env.DB.batch(Array.from({length:count},(_,i)=>env.DB.prepare("INSERT INTO cartel_units(item_id,unit_no) VALUES(?,?)").bind(id,i+1)));
-        await audit(env.DB,"admin","cartel_item_created",name+" · "+count);
+        const id=ins.meta.last_row_id;let unitNo=0;
+        const inserts=[];
+        for(const group of counts) for(let i=0;i<group.count;i++){unitNo++;inserts.push(env.DB.prepare("INSERT INTO cartel_units(item_id,unit_no,unit_kind) VALUES(?,?,?)").bind(id,unitNo,group.kind));}
+        if(inserts.length) await env.DB.batch(inserts);
+        await audit(env.DB,"admin","cartel_item_created",name+" · "+unitNo);
         return json({ok:true,id});
       } catch(e){return json({error:"الصنف موجود بالفعل أو تعذر حفظه."},409);}
     }
@@ -1013,7 +1021,7 @@ async function handleApi(request, env) {
         const target=Math.max(0,Math.min(5000,Math.floor(Number(x.count)||0)));
         const current=await env.DB.prepare("SELECT COUNT(*) AS n,COALESCE(MAX(unit_no),0) AS mx FROM cartel_units WHERE item_id=?").bind(itemId).first();
         const diff=target-Number(current?.n||0);
-        if(diff>0){const start=Number(current.mx||0);await env.DB.batch(Array.from({length:diff},(_,i)=>env.DB.prepare("INSERT INTO cartel_units(item_id,unit_no) VALUES(?,?)").bind(itemId,start+i+1)));}
+        if(diff>0){const start=Number(current.mx||0),kind=["جلد","كرتون"].includes(x.unitKind)?x.unitKind:"غير محدد";await env.DB.batch(Array.from({length:diff},(_,i)=>env.DB.prepare("INSERT INTO cartel_units(item_id,unit_no,unit_kind) VALUES(?,?,?)").bind(itemId,start+i+1,kind)));}
         else if(diff<0) return json({error:"تقليل العدد يحتاج تسوية كل قطعة زائدة: عيّنها لموظف أو سجّلها مفقودة أولًا، ثم احذفها من سجل القطع."},409);
         return json({ok:true});
       }
