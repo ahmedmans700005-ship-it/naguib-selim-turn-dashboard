@@ -321,14 +321,22 @@ async function readTargets(env, force = false) {
   const payload=await response.json();
   if(payload?.success===false) throw new Error(payload.error||"Google Sheets رفض مفتاح الوصول");
   let rows, newSheetFormat=false;
-  if(Array.isArray(payload?.rows)){rows=payload.rows.map(targetRowCells);newSheetFormat=true;}
+  if(Array.isArray(payload?.rows)){
+    const headers=Array.isArray(payload.headers)?payload.headers:[];
+    rows=payload.rows.map(row=>{
+      if(Array.isArray(row)) return row;
+      if(row && typeof row==="object" && headers.length) return headers.map(header=>row[header]??"");
+      return targetRowCells(row);
+    });
+    newSheetFormat=true;
+  }
   else if(Array.isArray(payload?.data)) rows=payload.data.map(targetRowCells);
   else throw new Error("ربط Google Sheets لم يرجع صفوفًا مفهومة");
   if(!rows.length) throw new Error("ربط Google Sheets لم يرجع بيانات صحيحة");
   const meta=rows[0]||[], employees=[];
   for(const r of rows.slice(newSheetFormat?3:6)){
     const name=String(r[0]||"").trim(), normalizedName=targetName(name);
-    if(!normalizedName || /^(الإجمالي|الاجمالي|اجمالي|total)/i.test(name)) continue;
+    if(!normalizedName || !TARGET_SHEET_NAME_BY_DASHBOARD_NAME.has(normalizedName)) continue;
     employees.push({
       name,
       target:{consumer:targetNumber(r[1]),commercial:targetNumber(r[2]),total:targetNumber(r[3])},
