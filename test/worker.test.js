@@ -276,6 +276,32 @@ test("targets fail closed until a private target bridge is configured", async ()
   } finally { globalThis.fetch = originalFetch; }
 });
 
+test("public target health check forces a fresh Apps Script fetch without exposing sales figures", async () => {
+  const { call, env } = await setup();
+  env.TARGETS_API_URL = "https://targets.test/data";
+  env.TARGETS_API_TOKEN = "test-token";
+  const row = ["أحمد", ...Array(20).fill(0)];
+  const originalFetch = globalThis.fetch;
+  let requestedUrl = "";
+  globalThis.fetch = async url => {
+    requestedUrl = String(url);
+    return new Response(JSON.stringify({ data: [[], [], [], [], [], [], row], updatedAt: "2026-11-22T12:00:00Z" }), {
+      status: 200, headers: { "content-type": "application/json" }
+    });
+  };
+  try {
+    const result = await call("/api/targets/health");
+    assert.equal(result.response.status, 200);
+    assert.equal(result.data.ok, true);
+    assert.equal(result.data.employeeCount, 1);
+    assert.equal(result.data.sourceUpdatedAt, "2026-11-22T12:00:00Z");
+    assert.match(requestedUrl, /_ts=/);
+    assert.equal("employees" in result.data, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("target bridge reads numbered Apps Script columns when published headers are labels", async () => {
   const { call, env } = await setup();
   const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
