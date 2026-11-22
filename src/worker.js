@@ -974,7 +974,76 @@ async function handleApi(request, env) {
     if(!access || !access.active || access.frozen || (access.status && access.status!=="active")) session=null;
   }
   const adminOnly = () => session?.role === "admin";
+
   const employeeOnly = () => session?.role === "employee";
+  if (path.startsWith("/api/cartels/")) {
+    if (!adminOnly()) return json({error:"إدارة الكارتلات متاحة للأدمن فقط."},403);
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS cartel_items (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, material TEXT NOT NULL DEFAULT '', material_color TEXT NOT NULL DEFAULT '', price REAL NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS cartel_units (id INTEGER PRIMARY KEY AUTOINCREMENT, item_id INTEGER NOT NULL REFERENCES cartel_items(id) ON DELETE CASCADE, unit_no INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'available' CHECK(status IN ('available','assigned','missing')), employee_id INTEGER REFERENCES employees(id), employee_name TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(item_id,unit_no))").run();
+    if (request.method === "GET" && path === "/api/cartels/list") {
+      const [items,units,employees]=await Promise.all([
+        env.DB.prepare("SELECT * FROM cartel_items ORDER BY name").all(),
+        env.DB.prepare("SELECT u.*,e.name AS linked_employee FROM cartel_units u LEFT JOIN employees e ON e.id=u.employee_id ORDER BY u.item_id,u.unit_no").all(),
+        env.DB.prepare("SELECT id,name FROM employees WHERE active=1 AND frozen=0 ORDER BY name").all()
+      ]);
+      return json({items:items.results||[],units:units.results||[],employees:employees.results||[]});
+    }
+    if (request.method === "POST" && path === "/api/cartels/item") {
+      const x=await body(request), name=String(x.name||"").trim();
+      if(!name || name.length>180) return json({error:"اكتب اسم الكارتلة."},400);
+      const count=Math.max(0,Math.min(5000,Math.floor(Number(x.count)||0)));
+      const price=Math.max(0,Math.min(100000000,Number(x.price)||0));
+      try {
+        const ins=await env.DB.prepare("INSERT INTO cartel_items(name,material,material_color,price) VALUES(?,?,?,?)").bind(name,String(x.material||"").slice(0,100),String(x.color||"").slice(0,80),price).run();
+        const id=ins.meta.last_row_id;
+        if(count) await env.DB.batch(Array.from({length:count},(_,i)=>env.DB.prepare("INSERT INTO cartel_units(item_id,unit_no) VALUES(?,?)").bind(id,i+1)));
+        await audit(env.DB,"admin","cartel_item_created",name+" · "+count);
+        return json({ok:true,id});
+      } catch(e){return json({error:"الصنف موجود بالفعل أو تعذر حفظه."},409);}
+    }
+    if (request.method === "POST" && path === "/api/cartels/update") {
+      const x=await body(request), id=Number(x.id);
+      if(!Number.isInteger(id)||id<1) return json({error:"الصنف غير صحيح."},400);
+      await env.DB.prepare("UPDATE cartel_items SET material=?,material_color=?,price=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(String(x.material||"").slice(0,100),String(x.color||"").slice(0,80),Math.max(0,Number(x.price)||0),id).run();
+      return json({ok:true});
+    }
+    if (request.method === "POST" && path === "/api/cartels/unit") {
+      const x=await body(request), itemId=Number(x.itemId), unitId=Number(x.unitId);
+      if(x.action==="resize"){
+        const target=Math.max(0,Math.min(5000,Math.floor(Number(x.count)||0)));
+        const current=await env.DB.prepare("SELECT COUNT(*) AS n,COALESCE(MAX(unit_no),0) AS mx FROM cartel_units WHERE item_id=?").bind(itemId).first();
+        const diff=target-Number(current?.n||0);
+        if(diff>0){const start=Number(current.mx||0);await env.DB.batch(Array.from({length:diff},(_,i)=>env.DB.prepare("INSERT INTO cartel_units(item_id,unit_no) VALUES(?,?)").bind(itemId,start+i+1)));}
+        else if(diff<0) return json({error:"تقليل العدد يحتاج تسوية كل قطعة زائدة: عيّنها لموظف أو سجّلها مفقودة أولًا، ثم احذفها من سجل القطع."},409);
+        return json({ok:true});
+      }
+      const unit=await env.DB.prepare("SELECT id FROM cartel_units WHERE id=? AND item_id=?").bind(unitId,itemId).first();
+      if(!unit) return json({error:"القطعة غير موجودة."},404);
+      if(x.action==="assign"){
+        const empId=Number(x.employeeId)||null, manual=String(x.employeeName||"").trim();
+        if(!empId&&!manual) return json({error:"اختار موظف أو اكتب اسمه."},400);
+        const emp=empId?await env.DB.prepare("SELECT name FROM employees WHERE id=? AND active=1").bind(empId).first():null;
+        await env.DB.prepare("UPDATE cartel_units SET status='assigned',employee_id=?,employee_name=? WHERE id=?").bind(emp?empId:null,emp?.name||manual,unitId).run();
+      } else if(x.action==="missing") await env.DB.prepare("UPDATE cartel_units SET status='missing',employee_id=NULL,employee_name='',note=? WHERE id=?").bind(String(x.note||"").slice(0,180),unitId).run();
+      else if(x.action==="return") await env.DB.prepare("UPDATE cartel_units SET status='available',employee_id=NULL,employee_name='',note='' WHERE id=?").bind(unitId).run();
+      else if(x.action==="delete"){
+        const row=await env.DB.prepare("SELECT status FROM cartel_units WHERE id=?").bind(unitId).first();
+        if(row?.status==="assigned") return json({error:"رجّع القطعة من الموظف للمخزن قبل حذفها."},409);
+        await env.DB.prepare("DELETE FROM cartel_units WHERE id=?").bind(unitId).run();
+      } else return json({error:"إجراء غير معروف."},400);
+      await audit(env.DB,"admin","cartel_unit_"+x.action,"item="+itemId+" unit="+unitId);
+      return json({ok:true});
+    }
+    if (request.method === "POST" && path === "/api/cartels/delete-item") {
+      const x=await body(request), id=Number(x.id);
+      const used=await env.DB.prepare("SELECT COUNT(*) AS n FROM cartel_units WHERE item_id=? AND status='assigned'").bind(id).first();
+      if(Number(used?.n||0)) return json({error:"لا يمكن حذف صنف به قطع مع موظفين."},409);
+      await env.DB.prepare("DELETE FROM cartel_items WHERE id=?").bind(id).run();
+      return json({ok:true});
+    }
+    return json({error:"طلب الكارتلات غير معروف."},404);
+  }
+
   if (path.startsWith("/api/domino/")) return await handleDominoApi(request,env,session,path);
   if (path.startsWith("/api/chat/")) return await handleChatApi(request,env,session,(role,employeeId,title,message,tag,targetUrl)=>pushToRecipient(env.DB,env,role,employeeId,title,message,tag,targetUrl));
 
