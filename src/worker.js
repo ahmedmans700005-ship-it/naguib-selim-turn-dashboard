@@ -999,7 +999,7 @@ async function handleApi(request, env) {
       const leatherTotal=records.reduce((n,r)=>n+r.leather,0),cartonTotal=records.reduce((n,r)=>n+r.carton,0);
       if(records.length!==344||leatherTotal!==303||cartonTotal!==319) return json({error:"مراجعة أعداد ملف الجرد فشلت؛ لم يتم الاستيراد."},422);
       let inserted=0;
-      for(const r of records){
+      for(const [rowIndex,r] of records.entries()){
         let item=await env.DB.prepare("SELECT id FROM cartel_items WHERE name=?").bind(r.name).first();
         if(!item){const q=await env.DB.prepare("INSERT INTO cartel_items(name) VALUES(?)").bind(r.name).run();item={id:q.meta.last_row_id};}
         const mx=await env.DB.prepare("SELECT COALESCE(MAX(unit_no),0) AS n FROM cartel_units WHERE item_id=?").bind(item.id).first();
@@ -1007,7 +1007,7 @@ async function handleApi(request, env) {
         const statements=[];
         for(const [kind,count] of [["جلد",r.leather],["كرتون",r.carton]]) for(let i=1;i<=count;i++){
           unitNo++;
-          const sourceKey=batchKey+"|"+r.name+"|"+kind+"|"+i;
+          const sourceKey=batchKey+"|"+rowIndex+"|"+r.name+"|"+kind+"|"+i;
           statements.push(env.DB.prepare("INSERT OR IGNORE INTO cartel_units(item_id,unit_no,unit_kind,source_key) VALUES(?,?,?,?)").bind(item.id,unitNo,kind,sourceKey));
         }
         for(let i=0;i<statements.length;i+=80){const result=await env.DB.batch(statements.slice(i,i+80));inserted+=result.filter(x=>Number(x.meta?.changes||0)>0).length;}
