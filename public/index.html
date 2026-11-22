@@ -350,39 +350,40 @@ button.danger{background:linear-gradient(110deg,#d93e50,#ef6470);color:#fff;box-
 .pro-main>#employeeTargetPanel{min-width:0;width:100%;max-width:none}
 @media(max-width:760px){.pro-main>#employeeTargetPanel{margin:0 0 90px;padding:12px}.pro-main>#employeeTargetPanel .target-employee-panel{margin:0;padding:13px}}
 
-/* SECURE LOGIN GATE — separate from all dashboard data */
-.login-gate{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:34px 22px;direction:rtl;background:radial-gradient(ellipse at 12% 8%,#d9e8ff 0,transparent 34%),linear-gradient(145deg,#f4f7fc,#eaf1fb)}
+/* SECURE LOGIN GATE — Figma Naguib Selim login design */
+.login-gate{min-height:100vh;min-height:100svh;display:flex;align-items:center;justify-content:center;padding:36px 24px;direction:rtl;background:radial-gradient(ellipse at 12% 8%,#e5efff 0,transparent 36%),#f4f7fc;font-family:"Cairo",Tahoma,Arial,sans-serif}
 body:not(.authenticated) header,body:not(.authenticated) #notice,body:not(.authenticated) #notifications,body:not(.authenticated) main.wrap,body:not(.authenticated) .pro-shell{display:none!important}
 body.authenticated #loginGate{display:none!important}
-.login-shell{width:min(1080px,100%);min-height:650px;display:grid;grid-template-columns:1.02fr .98fr;background:#fff;border:1px solid #dce6f5;border-radius:28px;overflow:hidden;box-shadow:0 28px 80px #082b671c}
-.login-brand{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:64px 58px;color:#fff;background:radial-gradient(circle at 15% 85%,#1b66b5 0,transparent 36%),linear-gradient(145deg,#061e4c,#0b3c83 68%,#1769e8)}
-.login-brand:after{content:"";position:absolute;width:280px;height:280px;border:1px solid #ffffff20;border-radius:50%;left:-90px;bottom:-120px;box-shadow:0 0 0 34px #ffffff08,0 0 0 70px #ffffff05}
-.login-brand-mark{width:58px;height:58px;display:grid;place-items:center;border-radius:18px;background:#ffffff18;border:1px solid #ffffff40;font-size:21px;font-weight:900;letter-spacing:1px}
-.login-eyebrow{margin:28px 0 8px;color:#a9c9f4;font-size:11px;font-weight:900;letter-spacing:2px;direction:ltr}
-.login-brand h1{font-size:36px;font-weight:900;margin:0;color:#fff}
-.login-brand h2{display:block;margin:36px 0 12px;color:#fff;font-size:27px;line-height:1.55}
-.login-brand>p:not(.login-eyebrow){max-width:390px;color:#d4e5ff;font-size:15px;line-height:2}
-.login-brand-foot{margin-top:52px;padding-top:18px;border-top:1px solid #ffffff25;color:#b9d3f6;font-size:12px}
-.login-card{align-self:center;padding:54px 48px;width:100%;max-width:520px;margin:auto}
-.login-kicker{display:inline-flex;padding:7px 12px;border-radius:30px;background:#edf4ff;color:#1459b6;font-size:12px;font-weight:900}
-.login-card h2{font-size:27px;color:#0b2d65;margin:18px 0 6px}
-.login-subtitle{font-size:13px;color:#73829a;line-height:1.8;margin:0 0 28px}
+.login-shell{width:min(1150px,100%);min-height:820px;display:grid;grid-template-columns:590fr 560fr;background:#fff;border:1px solid #dce6f5;border-radius:28px;overflow:hidden;box-shadow:0 24px 70px rgba(8,43,103,.12)}
+.login-brand{position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:64px 52px;color:#fff;background:#082b67;overflow:hidden}
+.login-brand:after{content:"";position:absolute;z-index:-1;width:390px;height:390px;border:1px solid #ffffff18;border-radius:50%;left:-145px;bottom:-185px;box-shadow:0 0 0 42px #ffffff08,0 0 0 88px #ffffff05}
+.login-brand h1{font-family:"Cairo",Tahoma,Arial,sans-serif;font-size:34px;font-weight:800;margin:0;color:#fff;line-height:1.5}
+.login-brand-subtitle{font-size:18px;font-weight:500;color:#c7ddfb;margin:18px 0 0;line-height:1.8}
+.login-brand-accent{width:84px;height:6px;border-radius:8px;background:#328cfA;margin:30px 0 24px}
+.login-brand h2{display:block;margin:0 0 12px;color:#fff;font-size:29px;font-weight:800;line-height:1.7}
+.login-brand>p:last-child{max-width:390px;color:#c7ddfb;font-size:16px;line-height:2;margin:0}
+.login-card{align-self:center;padding:48px 44px;width:100%;max-width:560px;margin:auto}
+.login-kicker{display:inline-flex;padding:7px 12px;border-radius:30px;background:#edf4ff;color:#1459b6;font-size:13px;font-weight:800}
+.login-card h2{font-family:"Cairo",Tahoma,Arial,sans-serif;font-size:30px;font-weight:800;color:#092b63;margin:18px 0 6px;line-height:1.6}
+.login-subtitle{font-size:15px;color:#66758d;line-height:1.8;margin:0 0 28px}
 .login-card .field{margin:14px 0}
-.login-card label{font-size:13px;font-weight:800;color:#334a6d}
-.login-card select,.login-card input{width:100%;min-height:52px;border-radius:13px;background:#fbfcff;border-color:#d9e3f1}
-.login-card #request,.login-card #tarekLogin,.login-card #loginGateAdminSubmit{width:100%;min-height:52px;border-radius:13px;font-size:15px}
-.login-card #request{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:18px;background:linear-gradient(110deg,#125ac6,#2785fa);box-shadow:0 9px 20px #1769e82e}
+.login-card label{font-size:14px;font-weight:800;color:#334a6d}
+.login-card select,.login-card input{width:100%;min-height:56px;border-radius:13px;background:#fbfcff;border:1px solid #d9e3f1;font-family:"Cairo",Tahoma,Arial,sans-serif;font-size:15px;padding:12px 15px}
+.login-card #request,.login-card #tarekLogin,.login-card #loginGateAdminSubmit{width:100%;min-height:62px;border-radius:13px;font-size:16px;font-family:"Cairo",Tahoma,Arial,sans-serif;font-weight:800}
+.login-card #request{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:18px;background:#1769e8;box-shadow:0 9px 20px #1769e82e}
 .login-card #request span{font-size:19px}
-.login-tarek{margin-top:4px;padding:17px;border:1px solid #d9e7fb;border-radius:15px;background:#f7faff}
+.login-tarek{margin-top:16px;padding:17px;border:1px solid #d9e7fb;border-radius:15px;background:#f7faff}
 .login-tarek-title{font-weight:900;color:#123c7a}
 .login-tarek .muted{margin:4px 0 10px}
 .login-error{display:none;color:#b42318;font-weight:700;font-size:12px;margin:9px 0 0}
-.login-status{min-height:24px;margin:15px 0 20px;color:#71819b;font-size:12px;line-height:1.7}
+.login-status{min-height:24px;margin:15px 0 20px;color:#66758d;font-size:13px;line-height:1.8}
 .login-admin{border-top:1px solid #e8edf5;padding-top:17px}
-.login-admin>button{width:100%;min-height:44px}
+.login-admin>button{width:100%;min-height:46px;font-family:"Cairo",Tahoma,Arial,sans-serif}
 .login-admin #loginGateAdminBox{padding-top:12px}
-.login-footnote{margin-top:30px;text-align:center;color:#a0aabb;font-size:11px}
-@media(max-width:760px){.login-gate{min-height:100svh;padding:14px}.login-shell{grid-template-columns:1fr;min-height:0;border-radius:22px}.login-brand{padding:25px 24px 22px;min-height:185px}.login-brand-mark{width:44px;height:44px;border-radius:14px}.login-eyebrow{margin:12px 0 4px;font-size:9px}.login-brand h1{font-size:25px}.login-brand h2{font-size:18px;margin:12px 0 4px}.login-brand>p:not(.login-eyebrow){font-size:12px;margin:0}.login-brand-foot{display:none}.login-card{padding:28px 23px 24px}.login-card h2{font-size:22px;margin-top:12px}.login-subtitle{margin-bottom:18px}.login-footnote{margin-top:20px}}
+.login-footnote{margin-top:24px;text-align:center;color:#8a96a8;font-size:12px}
+@media(max-width:900px){.login-gate{padding:22px 16px}.login-shell{grid-template-columns:1fr;min-height:0;max-width:620px}.login-brand{min-height:340px;padding:42px 40px}.login-brand-subtitle{margin-top:10px}.login-brand-accent{margin:20px 0 16px}.login-brand h2{font-size:25px}.login-card{padding:38px 40px;max-width:none}}
+@media(max-width:600px){.login-gate{padding:12px;align-items:flex-start}.login-shell{border-radius:22px}.login-brand{min-height:250px;padding:27px 24px}.login-brand h1{font-size:29px}.login-brand-subtitle{font-size:15px}.login-brand-accent{width:68px;height:5px;margin:16px 0 12px}.login-brand h2{font-size:21px;margin-bottom:6px}.login-brand>p:last-child{font-size:13px}.login-card{padding:27px 22px 24px}.login-card h2{font-size:23px;margin-top:12px}.login-subtitle{font-size:13px;margin-bottom:18px}.login-card select,.login-card input{min-height:52px}.login-card #request,.login-card #tarekLogin,.login-card #loginGateAdminSubmit{min-height:54px}.login-footnote{margin-top:18px}}
+@media(prefers-reduced-motion:reduce){.login-brand:after{box-shadow:none}}
 </style>
 <link rel="stylesheet" href="/domino.css"><link rel="stylesheet" href="/design-system.css"></head>
 <body>
@@ -391,17 +392,16 @@ body.authenticated #loginGate{display:none!important}
 <section id="loginGate" class="login-gate" aria-label="تسجيل الدخول">
  <div class="login-shell">
   <div class="login-brand">
-   <div class="login-brand-mark">NS</div>
-   <p class="login-eyebrow">NAGUIB SELIM · WORKSPACE</p>
    <h1>نجيب سليم</h1>
+   <p class="login-brand-subtitle">منصة إدارة العمل وتوزيع الأدوار</p>
+   <div class="login-brand-accent" aria-hidden="true"></div>
    <h2>كل فريق منظم، وكل دور واضح.</h2>
-   <p>منصة موحدة لإدارة العمل وتوزيع الأدوار، مع صلاحيات واضحة لكل مستخدم.</p>
-   <div class="login-brand-foot">إدارة أسهل. متابعة أوضح. فريق أقوى.</div>
+   <p>واجهة واحدة للدخول، مع صلاحيات واضحة لكل مستخدم.</p>
   </div>
   <div class="login-card">
    <span class="login-kicker">مرحبًا بعودتك</span>
-   <h2>سجّل دخولك للمتابعة</h2>
-   <p class="login-subtitle">اختار حسابك للانتقال إلى مساحة العمل المناسبة.</p>
+   <h2>اختار طريقة الدخول للمتابعة</h2>
+   <p class="login-subtitle">اكتب اسمك من القائمة للمتابعة إلى مساحة العمل.</p>
    <div id="employeeLoginControls">
     <div class="field"><label for="employee">اسم الموظف</label><select id="employee"><option value="">جاري تحميل الأسماء...</option></select></div>
     <button id="request" type="button">اطلب الدخول <span aria-hidden="true">←</span></button>
