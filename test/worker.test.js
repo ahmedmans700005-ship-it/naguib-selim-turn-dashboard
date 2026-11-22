@@ -276,6 +276,37 @@ test("targets fail closed until a private target bridge is configured", async ()
   } finally { globalThis.fetch = originalFetch; }
 });
 
+test("target bridge reads numbered Apps Script columns when published headers are labels", async () => {
+  const { call, env } = await setup();
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const makeRow = (name, values = []) => {
+    const cells = [name, ...values];
+    while (cells.length < 21) cells.push(0);
+    return Object.fromEntries(cells.map((value, index) => ["column_" + (index + 1), value]));
+  };
+  const headers = ["اسم الموظف", "التارجت الاستهلاكي", "التارجت التجاري", "إجمالي التارجت"];
+  const rows = [
+    makeRow("بيانات شهر نوفمبر"),
+    makeRow("ملاحظات"),
+    makeRow("أحمد", [100, 200, 300, 50, 60, 110, 400, 250, 150]),
+    makeRow("ملاحظة إدارية")
+  ];
+  env.TARGETS_API_URL = "https://targets.test/data";
+  env.TARGETS_API_TOKEN = "test-token";
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ headers, rows }), {
+    status: 200, headers: { "content-type": "application/json" }
+  });
+  try {
+    const result = await call("/api/targets?refresh=1", { cookie: admin.cookie });
+    assert.equal(result.response.status, 200, JSON.stringify(result.data));
+    assert.deepEqual(result.data.employees.map(row => row.name), ["أحمد"]);
+    assert.equal(result.data.employees[0].sales.total, 150);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("employee target access is limited to their row and Tarek remains target-only", async () => {
   const { db, env, call } = await setup();
   const originalFetch = globalThis.fetch;
