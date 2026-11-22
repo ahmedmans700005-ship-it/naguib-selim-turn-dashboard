@@ -325,7 +325,12 @@ async function readTargets(env, force = false) {
     const headers=Array.isArray(payload.headers)?payload.headers:[];
     rows=payload.rows.map(row=>{
       if(Array.isArray(row)) return row;
-      if(row && typeof row==="object" && headers.length) return headers.map(header=>row[header]??"");
+      if(row && typeof row==="object" && headers.length && headers.every(header=>Object.prototype.hasOwnProperty.call(row,header))) {
+        return headers.map(header=>row[header]??"");
+      }
+      // Some Apps Script deployments publish human-readable headers but keep
+      // row objects keyed as column_1, column_2, ... . Fall back to the
+      // numbered column keys instead of silently converting every cell to "".
       return targetRowCells(row);
     });
     newSheetFormat=true;
@@ -334,7 +339,7 @@ async function readTargets(env, force = false) {
   else throw new Error("ربط Google Sheets لم يرجع صفوفًا مفهومة");
   if(!rows.length) throw new Error("ربط Google Sheets لم يرجع بيانات صحيحة");
   const meta=rows[0]||[], employees=[];
-  for(const r of rows.slice(newSheetFormat?3:6)){
+  for(const r of rows){
     const name=String(r[0]||"").trim(), normalizedName=targetName(name);
     if(!normalizedName || !TARGET_SHEET_NAME_BY_DASHBOARD_NAME.has(normalizedName)) continue;
     employees.push({
