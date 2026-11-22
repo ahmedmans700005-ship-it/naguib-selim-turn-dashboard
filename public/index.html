@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#06265e">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/app-icon.svg" type="image/svg+xml"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="نجيب سليم"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><title>نجيب سليم | توزيع الدور</title>
 <style>
 /* Employee lounge: isolated styles, scoped to the lounge panel only */
@@ -377,6 +378,7 @@ body.authenticated #loginGate{display:none!important}
 .login-tarek .muted{margin:4px 0 10px}
 .login-error{display:none;color:#b42318;font-weight:700;font-size:12px;margin:9px 0 0}
 .login-status{min-height:24px;margin:15px 0 20px;color:#66758d;font-size:13px;line-height:1.8}
+.login-hint{font-size:13px;color:#66758d;line-height:1.8;margin:0 0 20px}
 .login-admin{border-top:1px solid #e8edf5;padding-top:17px}
 .login-admin>button{width:100%;min-height:46px;font-family:"Cairo",Tahoma,Arial,sans-serif}
 .login-admin #loginGateAdminBox{padding-top:12px}
@@ -414,6 +416,7 @@ body.authenticated #loginGate{display:none!important}
     <p id="tarekLoginError" class="login-error" role="status" aria-live="polite"></p>
    </div>
    <p class="login-status" id="employeeStatus">اختار اسمك واطلب الدخول؛ الأدمن هيأكد الطلب.</p>
+   <p class="login-hint">طارق موجود ضمن الاختيارات؛ خانة PIN لا تظهر إلا بعد اختياره.</p>
    <div class="login-admin">
     <button id="loginGateAdminToggle" class="secondary" type="button">دخول الأدمن</button>
     <div id="loginGateAdminBox" class="hidden">
