@@ -947,7 +947,7 @@ async function handleApi(request, env) {
       const data = await readTargets(env, true);
       const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(data.employees)));
       const fingerprint = Array.from(new Uint8Array(digest).slice(0, 8), b => b.toString(16).padStart(2, "0")).join("");
-      return json({ ok: true, fetchedAt: new Date().toISOString() });
+      return json({ ok: true, fetchedAt: new Date().toISOString(), sourceUpdatedAt: data.sourceUpdatedAt, employeeCount: data.employees.length, fingerprint });
     } catch (error) {
       return json({ ok: false, error: error?.message || "تعذر فحص مصدر التارجت" }, 502);
     }
