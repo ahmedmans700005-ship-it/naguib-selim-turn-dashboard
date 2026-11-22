@@ -316,6 +316,8 @@ async function readTargets(env, force = false) {
   }
   const endpoint=new URL(env.TARGETS_API_URL);
   endpoint.searchParams.set("key",env.TARGETS_API_TOKEN);
+  // Bypass any intermediate cache so a manual refresh always asks Apps Script for fresh sheet data.
+  endpoint.searchParams.set("_ts",String(Date.now()));
   const response=await fetch(endpoint.toString(),{method:"GET",headers:{"accept":"application/json"},redirect:"follow"});
   if(!response.ok) throw new Error("تعذر الاتصال بربط Google Sheets الخاص");
   const payload=await response.json();
@@ -362,7 +364,7 @@ async function readTargets(env, force = false) {
     if(!previous || completeness>previous.completeness) uniqueEmployees.set(key,{employee,completeness});
   }
   const deduplicatedEmployees=[...uniqueEmployees.values()].map(item=>item.employee);
-  const value={periodDays:targetNumber(meta[1]),commitmentIncrease:targetNumber(meta[3]),currentDay:targetNumber(meta[5]),remainingDays:targetNumber(meta[7]),employees:deduplicatedEmployees};
+  const value={periodDays:targetNumber(meta[1]),commitmentIncrease:targetNumber(meta[3]),currentDay:targetNumber(meta[5]),remainingDays:targetNumber(meta[7]),sourceUpdatedAt:payload.updatedAt??payload.updated_at??payload.lastUpdated??null,employees:deduplicatedEmployees};
   targetsCache={at:Date.now(),value};
   return value;
 }
@@ -939,6 +941,17 @@ async function handleDominoApi(request,env,session,path){
 }
 
 async function handleApi(request, env) {
+  const earlyUrl = new URL(request.url);
+  if (request.method === "GET" && earlyUrl.pathname === "/api/targets/health") {
+    try {
+      const data = await readTargets(env, true);
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(data.employees)));
+      const fingerprint = Array.from(new Uint8Array(digest).slice(0, 8), b => b.toString(16).padStart(2, "0")).join("");
+      return json({ ok: true, fetchedAt: new Date().toISOString(), sourceUpdatedAt: data.sourceUpdatedAt, employeeCount: data.employees.length, fingerprint });
+    } catch (error) {
+      return json({ ok: false, error: error?.message || "تعذر فحص مصدر التارجت" }, 502);
+    }
+  }
   const adminPassword = env.ADMIN_PASSWORD;
   if (!env.DB || !adminPassword || !env.SESSION_SECRET || env.SESSION_SECRET.length < 32) {
     return json({ error: "الإعدادات الأساسية غير مكتملة. راجع أسرار Worker وربط قاعدة D1." }, 503);
