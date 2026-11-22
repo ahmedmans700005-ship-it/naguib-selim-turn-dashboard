@@ -1018,7 +1018,15 @@ async function handleApi(request, env) {
     // survives browser/app restarts; never mint a new session from an ID.
     return json({error:"انتهت جلسة الدخول. سجّل الدخول من جديد لحماية حسابك."},401);
   }
-  if (request.method === "GET" && path === "/api/state") return json(await state(env.DB, session));
+  if (request.method === "GET" && path === "/api/state") {
+    // Public callers receive only the minimum roster needed to render the login selector.
+    // Turn counts, presence, current turn, requests, targets and dashboard metrics stay private.
+    if (!session) {
+      const options = await env.DB.prepare("SELECT id,name FROM employees WHERE active=1 AND frozen=0 ORDER BY sort_order,id").all();
+      return json({session:null,loginRequired:true,employees:options.results||[]});
+    }
+    return json(await state(env.DB, session));
+  }
   if (request.method === "GET" && path === "/api/targets/debug") return await targetsDebug(env.DB, session, env);
   if (request.method === "GET" && path === "/api/targets") return await authorizedTargets(env.DB, session, env, url.searchParams.get("refresh")==="1");
   if (request.method === "GET" && path === "/api/employee/profile-photo") {

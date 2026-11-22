@@ -47,16 +47,33 @@ async function setup() {
   for (const file of files) db.raw.exec(await readFile(new URL(`../migrations/${file}`, import.meta.url), "utf8"));
   const env = { DB: db, ADMIN_PASSWORD: "local-test-password", SESSION_SECRET: "local-only-test-secret-0123456789abcdef" };
   const origin = "https://local.test";
+  let defaultAdminCookie = null;
   async function call(path, { method = "GET", body, cookie } = {}) {
+    if (path === "/api/state" && cookie === undefined && defaultAdminCookie) cookie = defaultAdminCookie;
     const headers = { Origin: origin };
     if (body !== undefined) headers["content-type"] = "application/json";
     if (cookie) headers.Cookie = cookie;
     const response = await worker.fetch(new Request(origin + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }), env);
     return { response, data: await response.json(), cookie: response.headers.get("set-cookie")?.split(";")[0] };
   }
+  const testAdmin = await call("/api/admin/login", { method: "POST", body: { password: env.ADMIN_PASSWORD } });
+  defaultAdminCookie = testAdmin.cookie;
   return { db, env, call };
 }
 
+
+test("unauthenticated state exposes login names only, never dashboard data", async () => {
+  const { call } = await setup();
+  const result = await call("/api/state", { cookie: null });
+  assert.equal(result.response.status, 200);
+  assert.equal(result.data.loginRequired, true);
+  assert.equal(result.data.session, null);
+  assert.ok(Array.isArray(result.data.employees));
+  assert.ok(result.data.employees.length > 0);
+  for (const key of ["current","pending","approvalPending","clientDecisionsPending","notifications","stats","presence","onlineCount","employeeProfile"]) {
+    assert.equal(Object.hasOwn(result.data, key), false, key + " must not be public");
+  }
+});
 
 test("manual start-new-day forces out active employees but preserves attendance and shift archive", async () => {
   const { db, call } = await setup();
