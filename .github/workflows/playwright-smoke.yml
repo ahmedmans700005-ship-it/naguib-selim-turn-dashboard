@@ -38,6 +38,11 @@ jobs:
           done
           cat /tmp/dashboard-http.log
           exit 1
+      - name: Test secure login gate separately
+        run: npx playwright test tests/e2e/secure-login-gate.spec.js
+        env:
+          CI: true
+          BASE_URL: http://127.0.0.1:8787
       - name: Test current branch dashboard
         run: npx playwright test
         env:
