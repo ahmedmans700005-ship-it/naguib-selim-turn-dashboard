@@ -981,6 +981,41 @@ async function handleApi(request, env) {
     await env.DB.prepare("CREATE TABLE IF NOT EXISTS cartel_items (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, material TEXT NOT NULL DEFAULT '', material_color TEXT NOT NULL DEFAULT '', price REAL NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
     await env.DB.prepare("CREATE TABLE IF NOT EXISTS cartel_units (id INTEGER PRIMARY KEY AUTOINCREMENT, item_id INTEGER NOT NULL REFERENCES cartel_items(id) ON DELETE CASCADE, unit_no INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'available' CHECK(status IN ('available','assigned','missing')), employee_id INTEGER REFERENCES employees(id), employee_name TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(item_id,unit_no))").run();
     try { await env.DB.prepare("ALTER TABLE cartel_units ADD COLUMN unit_kind TEXT NOT NULL DEFAULT 'غير محدد'").run(); } catch (_) {}
+    try { await env.DB.prepare("ALTER TABLE cartel_units ADD COLUMN source_key TEXT").run(); } catch (_) {}
+    await env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_cartel_units_source_key ON cartel_units(source_key) WHERE source_key IS NOT NULL").run();
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS cartel_import_batches (batch_key TEXT PRIMARY KEY, source_file TEXT NOT NULL, source_rows INTEGER NOT NULL, leather_units INTEGER NOT NULL, carton_units INTEGER NOT NULL, imported_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+
+    if (request.method === "POST" && path === "/api/cartels/import-original") {
+      const batchKey="inventory-2026-11-16-v1";
+      const done=await env.DB.prepare("SELECT batch_key,source_rows,leather_units,carton_units,imported_at FROM cartel_import_batches WHERE batch_key=?").bind(batchKey).first();
+      if(done) return json({ok:true,alreadyImported:true,summary:done});
+      if(!env.ASSETS) return json({error:"مصدر ملف الجرد غير متاح."},503);
+      const asset=await env.ASSETS.fetch(new Request(new URL("/data/cartel-inventory.csv",request.url)));
+      if(!asset.ok) return json({error:"تعذر تحميل ملف الجرد الأصلي."},502);
+      const raw=await asset.text();
+      const lines=raw.replace(/^\uFEFF/,"").trim().split(/\r?\n/);
+      if(lines.length!==345 || lines[0]!=="name,leather_count,carton_count") return json({error:"ملف الجرد لا يطابق النسخة المعتمدة."},422);
+      const records=lines.slice(1).map(line=>{const p=line.split(",");return {name:p[0].trim(),leather:Math.max(0,Math.floor(Number(p[1])||0)),carton:Math.max(0,Math.floor(Number(p[2])||0))};});
+      const leatherTotal=records.reduce((n,r)=>n+r.leather,0),cartonTotal=records.reduce((n,r)=>n+r.carton,0);
+      if(records.length!==344||leatherTotal!==303||cartonTotal!==319) return json({error:"مراجعة أعداد ملف الجرد فشلت؛ لم يتم الاستيراد."},422);
+      let inserted=0;
+      for(const r of records){
+        let item=await env.DB.prepare("SELECT id FROM cartel_items WHERE name=?").bind(r.name).first();
+        if(!item){const q=await env.DB.prepare("INSERT INTO cartel_items(name) VALUES(?)").bind(r.name).run();item={id:q.meta.last_row_id};}
+        const mx=await env.DB.prepare("SELECT COALESCE(MAX(unit_no),0) AS n FROM cartel_units WHERE item_id=?").bind(item.id).first();
+        let unitNo=Number(mx?.n||0);
+        const statements=[];
+        for(const [kind,count] of [["جلد",r.leather],["كرتون",r.carton]]) for(let i=1;i<=count;i++){
+          unitNo++;
+          const sourceKey=batchKey+"|"+r.name+"|"+kind+"|"+i;
+          statements.push(env.DB.prepare("INSERT OR IGNORE INTO cartel_units(item_id,unit_no,unit_kind,source_key) VALUES(?,?,?,?)").bind(item.id,unitNo,kind,sourceKey));
+        }
+        for(let i=0;i<statements.length;i+=80){const result=await env.DB.batch(statements.slice(i,i+80));inserted+=result.filter(x=>Number(x.meta?.changes||0)>0).length;}
+      }
+      await env.DB.prepare("INSERT INTO cartel_import_batches(batch_key,source_file,source_rows,leather_units,carton_units) VALUES(?,?,?,?,?)").bind(batchKey,"جرد-الكارتلات-16-11.xlsx",427,leatherTotal,cartonTotal).run();
+      await audit(env.DB,"admin","cartel_inventory_imported","427 صف · 344 صنف · 303 جلد · 319 كرتون");
+      return json({ok:true,items:records.length,sourceRows:427,leather:leatherTotal,carton:cartonTotal,total:leatherTotal+cartonTotal,inserted});
+    }
 
     if (request.method === "GET" && path === "/api/cartels/list") {
       const [items,units,employees]=await Promise.all([
