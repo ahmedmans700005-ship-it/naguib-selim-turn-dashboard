@@ -358,7 +358,6 @@ async function readTargets(env, force = false) {
   }
   const deduplicatedEmployees=[...uniqueEmployees.values()].map(item=>item.employee);
   const value={periodDays:targetNumber(meta[1]),commitmentIncrease:targetNumber(meta[3]),currentDay:targetNumber(meta[5]),remainingDays:targetNumber(meta[7]),employees:deduplicatedEmployees};
-  if(!deduplicatedEmployees.length) throw new Error("لم أجد صفوف موظفين في الشيت المنشور؛ راجع ترتيب الأعمدة");
   targetsCache={at:Date.now(),value};
   return value;
 }
