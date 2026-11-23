@@ -129,8 +129,11 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
   expect(tableLayout.fullscreenRoom).toBeTruthy();
   expect(tableLayout.table.width).toBeGreaterThan(tableLayout.viewport.width * 0.85);
   expect(tableLayout.hand.height).toBeGreaterThan(0);
-  const tableOverflow = await page.locator('#domGame .dom-board').evaluate(el => ({ clientWidth: el.clientWidth, scrollWidth: el.scrollWidth }));
-  expect(tableOverflow.scrollWidth).toBeGreaterThan(tableOverflow.clientWidth);
+  const spiralTiles = page.locator('#domGame .dom-board .dom-spiral-tile');
+  await expect(spiralTiles).toHaveCount(24);
+  const tableOverflow = await page.locator('#domGame .dom-board').evaluate(el => ({ clientWidth: el.clientWidth, scrollWidth: el.scrollWidth, scrollHeight: el.scrollHeight, clientHeight: el.clientHeight }));
+  expect(tableOverflow.scrollWidth).toBeLessThanOrEqual(tableOverflow.clientWidth + 1);
+  expect(tableOverflow.scrollHeight).toBeLessThanOrEqual(tableOverflow.clientHeight + 1);
   for (const seat of tableLayout.seats) {
     expect(seat.rect.x).toBeGreaterThanOrEqual(0);
     expect(seat.rect.y).toBeGreaterThanOrEqual(0);
