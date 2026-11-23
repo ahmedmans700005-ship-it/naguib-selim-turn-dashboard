@@ -127,10 +127,23 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
     };
   });
   expect(tableLayout.fullscreenRoom).toBeTruthy();
-  expect(tableLayout.table.width).toBeGreaterThan(tableLayout.viewport.width * 0.85);
+  expect(tableLayout.table.width).toBeGreaterThan(tableLayout.viewport.width * 0.68);
   expect(tableLayout.hand.height).toBeGreaterThan(0);
-  const tableOverflow = await page.locator('#domGame .dom-board').evaluate(el => ({ clientWidth: el.clientWidth, scrollWidth: el.scrollWidth }));
-  expect(tableOverflow.scrollWidth).toBeGreaterThan(tableOverflow.clientWidth);
+  // The chain is arranged clockwise around a compact spiral grid rather than a single overflowing row.
+  await expect(page.locator('#domGame .dom-board')).toHaveCSS('display', 'grid');
+  await expect(page.locator('#domGame .dom-spiral-slot')).toHaveCount(24);
+  const spiralGeometry = await page.locator('#domGame .dom-board').evaluate(el => {
+    const board = el.getBoundingClientRect();
+    const slots = [...el.querySelectorAll('.dom-spiral-slot')].map(node => {
+      const r = node.getBoundingClientRect();
+      return { x: Math.round(r.x), y: Math.round(r.y), right: Math.round(r.right), bottom: Math.round(r.bottom), col: getComputedStyle(node).gridColumnStart, row: getComputedStyle(node).gridRowStart };
+    });
+    return { board: { x: board.x, y: board.y, right: board.right, bottom: board.bottom }, slots,
+      overflowX: el.scrollWidth > el.clientWidth, overflowY: el.scrollHeight > el.clientHeight };
+  });
+  expect(spiralGeometry.overflowX || spiralGeometry.overflowY).toBeFalsy();
+  expect(new Set(spiralGeometry.slots.map(slot => slot.col)).size).toBeGreaterThan(4);
+  expect(new Set(spiralGeometry.slots.map(slot => slot.row)).size).toBeGreaterThan(2);
   for (const seat of tableLayout.seats) {
     expect(seat.rect.x).toBeGreaterThanOrEqual(0);
     expect(seat.rect.y).toBeGreaterThanOrEqual(0);
@@ -188,10 +201,18 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
   // A tile legal on both ends must show an explicit left/right choice.
   const tile = page.locator('[data-tile="tile-1"]');
   await tile.click();
-  await expect(page.locator('[data-play-side="left"]')).toBeVisible();
-  await expect(page.locator('[data-play-side="right"]')).toBeVisible();
+  await expect(page.locator('.dom-endpoint-left')).toBeVisible();
+  await expect(page.locator('.dom-endpoint-right')).toBeVisible();
+  await expect(page.locator('.dom-spiral-slot.is-left-end .dom-tile')).toBeVisible();
+  await expect(page.locator('.dom-spiral-slot.is-right-end .dom-tile')).toBeVisible();
+  const endpointColours = await page.locator('.dom-board').evaluate(el => ({
+    left: getComputedStyle(el.querySelector('.dom-endpoint-left')).backgroundImage,
+    right: getComputedStyle(el.querySelector('.dom-endpoint-right')).backgroundImage
+  }));
+  expect(endpointColours.left).toContain('rgb(7, 89, 216)');
+  expect(endpointColours.right).toContain('rgb(197, 138, 25)');
   await expect.poll(() => gameActions.length).toBe(0);
-  await page.locator('[data-play-side="left"]').click();
+  await page.locator('.dom-endpoint-left').click();
   await expect.poll(() => gameActions.length).toBe(1);
   expect(gameActions[0]).toMatchObject({ type: 'play', tileId: 'tile-1', side: 'left' });
 
