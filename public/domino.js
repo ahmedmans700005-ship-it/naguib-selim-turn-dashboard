@@ -36,7 +36,7 @@ function spiralBoardHtml(board,showChoices){
  const tiles=board.map((tile,index)=>{
   const cell=cells[index],next=cells[index+1],prev=cells[index-1];
   const vertical=next?next.x===cell.x:prev?prev.x===cell.x:false;
-  return '<div class="dom-spiral-slot '+(vertical?'is-vertical':'is-horizontal')+'" data-board-index="'+index+'" style="grid-column:'+(cell.x+1)+';grid-row:'+(cell.y+1)+'">'+dominoTile(tile.left,tile.right)+'</div>';
+  return '<div class="dom-spiral-slot '+(vertical?'is-vertical':'is-horizontal')+(showChoices&&index===0?' is-left-end':'')+(showChoices&&index===board.length-1?' is-right-end':'')+'" data-board-index="'+index+'" style="grid-column:'+(cell.x+1)+';grid-row:'+(cell.y+1)+'">'+dominoTile(tile.left,tile.right)+'</div>';
  }).join('');
  if(!showChoices||board.length<2)return tiles;
  const first=cells[0],last=cells[cells.length-1];
