@@ -147,10 +147,7 @@ async function resumeDominoSession(source="resume"){
  try{
   if(audioEnabled&&audioContext&&audioContext.state==="suspended")await audioContext.resume().catch(()=>{});
   if(voiceMicStream)for(const track of voiceMicStream.getAudioTracks())if(track.readyState==="live")track.enabled=true;
-  for(const p of voicePeers.values()){
-   p.audio.muted=voiceMuted;
-   if(!voiceMuted&&p.audio.srcObject)await p.audio.play().catch(()=>voiceStatus("اضغط تشغيل صوت اللاعبين لاستعادة الصوت"));
-  }
+  if(voiceRemoteAudio){voiceRemoteAudio.muted=voiceMuted;if(!voiceMuted&&voiceRemoteStream?.getTracks().length)await voiceRemoteAudio.play().catch(()=>voiceStatus("اضغط تشغيل صوت اللاعبين لاستعادة الصوت"));}
   if(code){
    await poll(true);
    if(game?.status==="playing"){
