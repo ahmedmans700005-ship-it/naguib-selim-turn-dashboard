@@ -40,7 +40,7 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
   page.on('pageerror', error => browserErrors.push(error.message));
   await page.addInitScript(() => {
     class SimulatedPeerConnection {
-      constructor() { window.__simulatedPeerCreated = (window.__simulatedPeerCreated || 0) + 1; this.connectionState = 'new'; this.signalingState = 'stable'; this.localDescription = null; this.remoteDescription = null; }
+      constructor() { window.__simulatedPeerCreated = (window.__simulatedPeerCreated || 0) + 1; window.__simulatedPeerInstances = window.__simulatedPeerInstances || []; window.__simulatedPeerInstances.push(this); this.connectionState = 'new'; this.signalingState = 'stable'; this.localDescription = null; this.remoteDescription = null; }
       addTransceiver() {
         return { sender: { replaceTrack: async track => { window.__simulatedMicTrack = !!track; } } };
       }
