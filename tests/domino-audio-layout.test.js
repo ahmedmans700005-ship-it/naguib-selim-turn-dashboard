@@ -30,16 +30,16 @@ test("long domino chains remain horizontally scrollable on mobile", () => {
 
 
 test("domino board is arranged as a compact 10x3 spiral", () => {
-  assert.match(js, /function spiralBoardTiles\\(board\\)/);
-  assert.match(js, /const rows=3,cols=10/);
-  assert.match(js, /data-spiral-index=/);
-  assert.match(js, /spiralBoardTiles\\(game\\.board\\)/);
-  assert.match(css, /grid-template-columns:repeat\\(10,minmax\\(0,1fr\\)\\)!important/);
-  assert.match(css, /grid-template-rows:repeat\\(3,minmax\\(0,1fr\\)\\)!important/);
+  assert.ok(js.includes("function spiralBoardTiles(board)"));
+  assert.ok(js.includes("const rows=3,cols=10"));
+  assert.ok(js.includes("data-spiral-index="));
+  assert.ok(js.includes("spiralBoardTiles(game.board)"));
+  assert.ok(css.includes("grid-template-columns:repeat(10,minmax(0,1fr))!important"));
+  assert.ok(css.includes("grid-template-rows:repeat(3,minmax(0,1fr))!important"));
 });
 
 test("portrait phones get a landscape canvas even when orientation lock is unsupported", () => {
-  assert.match(js, /screen\\.orientation\\.lock\\("landscape"\\)/);
-  assert.match(css, /width:100dvh!important;height:100vw!important/);
-  assert.match(css, /rotate\\(90deg\\)!important/);
+  assert.ok(js.includes('screen.orientation.lock("landscape")'));
+  assert.ok(css.includes("width:100dvh!important;height:100vw!important"));
+  assert.ok(css.includes("rotate(90deg)!important"));
 });
