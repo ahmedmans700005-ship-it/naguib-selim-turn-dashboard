@@ -34,7 +34,7 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
       4: [{ id: 'tile-4', a: 1, b: 0 }]
     },
     handCounts: { 1: 1, 2: 1, 3: 1, 4: 1 }, stock: Array(14).fill({}),
-    board: [{ left: 6, right: 6, tile: { id: 'board-start', a: 6, b: 6 }, by: 2 }], matchScores: { 1: 0, 2: 0 }, lastMove: null
+    board: Array.from({ length: 24 }, (_, index) => ({ left: 6, right: 6, tile: { id: 'board-' + index, a: 6, b: 6 }, by: 2 })), matchScores: { 1: 0, 2: 0 }, lastMove: null
   };
 
   page.on('pageerror', error => browserErrors.push(error.message));
@@ -126,8 +126,10 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
     };
   });
   expect(tableLayout.fullscreenRoom).toBeTruthy();
-  expect(tableLayout.table.width).toBeGreaterThan(0);
+  expect(tableLayout.table.width).toBeGreaterThan(tableLayout.viewport.width * 0.85);
   expect(tableLayout.hand.height).toBeGreaterThan(0);
+  const tableOverflow = await page.locator('#domGame .dom-board').evaluate(el => ({ clientWidth: el.clientWidth, scrollWidth: el.scrollWidth }));
+  expect(tableOverflow.scrollWidth).toBeGreaterThan(tableOverflow.clientWidth);
   for (const seat of tableLayout.seats) {
     expect(seat.rect.x).toBeGreaterThanOrEqual(0);
     expect(seat.rect.y).toBeGreaterThanOrEqual(0);
@@ -153,11 +155,14 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
   await expect.poll(() => page.evaluate(() => window.__simulatedPeerCreated || 0)).toBe(3);
   await expect.poll(() => page.evaluate(() => window.__simulatedOfferCreated || 0)).toBe(3);
   await expect.poll(() => voiceSignals.filter(signal => signal.type === 'offer').length).toBe(3);
-  await page.locator('[data-voice-mute]').click();
-  await expect(page.locator('[data-voice-mute]')).toContainText('كتم صوت اللاعبين');
+  // Opening the mic must also unlock incoming audio playback after the user gesture.
   await page.locator('[data-voice-mic]').click();
   await expect(page.locator('[data-voice-status]')).toContainText('المايك مفتوح');
+  await expect(page.locator('[data-voice-mute]')).toContainText('كتم صوت اللاعبين');
   await expect.poll(() => page.evaluate(() => window.__simulatedMicTrack)).toBeTruthy();
+  await page.locator('[data-voice-mute]').click();
+  await expect(page.locator('[data-voice-mute]')).toContainText('تشغيل صوت اللاعبين');
+  await page.locator('[data-voice-mute]').click();
 
   // Simulate Android background/foreground and BFCache return without leaving the room.
   const roomGetsBeforeSuspend = apiCalls.filter(call => call.path === '/api/domino/rooms/SIM123' && call.method === 'GET').length;
