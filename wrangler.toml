@@ -4,7 +4,7 @@ main = "src/worker.js"
 compatibility_date = "2026-11-13"
 
 [vars]
-TARGETS_API_URL = "https://script.google.com/macros/s/AKfycbyIhKJe8BFXOVSgIv0AOPFkccO135ZlU7KtA9y1LTg-pyaXIcAs7X2pYmPDqGgKMJyiCQ/exec"
+TARGETS_API_URL = "https://script.google.com/macros/s/AKfycbxZ10WwasxPN2P-YqZJ3s0p6x0YFLVKbC1ygamUETOLf_cthfuXEBMBjTMRmTk8igU95A/exec"
 
 [assets]
 directory = "./public"
