@@ -67,9 +67,9 @@ function voiceCreatePeer(player){
 async function voiceOfferIfNeeded(player){
  const id=String(player.id),me=String(window.__dominoPlayerId||"");
  if(me.localeCompare(id)>=0)return;
- const record=voiceCreatePeer(player);if(record.offered)return;record.offered=true;
- try{const offer=await record.pc.createOffer();await record.pc.setLocalDescription(offer);await voiceSend(id,"offer",record.pc.localDescription.toJSON())}
- catch{record.offered=false;voiceStatus("تعذر بدء اتصال الصوت")}
+ const record=voiceCreatePeer(player);if(record.offered||record.offering)return;record.offering=true;
+ try{const offer=await record.pc.createOffer();await record.pc.setLocalDescription(offer);await voiceSend(id,"offer",record.pc.localDescription.toJSON());record.offered=true}
+ catch{record.offered=false;voiceStatus("تعذر بدء اتصال الصوت؛ ستتم إعادة المحاولة")}finally{record.offering=false}
 }
 async function voiceHandleSignal(signal,players){
  const id=String(signal.fromPlayerId),player=players.find(p=>String(p.id)===id);if(!player)return;
