@@ -569,3 +569,21 @@ body.domino-immersive #dominoPanel .dom-game.dom-playing{position:fixed!importan
  top:4%!important;left:50%!important;right:auto!important;
  transform:translateX(-50%)!important;max-width:70%!important;
 }
+
+
+/* Final immersive landscape geometry: keep the board, bottom seat, and hand in separate bands. */
+@media(orientation:landscape){
+  #dominoPanel .dom-game.dom-playing .dom-board{
+    box-sizing:border-box!important;
+    top:32%!important;height:29%!important;
+    min-height:0!important;max-height:none!important;
+  }
+  #dominoPanel .dom-game.dom-playing .dom-seat[data-position="bottom"]{
+    bottom:18%!important;
+  }
+  #dominoPanel .dom-game.dom-playing .dom-hand{
+    box-sizing:border-box!important;
+    bottom:1%!important;height:13%!important;
+    min-height:0!important;max-height:none!important;
+  }
+}
