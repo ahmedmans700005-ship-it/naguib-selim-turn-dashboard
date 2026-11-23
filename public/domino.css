@@ -510,7 +510,7 @@ body.domino-immersive #dominoPanel .dom-game.dom-playing{position:fixed!importan
 /* Domino usability fixes: wider table, visible hand, and explicit side choice. */
 #dominoPanel .dom-game.dom-playing .dom-board{
   left:3%!important;right:3%!important;width:94%!important;
-  top:25%!important;height:48%!important;max-height:none!important;
+  top:32%!important;height:40%!important;max-height:none!important;
   overflow-x:auto!important;overflow-y:hidden!important;
   justify-content:flex-start!important;align-content:center!important;
   flex-wrap:nowrap!important;gap:clamp(4px,.7vw,9px)!important;
@@ -519,8 +519,8 @@ body.domino-immersive #dominoPanel .dom-game.dom-playing{position:fixed!importan
 }
 #dominoPanel .dom-game.dom-playing .dom-board .dom-tile{flex:0 0 auto!important}
 #dominoPanel .dom-game.dom-playing .dom-hand{
-  left:12%!important;right:12%!important;width:76%!important;
-  max-width:76%!important;bottom:1%!important;height:16%!important;
+  left:18%!important;right:2%!important;width:80%!important;
+  max-width:80%!important;bottom:1%!important;height:18%!important;
   overflow-x:auto!important;overflow-y:hidden!important;
   justify-content:flex-start!important;padding-inline:12px!important;
   scrollbar-width:thin;overscroll-behavior-x:contain;
@@ -538,8 +538,8 @@ body.domino-immersive #dominoPanel .dom-game.dom-playing{position:fixed!importan
 #dominoPanel .dom-side-choice button{min-height:36px!important;padding:7px 12px!important;font-size:12px!important}
 #dominoPanel .dom-side-choice [data-cancel-side]{background:#60432b!important;color:#fff!important}
 @media(max-width:760px){
-  #dominoPanel .dom-game.dom-playing .dom-board{left:2%!important;right:2%!important;width:96%!important;top:24%!important;height:48%!important}
-  #dominoPanel .dom-game.dom-playing .dom-hand{left:5%!important;right:5%!important;width:90%!important;max-width:90%!important}
+  #dominoPanel .dom-game.dom-playing .dom-board{left:2%!important;right:2%!important;width:96%!important;top:32%!important;height:40%!important}
+  #dominoPanel .dom-game.dom-playing .dom-hand{left:18%!important;right:2%!important;width:80%!important;max-width:80%!important;height:20%!important}
   #dominoPanel .dom-side-choice{bottom:19%!important;gap:5px!important;padding:7px!important}
   #dominoPanel .dom-side-choice button{font-size:10px!important;padding:5px 8px!important}
 }
@@ -547,3 +547,25 @@ body.domino-immersive #dominoPanel .dom-game.dom-playing{position:fixed!importan
 #dominoPanel .dom-game.dom-playing .dom-hand::-webkit-scrollbar{height:7px;width:7px}
 #dominoPanel .dom-game.dom-playing .dom-board::-webkit-scrollbar-thumb,
 #dominoPanel .dom-game.dom-playing .dom-hand::-webkit-scrollbar-thumb{background:#d2b273;border-radius:8px}
+
+/* Keep player seats outside the enlarged playing surface. */
+#dominoPanel .dom-game.dom-playing .dom-seat[data-position="left"]{
+ top:12%!important;left:2%!important;right:auto!important;bottom:auto!important;
+ transform:none!important;max-width:min(12vw,110px)!important;min-width:58px!important;
+}
+#dominoPanel .dom-game.dom-playing .dom-seat[data-position="right"]{
+ top:12%!important;right:2%!important;left:auto!important;bottom:auto!important;
+ transform:none!important;max-width:min(12vw,110px)!important;min-width:58px!important;
+}
+#dominoPanel .dom-game.dom-playing .dom-seat[data-position="top"]{
+ top:12%!important;left:50%!important;right:auto!important;bottom:auto!important;
+ transform:translateX(-50%)!important;
+}
+#dominoPanel .dom-game.dom-playing .dom-seat[data-position="bottom"]{
+ bottom:1%!important;left:2%!important;right:auto!important;top:auto!important;
+ transform:none!important;max-width:min(12vw,110px)!important;min-width:58px!important;
+}
+#dominoPanel .dom-game.dom-playing .dom-score{
+ top:23%!important;left:50%!important;right:auto!important;
+ transform:translateX(-50%)!important;max-width:70%!important;
+}
