@@ -342,9 +342,13 @@ test("target cycle indicators are read from the third sheet row and stay sheet-d
   const { call, env } = await setup();
   const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
   const metadata = Array(21).fill("");
-  metadata[1] = "25";
+  metadata[0] = "أيام الدورة";
+  metadata[1] = "30";
+  metadata[2] = "نسبة الزيادة (كوميتمنت)";
   metadata[3] = "10%";
-  metadata[5] = "18";
+  metadata[4] = "اليوم الحالي";
+  metadata[5] = "23";
+  metadata[6] = "الأيام المتبقية";
   metadata[7] = "7";
   const employeeRow = Array(21).fill(0);
   employeeRow[0] = "أحمد";
@@ -369,9 +373,9 @@ test("target cycle indicators are read from the third sheet row and stay sheet-d
   try {
     const result = await call("/api/targets?refresh=1", { cookie: admin.cookie });
     assert.equal(result.response.status, 200, JSON.stringify(result.data));
-    assert.equal(result.data.periodDays, 25);
+    assert.equal(result.data.periodDays, 30);
     assert.equal(result.data.commitmentIncrease, 10);
-    assert.equal(result.data.currentDay, 18);
+    assert.equal(result.data.currentDay, 23);
     assert.equal(result.data.remainingDays, 7);
     assert.deepEqual(result.data.employees.map(row => row.name), ["أحمد"]);
   } finally {
