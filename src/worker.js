@@ -315,13 +315,18 @@ async function readTargets(env, force = false) {
     throw new Error("إعدادات ربط التارجت الخاص غير مكتملة؛ تم إيقاف القراءة العامة لحماية البيانات.");
   }
   const endpoint=new URL(env.TARGETS_API_URL);
-  endpoint.searchParams.set("key",env.TARGETS_API_TOKEN);
-  // Bypass any intermediate cache so a manual refresh always asks Apps Script for fresh sheet data.
+  // Apps Script bridge is deployed with doPost(e) and expects {token: ...}.
+  // Keep cache-busting in the URL, but never expose the secret in query parameters.
   endpoint.searchParams.set("_ts",String(Date.now()));
-  const response=await fetch(endpoint.toString(),{method:"GET",headers:{"accept":"application/json"},redirect:"follow"});
+  const response=await fetch(endpoint.toString(),{
+    method:"POST",
+    headers:{"accept":"application/json","content-type":"application/json"},
+    body:JSON.stringify({token:env.TARGETS_API_TOKEN}),
+    redirect:"follow"
+  });
   if(!response.ok) throw new Error("تعذر الاتصال بربط Google Sheets الخاص");
   const payload=await response.json();
-  if(payload?.success===false) throw new Error(payload.error||"Google Sheets رفض مفتاح الوصول");
+  if(payload?.success===false || payload?.error) throw new Error(payload.error||"Google Sheets رفض مفتاح الوصول");
   let rows, newSheetFormat=false;
   if(Array.isArray(payload?.rows)){
     const headers=Array.isArray(payload.headers)?payload.headers:[];
