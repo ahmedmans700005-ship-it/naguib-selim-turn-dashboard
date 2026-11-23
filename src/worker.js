@@ -674,6 +674,31 @@ async function handleDominoApi(request,env,session,path){
  let actorName=session.role==="employee"?(await env.DB.prepare("SELECT name FROM employees WHERE id=?").bind(session.employeeId).first())?.name:"الأدمن";
  if(!actorName)return json({error:"حساب الموظف غير موجود."},404);
 
+ if(path.startsWith("/api/domino/rooms/")&&path.endsWith("/ice")){
+  const code=path.slice("/api/domino/rooms/".length,-"/ice".length);
+  if(code.length!==6)return json({error:"كود الغرفة غير صحيح."},400);
+  if(request.method!=="GET")return json({error:"طريقة الطلب غير مدعومة."},405);
+  const room=await env.DB.prepare("SELECT state_json,status FROM domino_rooms WHERE code=?").bind(code).first();
+  if(!room)return json({error:"الغرفة غير موجودة أو انتهت."},404);
+  const game=JSON.parse(room.state_json);
+  if(!game.players.some(p=>String(p.id)===actorId))return json({error:"الصوت متاح للاعبي الغرفة فقط."},403);
+  if(!["waiting","playing"].includes(room.status))return json({error:"الغرفة غير نشطة."},409);
+  if(!env.DOMINO_TURN_KEY_ID||!env.DOMINO_TURN_API_TOKEN){
+   return json({error:"خدمة TURN غير مهيأة بعد. يلزم إعداد أسرار Cloudflare TURN."},503);
+  }
+  try{
+   const response=await fetch("https://rtc.live.cloudflare.com/v1/turn/keys/"+encodeURIComponent(env.DOMINO_TURN_KEY_ID)+"/credentials/generate-ice-servers",{
+    method:"POST",headers:{"Authorization":"Bearer "+env.DOMINO_TURN_API_TOKEN,"Content-Type":"application/json"},
+    body:JSON.stringify({ttl:3600})
+   });
+   if(!response.ok)return json({error:"تعذر إصدار بيانات اتصال TURN مؤقتة."},502);
+   const data=await response.json();
+   if(!Array.isArray(data.iceServers)||!data.iceServers.some(server=>(Array.isArray(server.urls)?server.urls:[server.urls]).some(url=>String(url).startsWith("turn:")||String(url).startsWith("turns:")))){
+    return json({error:"استجابة خدمة TURN غير مكتملة."},502);
+   }
+   return json({iceServers:data.iceServers,expiresIn:3600},200,{"cache-control":"no-store"});
+  }catch{return json({error:"تعذر الاتصال بخدمة TURN."},502)}
+ }
  if(path.startsWith("/api/domino/rooms/")&&path.endsWith("/voice")){
   const code=path.slice("/api/domino/rooms/".length,-"/voice".length);
   if(code.length!==6)return json({error:"كود الغرفة غير صحيح."},400);
