@@ -34,7 +34,7 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
       4: [{ id: 'tile-4', a: 1, b: 0 }]
     },
     handCounts: { 1: 1, 2: 1, 3: 1, 4: 1 }, stock: Array(14).fill({}),
-    board: [{ left: 6, right: 6, tile: { id: 'board-start', a: 6, b: 6 }, by: 2 }], matchScores: { 1: 0, 2: 0 }, lastMove: null
+    board: Array.from({ length: 24 }, (_, index) => ({ left: 6, right: 6, tile: { id: 'board-' + index, a: 6, b: 6 }, by: 2 })), matchScores: { 1: 0, 2: 0 }, lastMove: null
   };
 
   page.on('pageerror', error => browserErrors.push(error.message));
@@ -74,6 +74,7 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
     };
     else if (path === '/api/domino/rooms' && method === 'POST') result = { code: 'SIM123' };
     else if (path === '/api/domino/rooms/SIM123' && method === 'GET') result = { state: game, version: 1 };
+    else if (path === '/api/domino/rooms/SIM123/ice' && method === 'GET') result = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
     else if (path === '/api/domino/rooms/SIM123/voice' && method === 'GET') result = { signals: [] };
     else if (path === '/api/domino/rooms/SIM123/voice' && method === 'POST') {
       voiceSignals.push(body);
@@ -97,7 +98,7 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
   await expect(page.locator('#domGame')).toBeVisible();
   await expect(page.locator('#domGame')).toContainText('مباراة جارية');
   // Fullscreen is requested for the game; unsupported orientation locking must never block controls.
-  expect(await page.evaluate(() => !!document.fullscreenElement)).toBeTruthy();
+  expect(await page.locator("body").evaluate(el => el.classList.contains("domino-immersive"))).toBeTruthy();
   await expect(page.locator("#domGame")).toBeVisible();
   // Mobile-landscape table simulation: every seat, board and hand must be visible.
   await expect(page.locator('#domGame .dom-seat')).toHaveCount(4);
@@ -126,8 +127,10 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
     };
   });
   expect(tableLayout.fullscreenRoom).toBeTruthy();
-  expect(tableLayout.table.width).toBeGreaterThan(0);
+  expect(tableLayout.table.width).toBeGreaterThan(tableLayout.viewport.width * 0.85);
   expect(tableLayout.hand.height).toBeGreaterThan(0);
+  const tableOverflow = await page.locator('#domGame .dom-board').evaluate(el => ({ clientWidth: el.clientWidth, scrollWidth: el.scrollWidth }));
+  expect(tableOverflow.scrollWidth).toBeGreaterThan(tableOverflow.clientWidth);
   for (const seat of tableLayout.seats) {
     expect(seat.rect.x).toBeGreaterThanOrEqual(0);
     expect(seat.rect.y).toBeGreaterThanOrEqual(0);
@@ -153,11 +156,14 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
   await expect.poll(() => page.evaluate(() => window.__simulatedPeerCreated || 0)).toBe(3);
   await expect.poll(() => page.evaluate(() => window.__simulatedOfferCreated || 0)).toBe(3);
   await expect.poll(() => voiceSignals.filter(signal => signal.type === 'offer').length).toBe(3);
-  await page.locator('[data-voice-mute]').click();
-  await expect(page.locator('[data-voice-mute]')).toContainText('كتم صوت اللاعبين');
+  // Opening the mic must also unlock incoming audio playback after the user gesture.
   await page.locator('[data-voice-mic]').click();
   await expect(page.locator('[data-voice-status]')).toContainText('المايك مفتوح');
+  await expect(page.locator('[data-voice-mute]')).toContainText('كتم صوت اللاعبين');
   await expect.poll(() => page.evaluate(() => window.__simulatedMicTrack)).toBeTruthy();
+  await page.locator('[data-voice-mute]').click();
+  await expect(page.locator('[data-voice-mute]')).toContainText('تشغيل صوت اللاعبين');
+  await page.locator('[data-voice-mute]').click();
 
   // Simulate Android background/foreground and BFCache return without leaving the room.
   const roomGetsBeforeSuspend = apiCalls.filter(call => call.path === '/api/domino/rooms/SIM123' && call.method === 'GET').length;
@@ -179,9 +185,13 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
   await expect(page.locator('[data-voice-status]')).toContainText('المايك مقفول');
   await expect.poll(() => page.evaluate(() => window.__simulatedMicTrack)).toBeFalsy();
 
-  await expect(page.locator('[data-side]')).toHaveCount(0);
+  // A tile legal on both ends must show an explicit left/right choice.
   const tile = page.locator('[data-tile="tile-1"]');
-  await tile.click({ position: { x: 2, y: 20 } });
+  await tile.click();
+  await expect(page.locator('[data-play-side="left"]')).toBeVisible();
+  await expect(page.locator('[data-play-side="right"]')).toBeVisible();
+  await expect.poll(() => gameActions.length).toBe(0);
+  await page.locator('[data-play-side="left"]').click();
   await expect.poll(() => gameActions.length).toBe(1);
   expect(gameActions[0]).toMatchObject({ type: 'play', tileId: 'tile-1', side: 'left' });
 
