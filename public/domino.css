@@ -736,3 +736,93 @@ body.domino-immersive #dominoPanel .dom-game.dom-playing{position:fixed!importan
     position:fixed!important;inset:20% 5%!important;z-index:2147483647!important;
   }
 }
+
+
+/* FULL-VIEWPORT DOMINO TABLE — expand the actual felt surface, not a small center board.
+   The 10x3 spiral has 30 slots, enough for the full 28-tile double-six chain. */
+#dominoPanel .dom-game.dom-playing{
+  position:fixed!important;inset:0!important;z-index:10050!important;
+  width:100vw!important;height:100vh!important;height:100dvh!important;
+  max-width:none!important;max-height:none!important;min-width:0!important;min-height:0!important;
+  box-sizing:border-box!important;margin:0!important;padding:12px!important;
+  overflow:hidden!important;border:12px solid #68452b!important;border-radius:0!important;
+  background:radial-gradient(ellipse at 50% 48%,#16866b 0%,#0b654f 58%,#06483d 100%)!important;
+  box-shadow:inset 0 0 0 3px #d4b477,inset 0 0 90px #00372c!important;
+}
+#dominoPanel .dom-game.dom-playing .dom-board{
+  position:absolute!important;left:2%!important;right:2%!important;width:96%!important;
+  top:15%!important;bottom:17%!important;height:auto!important;
+  min-height:0!important;max-height:none!important;box-sizing:border-box!important;
+  display:grid!important;grid-template-columns:repeat(10,minmax(0,1fr))!important;
+  grid-template-rows:repeat(3,minmax(0,1fr))!important;
+  align-items:center!important;justify-items:center!important;align-content:stretch!important;
+  overflow:hidden!important;gap:clamp(3px,.55vw,10px)!important;padding:clamp(10px,1.5vw,24px)!important;
+  border:10px solid #68452b!important;border-radius:26px!important;
+  background:radial-gradient(ellipse at center,#198565 0%,#0b654f 65%,#06483d 100%)!important;
+  box-shadow:inset 0 0 0 3px #d4b477,inset 0 0 55px #00372c,0 12px 30px #002d2866!important;
+  z-index:1!important;
+}
+#dominoPanel .dom-game.dom-playing .dom-board .dom-spiral-tile{
+  width:clamp(48px,7.2vw,118px)!important;min-width:0!important;
+  height:clamp(30px,5.2vh,58px)!important;max-width:100%!important;
+  padding:2px!important;justify-self:center!important;align-self:center!important;
+}
+#dominoPanel .dom-game.dom-playing .dom-board .dom-spiral-tile .dom-half i{
+  width:clamp(3px,.55vw,7px)!important;height:clamp(3px,.55vw,7px)!important;
+}
+#dominoPanel .dom-game.dom-playing .dom-seat{z-index:4!important;box-shadow:0 5px 14px #002d2866!important}
+#dominoPanel .dom-game.dom-playing .dom-gamehead,
+#dominoPanel .dom-game.dom-playing .dom-actions,
+#dominoPanel .dom-game.dom-playing .dom-score,
+#dominoPanel .dom-game.dom-playing .dom-turn,
+#dominoPanel .dom-game.dom-playing .dom-hand,
+#dominoPanel .dom-game.dom-playing .dom-touch-hint{z-index:5!important}
+#dominoPanel .dom-game.dom-playing .dom-hand{
+  left:15%!important;right:2%!important;width:83%!important;max-width:83%!important;
+  bottom:1%!important;height:15%!important;max-height:15%!important;
+  display:flex!important;flex-wrap:nowrap!important;align-items:center!important;
+  justify-content:flex-start!important;overflow-x:auto!important;overflow-y:hidden!important;
+  padding:8px 14px!important;gap:clamp(6px,.8vw,12px)!important;
+  background:#073f35ed!important;border:2px solid #c09a5c!important;border-radius:16px!important;
+}
+#dominoPanel .dom-game.dom-playing .dom-hand .dom-tile{
+  flex:0 0 auto!important;width:clamp(48px,5vw,70px)!important;
+  min-width:clamp(48px,5vw,70px)!important;height:min(13vh,112px)!important;
+}
+#dominoPanel .dom-game.dom-playing .dom-seat[data-position="left"]{left:1%!important;top:12%!important}
+#dominoPanel .dom-game.dom-playing .dom-seat[data-position="right"]{right:1%!important;top:12%!important}
+#dominoPanel .dom-game.dom-playing .dom-seat[data-position="top"]{top:2%!important}
+#dominoPanel .dom-game.dom-playing .dom-seat[data-position="bottom"]{bottom:1%!important;left:1%!important}
+@media(max-width:760px){
+  #dominoPanel .dom-game.dom-playing{
+    padding:6px!important;border-width:6px!important;
+  }
+  #dominoPanel .dom-game.dom-playing .dom-board{
+    left:1%!important;right:1%!important;width:98%!important;
+    top:16%!important;bottom:19%!important;
+    border-width:6px!important;border-radius:16px!important;
+    gap:2px!important;padding:5px!important;
+  }
+  #dominoPanel .dom-game.dom-playing .dom-board .dom-spiral-tile{
+    width:clamp(38px,7vw,66px)!important;height:clamp(24px,4.8vh,42px)!important;
+  }
+  #dominoPanel .dom-game.dom-playing .dom-hand{
+    left:12%!important;right:1%!important;width:87%!important;max-width:87%!important;
+    height:17%!important;max-height:17%!important;bottom:1%!important;
+    padding:5px!important;gap:5px!important;
+  }
+}
+@media(max-width:760px) and (orientation:portrait){
+  body.domino-immersive #dominoPanel .dom-game.dom-playing .dom-board{
+    grid-row:5!important;top:auto!important;bottom:auto!important;left:auto!important;right:auto!important;
+    width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;
+    grid-template-columns:repeat(10,minmax(0,1fr))!important;
+    grid-template-rows:repeat(3,minmax(0,1fr))!important;overflow:hidden!important;
+  }
+  body.domino-immersive #dominoPanel .dom-game.dom-playing .dom-board .dom-spiral-tile{
+    width:clamp(38px,6.5vh,62px)!important;height:clamp(24px,5.5vh,42px)!important;
+  }
+  body.domino-immersive #dominoPanel .dom-game.dom-playing .dom-hand .dom-tile{
+    width:clamp(44px,7vh,62px)!important;min-width:clamp(44px,7vh,62px)!important;
+  }
+}
