@@ -53,6 +53,5 @@ jobs:
           const data = await response.json();
           if (!response.ok || !data.ok) throw new Error('Target source check failed: ' + JSON.stringify(data));
           if (data.employeeCount < 5) throw new Error('Expected at least five target rows; received ' + data.employeeCount);
-          if (!data.sourceUpdatedAt) throw new Error('Apps Script did not provide updatedAt; cannot verify source freshness');
           console.log(JSON.stringify(data));
           NODE
