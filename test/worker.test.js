@@ -283,9 +283,11 @@ test("public target health check forces a fresh Apps Script fetch without exposi
   const row = ["أحمد", ...Array(20).fill(0)];
   const originalFetch = globalThis.fetch;
   let requestedUrl = "";
-  globalThis.fetch = async url => {
+  let requestedInit = null;
+  globalThis.fetch = async (url, init) => {
     requestedUrl = String(url);
-    return new Response(JSON.stringify({ data: [[], [], [], [], [], [], row], updatedAt: "2026-11-22T12:00:00Z" }), {
+    requestedInit = init;
+    return new Response(JSON.stringify({ data: [[], [], [], [], [], [], row] }), {
       status: 200, headers: { "content-type": "application/json" }
     });
   };
@@ -294,8 +296,11 @@ test("public target health check forces a fresh Apps Script fetch without exposi
     assert.equal(result.response.status, 200);
     assert.equal(result.data.ok, true);
     assert.equal(result.data.employeeCount, 1);
-    assert.equal(result.data.sourceUpdatedAt, "2026-11-22T12:00:00Z");
+    assert.equal(result.data.sourceUpdatedAt, null);
     assert.match(requestedUrl, /_ts=/);
+    assert.equal(requestedInit.method, "POST");
+    assert.equal(requestedInit.headers["content-type"], "application/json");
+    assert.deepEqual(JSON.parse(requestedInit.body), { token: "test-token" });
     assert.equal("employees" in result.data, false);
   } finally {
     globalThis.fetch = originalFetch;
