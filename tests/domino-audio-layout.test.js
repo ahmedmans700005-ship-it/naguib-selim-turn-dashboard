@@ -7,8 +7,8 @@ const css = readFileSync(new URL("../public/domino.css", import.meta.url), "utf8
 
 test("domino fullscreen preserves native device orientation", () => {
   assert.match(js, /requestFullscreen\(\{navigationUI:"hide"\}\)/);
-  assert.doesNotMatch(js, /screen\\.orientation\\.lock\\("landscape"\\)/);
-  assert.match(js, /function releaseDominoFullscreen\\(\\)/);
+  assert.equal(js.includes('screen.orientation.lock("landscape")'), false);
+  assert.ok(js.includes("function releaseDominoFullscreen()"));
 });
 
 test("microphone track is explicitly enabled and attached to every peer sender", () => {
