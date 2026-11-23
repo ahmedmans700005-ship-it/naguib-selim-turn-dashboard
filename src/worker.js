@@ -312,7 +312,7 @@ function targetRowCells(row) {
 function targetMetaLabel(value) {
   return String(value??"").normalize("NFKC")
     .replace(/[أإآٱ]/g,"ا").replace(/[ىيئ]/g,"ي").replace(/ة/g,"ه")
-    .replace(/[^\\p{L}\\p{N}]/gu,"").toLowerCase();
+    .replace(/[^\p{L}\p{N}]/gu,"").toLowerCase();
 }
 function targetCycleMeta(rows, fallbackRow) {
   const labels={
