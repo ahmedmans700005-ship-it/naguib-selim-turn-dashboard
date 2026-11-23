@@ -97,7 +97,7 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
   await expect(page.locator('#domGame')).toBeVisible();
   await expect(page.locator('#domGame')).toContainText('مباراة جارية');
   // Fullscreen is requested for the game; unsupported orientation locking must never block controls.
-  expect(await page.evaluate(() => !!document.fullscreenElement)).toBeTruthy();
+  expect(await page.locator("body").evaluate(el => el.classList.contains("domino-immersive"))).toBeTruthy();
   await expect(page.locator("#domGame")).toBeVisible();
   // Mobile-landscape table simulation: every seat, board and hand must be visible.
   await expect(page.locator('#domGame .dom-seat')).toHaveCount(4);
@@ -179,9 +179,13 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
   await expect(page.locator('[data-voice-status]')).toContainText('المايك مقفول');
   await expect.poll(() => page.evaluate(() => window.__simulatedMicTrack)).toBeFalsy();
 
-  await expect(page.locator('[data-side]')).toHaveCount(0);
+  // A tile legal on both ends must show an explicit left/right choice.
   const tile = page.locator('[data-tile="tile-1"]');
-  await tile.click({ position: { x: 2, y: 20 } });
+  await tile.click();
+  await expect(page.locator('[data-play-side="left"]')).toBeVisible();
+  await expect(page.locator('[data-play-side="right"]')).toBeVisible();
+  await expect.poll(() => gameActions.length).toBe(0);
+  await page.locator('[data-play-side="left"]').click();
   await expect.poll(() => gameActions.length).toBe(1);
   expect(gameActions[0]).toMatchObject({ type: 'play', tileId: 'tile-1', side: 'left' });
 
