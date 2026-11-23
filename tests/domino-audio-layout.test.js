@@ -5,10 +5,10 @@ import { readFileSync } from "node:fs";
 const js = readFileSync(new URL("../public/domino.js", import.meta.url), "utf8");
 const css = readFileSync(new URL("../public/domino.css", import.meta.url), "utf8");
 
-test("domino fullscreen requests landscape without blocking when unsupported", () => {
+test("domino fullscreen preserves native device orientation", () => {
   assert.match(js, /requestFullscreen\(\{navigationUI:"hide"\}\)/);
-  assert.match(js, /screen\.orientation\.lock\("landscape"\)\.catch\(\(\)=>\{\}\)/);
-  assert.match(js, /function releaseDominoFullscreen\(\)/);
+  assert.doesNotMatch(js, /screen\\.orientation\\.lock\\("landscape"\\)/);
+  assert.match(js, /function releaseDominoFullscreen\\(\\)/);
 });
 
 test("microphone track is explicitly enabled and attached to every peer sender", () => {
