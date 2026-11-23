@@ -63,6 +63,11 @@ function voiceCreatePeer(player){
  const pc=new RTCPeerConnection({iceServers:voiceIceServers,iceCandidatePoolSize:4});
  const transceiver=pc.addTransceiver("audio",{direction:"sendrecv"});
  const record={pc,transceiver,remoteSet:false,candidates:[],restarting:false,remoteTrack:null,remoteTracks:[]};voicePeers.set(id,record);
+ pc.onicecandidate=e=>{if(e.candidate)voiceSend(id,"candidate",e.candidate.toJSON?e.candidate.toJSON():e.candidate).catch(()=>{})};
+ pc.onconnectionstatechange=()=>{if(pc.connectionState==="connected")voiceStatus("اتصال الشبكة مع "+player.name+" متصل • "+(record.remoteTrack&&!record.remoteTrack.muted?"مسار الاستقبال وصل":"في انتظار وصول صوت الطرف الآخر"));else if(pc.connectionState==="disconnected")voiceStatus("اتصال الصوت مع "+player.name+" انقطع مؤقتًا؛ جاري إعادة المحاولة");else if(pc.connectionState==="failed")voiceStatus("فشل مسار الصوت مع "+player.name+"؛ جاري إعادة بناء الاتصال")};
+ pc.oniceconnectionstatechange=()=>{if(pc.iceConnectionState==="failed"&&String(window.__dominoPlayerId||"").localeCompare(id)<0&&!record.restarting){record.restarting=true;(async()=>{try{pc.restartIce();const offer=await pc.createOffer({iceRestart:true});await pc.setLocalDescription(offer);await voiceSend(id,"offer",pc.localDescription.toJSON());}catch(error){voiceStatus("تعذر تجديد اتصال الصوت مع "+player.name)}finally{record.restarting=false}})()}};
+ if(voiceMicStream){const track=voiceMicStream.getAudioTracks()[0];if(track)transceiver.sender.replaceTrack(track).catch(()=>voiceStatus("المايك مفتوح لكن تعذر ربطه مع "+player.name))}
+
  pc.ontrack=e=>{
   const track=e.track;record.remoteTrack=track;const output=voiceEnsureRemoteOutput();
   if(track&&!record.remoteTracks.some(t=>t.id===track.id)){
