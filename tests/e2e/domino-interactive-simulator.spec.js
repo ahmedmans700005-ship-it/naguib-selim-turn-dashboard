@@ -74,7 +74,7 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
     };
     else if (path === '/api/domino/rooms' && method === 'POST') result = { code: 'SIM123' };
     else if (path === '/api/domino/rooms/SIM123' && method === 'GET') result = { state: game, version: 1 };
-    else if (path === '/api/domino/rooms/SIM123/ice' && method === 'GET') result = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+    else if (path === '/api/domino/rooms/SIM123/ice' && method === 'GET') result = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: ['turn:simulator.turnix.test:3478?transport=udp'], username: 'sim-user', credential: 'sim-password' }] };
     else if (path === '/api/domino/rooms/SIM123/voice' && method === 'GET') result = { signals: [] };
     else if (path === '/api/domino/rooms/SIM123/voice' && method === 'POST') {
       voiceSignals.push(body);
@@ -137,16 +137,16 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
 
   // Exit the browser's simulated fullscreen first; Chromium does not resize a fullscreen window.
   await page.evaluate(async () => { if (document.fullscreenElement) await document.exitFullscreen(); });
-  // A portrait phone must render a landscape-sized game canvas rotated into view.
+  // A portrait phone must render natively without rotating the game canvas.
   await page.setViewportSize({ width: 390, height: 844 });
   const portraitFallback = await page.locator('#domGame').evaluate(el => ({
     width: getComputedStyle(el).width,
     height: getComputedStyle(el).height,
     transform: getComputedStyle(el).transform
   }));
-  expect(portraitFallback.width).toBe('844px');
-  expect(portraitFallback.height).toBe('390px');
-  expect(portraitFallback.transform).toContain('matrix(0, 1, -1, 0');
+  expect(portraitFallback.width).toBe('390px');
+  expect(portraitFallback.height).toBe('844px');
+  expect(portraitFallback.transform).toBe('none');
   await page.setViewportSize({ width: 844, height: 390 });
   for (const seat of tableLayout.seats) {
     expect(seat.rect.x).toBeGreaterThanOrEqual(0);
