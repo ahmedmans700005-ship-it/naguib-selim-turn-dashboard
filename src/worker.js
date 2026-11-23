@@ -345,7 +345,8 @@ async function readTargets(env, force = false) {
   else if(Array.isArray(payload?.data)) rows=payload.data.map(targetRowCells);
   else throw new Error("ربط Google Sheets لم يرجع صفوفًا مفهومة");
   if(!rows.length) throw new Error("ربط Google Sheets لم يرجع بيانات صحيحة");
-  const meta=rows[0]||[], employees=[];
+  // The live Apps Script `data` payload contains the sheet's full grid: row 3 (index 2) holds the four cycle indicators. The alternate `{rows, headers}` format starts at its first data row.
+  const meta=(newSheetFormat?rows[0]:rows[2])||[], employees=[];
   for(const r of rows){
     const name=String(r[0]||"").trim(), normalizedName=targetName(name);
     if(!normalizedName || !TARGET_SHEET_NAME_BY_DASHBOARD_NAME.has(normalizedName)) continue;
