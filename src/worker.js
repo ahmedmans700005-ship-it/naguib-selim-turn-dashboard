@@ -347,19 +347,28 @@ async function readTargets(env, force = false) {
   if(!rows.length) throw new Error("ربط Google Sheets لم يرجع بيانات صحيحة");
   // The live Apps Script `data` payload contains the sheet's full grid: row 3 (index 2) holds the four cycle indicators. The alternate `{rows, headers}` format starts at its first data row.
   const meta=(newSheetFormat?rows[0]:rows[2])||[], employees=[];
+  let totalRow=null;
+  const parseTargetRow=(r,name)=>({
+    name,
+    target:{consumer:targetNumber(r[1]),commercial:targetNumber(r[2]),total:targetNumber(r[3])},
+    commitment:{consumer:targetNumber(r[4]),commercial:targetNumber(r[5]),total:targetNumber(r[6])},
+    sales:{consumer:targetNumber(r[7]),commercial:targetNumber(r[8]),total:targetNumber(r[9])},
+    gap:{consumer:targetNumber(r[10]),commercial:targetNumber(r[11]),total:targetNumber(r[12])},
+    daily:{consumer:targetNumber(r[13]),commercial:targetNumber(r[14]),total:targetNumber(r[15])},
+    pendingInvoices:{consumer:targetNumber(r[16]),commercial:targetNumber(r[17]),total:targetNumber(r[18])},
+    targetPercent:targetNumber(r[19]),commitmentPercent:targetNumber(r[20])
+  });
   for(const r of rows){
     const name=String(r[0]||"").trim(), normalizedName=targetName(name);
+    if(normalizedName==="الاجماليالكلي"){
+      const candidate=parseTargetRow(r,"الإجمالي الكلي");
+      const score=row=>[row.target,row.commitment,row.sales,row.gap,row.daily,row.pendingInvoices]
+        .flatMap(group=>Object.values(group)).filter(value=>Number(value)!==0).length;
+      if(!totalRow||score(candidate)>score(totalRow)) totalRow=candidate;
+      continue;
+    }
     if(!normalizedName || !TARGET_SHEET_NAME_BY_DASHBOARD_NAME.has(normalizedName)) continue;
-    employees.push({
-      name,
-      target:{consumer:targetNumber(r[1]),commercial:targetNumber(r[2]),total:targetNumber(r[3])},
-      commitment:{consumer:targetNumber(r[4]),commercial:targetNumber(r[5]),total:targetNumber(r[6])},
-      sales:{consumer:targetNumber(r[7]),commercial:targetNumber(r[8]),total:targetNumber(r[9])},
-      gap:{consumer:targetNumber(r[10]),commercial:targetNumber(r[11]),total:targetNumber(r[12])},
-      daily:{consumer:targetNumber(r[13]),commercial:targetNumber(r[14]),total:targetNumber(r[15])},
-      pendingInvoices:{consumer:targetNumber(r[16]),commercial:targetNumber(r[17]),total:targetNumber(r[18])},
-      targetPercent:targetNumber(r[19]),commitmentPercent:targetNumber(r[20])
-    });
+    employees.push(parseTargetRow(r,name));
   }
   const uniqueEmployees=new Map();
   for(const employee of employees){
@@ -370,7 +379,7 @@ async function readTargets(env, force = false) {
     if(!previous || completeness>previous.completeness) uniqueEmployees.set(key,{employee,completeness});
   }
   const deduplicatedEmployees=[...uniqueEmployees.values()].map(item=>item.employee);
-  const value={periodDays:targetNumber(meta[1]),commitmentIncrease:targetNumber(meta[3]),currentDay:targetNumber(meta[5]),remainingDays:targetNumber(meta[7]),sourceUpdatedAt:payload.updatedAt??payload.updated_at??payload.lastUpdated??null,employees:deduplicatedEmployees};
+  const value={periodDays:targetNumber(meta[1]),commitmentIncrease:targetNumber(meta[3]),currentDay:targetNumber(meta[5]),remainingDays:targetNumber(meta[7]),sourceUpdatedAt:payload.updatedAt??payload.updated_at??payload.lastUpdated??null,employees:deduplicatedEmployees,...(totalRow?{totalRow}:{})};
   targetsCache={at:Date.now(),value};
   return value;
 }
@@ -410,14 +419,16 @@ async function authorizedTargets(db, session, env, force = false) {
     if(session.role==="target"){
       const own=findTargetEmployee(data.employees,"طارق");
       if(!own) return json({error:"لا توجد بيانات تارجت مطابقة لاسم طارق في الشيت"},404);
-      return json({...data,employees:[own]});
+      const {totalRow: _adminOnlyTotal, ...employeeData}=data;
+      return json({...employeeData,employees:[own]});
     }
     const employee=await db.prepare("SELECT name FROM employees WHERE id=?").bind(session.employeeId).first();
     if(!employee) return json({error:"الموظف غير موجود"},404);
     if(targetName(employee.name)==="طارق") return json({error:"بيانات طارق متاحة للأدمن فقط"},403);
     const own=findTargetEmployee(data.employees,employee.name);
     if(!own){const d=targetDiagnose(data.employees,employee.name);return json({error:"لا توجد مطابقة واحدة لاسم الموظف في الشيت؛ راجع الاسم أو أزل التكرار",reason:d.reason,exact:d.exact,similar:d.similar,sheetRows:data.employees.length},404);}
-    return json({...data,employees:[own]});
+    const {totalRow: _adminOnlyTotal, ...employeeData}=data;
+    return json({...employeeData,employees:[own]});
   } catch(error) {
     return json({error:error?.message||"تعذر تحميل بيانات التارجت"},502);
   }

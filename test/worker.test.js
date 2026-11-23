@@ -351,6 +351,7 @@ test("target cycle indicators are read from the third sheet row and stay sheet-d
   employeeRow[1] = 100;
   employeeRow[2] = 200;
   employeeRow[3] = 300;
+  const grandTotalRow = ["الإجمالي الكلي",2350000,1750000,4100000,2585000,1925000,4510000,1173111,655585,1828696,1411889,1269415,2713434,201698,185935,387633,157757,179796,337552,44.6,40.5];
   const rows = [
     ["عنوان الشيت"],
     ["السطر التعريفي"],
@@ -358,7 +359,8 @@ test("target cycle indicators are read from the third sheet row and stay sheet-d
     ["ملاحظات"],
     ["ملاحظات إضافية"],
     ["رؤوس جدول الموظفين"],
-    employeeRow
+    employeeRow,
+    grandTotalRow
   ];
   env.TARGETS_API_URL = "https://targets.test/data";
   env.TARGETS_API_TOKEN = "test-token";
@@ -374,6 +376,15 @@ test("target cycle indicators are read from the third sheet row and stay sheet-d
     assert.equal(result.data.currentDay, 18);
     assert.equal(result.data.remainingDays, 7);
     assert.deepEqual(result.data.employees.map(row => row.name), ["أحمد"]);
+    assert.equal(result.data.totalRow.name, "الإجمالي الكلي");
+    assert.deepEqual(result.data.totalRow.target, { consumer: 2350000, commercial: 1750000, total: 4100000 });
+    assert.deepEqual(result.data.totalRow.commitment, { consumer: 2585000, commercial: 1925000, total: 4510000 });
+    assert.deepEqual(result.data.totalRow.sales, { consumer: 1173111, commercial: 655585, total: 1828696 });
+    assert.deepEqual(result.data.totalRow.gap, { consumer: 1411889, commercial: 1269415, total: 2713434 });
+    assert.deepEqual(result.data.totalRow.daily, { consumer: 201698, commercial: 185935, total: 387633 });
+    assert.deepEqual(result.data.totalRow.pendingInvoices, { consumer: 157757, commercial: 179796, total: 337552 });
+    assert.equal(result.data.totalRow.targetPercent, 44.6);
+    assert.equal(result.data.totalRow.commitmentPercent, 40.5);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -1544,16 +1555,18 @@ test("employee target lookup collapses duplicate Arabic sheet names before match
   const originalFetch = globalThis.fetch;
   const emptyRow = [employee.name, ...Array(20).fill(0)];
   const populatedRow = [employee.name + " ", 9, 8, 17, ...Array(17).fill(0)];
+  const grandTotalRow = ["الإجمالي الكلي", 100, 200, 300, ...Array(17).fill(0)];
   env.TARGETS_API_URL = "https://targets.test/data";
   env.TARGETS_API_TOKEN = "test-token";
   globalThis.fetch = async () => new Response(JSON.stringify({
-    data: [[], [], [], [], [], [], emptyRow, populatedRow]
+    data: [[], [], [], [], [], [], emptyRow, populatedRow, grandTotalRow]
   }), { status: 200, headers: { "content-type": "application/json" } });
   try {
     const targets = await call("/api/targets?refresh=1", { cookie: login.cookie });
     assert.equal(targets.response.status, 200, JSON.stringify(targets.data));
     assert.equal(targets.data.employees.length, 1);
     assert.equal(targets.data.employees[0].target.total, 17);
+    assert.equal(Object.hasOwn(targets.data, "totalRow"), false, "grand total must remain admin-only");
   } finally {
     globalThis.fetch = originalFetch;
   }

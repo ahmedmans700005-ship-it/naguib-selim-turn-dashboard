@@ -181,6 +181,7 @@ button{border-radius:10px}
 .target-table td{padding:11px 9px;border-bottom:1px solid #edf1f7;color:#294365;white-space:nowrap}
 .target-table tbody tr:nth-child(even){background:#f8faff}
 .target-table tbody tr:last-child td{border-bottom:0}
+.target-table .target-grand-total td{font-weight:900;background:#eaf2ff;border-top:2px solid #9dbbe8;color:#123d78}
 .target-table td:first-child,.target-table th:first-child{text-align:right;font-weight:900;color:#123d78}
 .target-percent{font-weight:900}
 .target-admin-meta{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
@@ -727,7 +728,9 @@ function targetAdminTable(data){
  const fmt=n=>money(n);
  const cells=obj=>fmt(obj.consumer)+'</td><td>'+fmt(obj.commercial)+'</td><td>'+fmt(obj.total)+'</td>';
  const rows=data.employees.map(e=>'<tr><td>'+escapeHtml(e.name)+'</td><td>'+cells(e.target)+'</td><td>'+cells(e.commitment)+'</td><td>'+cells(e.sales)+'</td><td>'+cells(e.gap)+'</td><td>'+cells(e.daily)+'</td><td>'+cells(e.pendingInvoices)+'</td><td>'+Number(e.targetPercent||0).toFixed(1)+'%</td><td>'+Number(e.commitmentPercent||0).toFixed(1)+'%</td></tr>').join('');
- return '<div class="target-admin-meta"><span>أيام الدورة: <b>'+data.periodDays+'</b></span><span>زيادة الكوميتمنت: <b>'+data.commitmentIncrease+'%</b></span><span>اليوم الحالي: <b>'+data.currentDay+'</b></span><span>الأيام المتبقية: <b>'+data.remainingDays+'</b></span></div><div class="target-table-wrap"><table class="target-table"><thead><tr><th rowspan="2">الموظف</th><th colspan="3">التارجت الأساسي</th><th colspan="3">الكوميتمنت</th><th colspan="3">المبيعات المحققة</th><th colspan="3">الجاب المتبقي</th><th colspan="3">الديلي تارجت</th><th colspan="3">الفواتير المعلقة</th><th rowspan="2">تحقيق التارجت</th><th rowspan="2">تحقيق الكوميتمنت</th></tr><tr>'+('<th>استهلاكي</th><th>تجاري</th><th>الإجمالي</th>').repeat(6)+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
+ const total=data.totalRow;
+ const totalHtml=total?'<tr class="target-grand-total"><td>الإجمالي الكلي</td><td>'+cells(total.target)+'</td><td>'+cells(total.commitment)+'</td><td>'+cells(total.sales)+'</td><td>'+cells(total.gap)+'</td><td>'+cells(total.daily)+'</td><td>'+cells(total.pendingInvoices)+'</td><td>'+Number(total.targetPercent||0).toFixed(1)+'%</td><td>'+Number(total.commitmentPercent||0).toFixed(1)+'%</td></tr>':'';
+ return '<div class="target-admin-meta"><span>أيام الدورة: <b>'+data.periodDays+'</b></span><span>زيادة الكوميتمنت: <b>'+data.commitmentIncrease+'%</b></span><span>اليوم الحالي: <b>'+data.currentDay+'</b></span><span>الأيام المتبقية: <b>'+data.remainingDays+'</b></span></div><div class="target-table-wrap"><table class="target-table"><thead><tr><th rowspan="2">الموظف</th><th colspan="3">التارجت الأساسي</th><th colspan="3">الكوميتمنت</th><th colspan="3">المبيعات المحققة</th><th colspan="3">الجاب المتبقي</th><th colspan="3">الديلي تارجت</th><th colspan="3">الفواتير المعلقة</th><th rowspan="2">تحقيق التارجت</th><th rowspan="2">تحقيق الكوميتمنت</th></tr><tr>'+('<th>استهلاكي</th><th>تجاري</th><th>الإجمالي</th>').repeat(6)+'</tr></thead><tbody>'+rows+totalHtml+'</tbody></table></div>';
 }
 let targetLoadVersion=0;
 async function loadTargets(force=false){
