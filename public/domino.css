@@ -736,3 +736,7 @@ body.domino-immersive #dominoPanel .dom-game.dom-playing{position:fixed!importan
     position:fixed!important;inset:20% 5%!important;z-index:2147483647!important;
   }
 }
+
+
+/* Keep the dashboard notification drawer from covering the immersive domino table. */
+body.domino-immersive #notifications{display:none!important;visibility:hidden!important;pointer-events:none!important}
