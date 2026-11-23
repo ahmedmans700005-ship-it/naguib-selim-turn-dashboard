@@ -40,7 +40,7 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
   page.on('pageerror', error => browserErrors.push(error.message));
   await page.addInitScript(() => {
     class SimulatedPeerConnection {
-      constructor() { window.__simulatedPeerCreated = (window.__simulatedPeerCreated || 0) + 1; this.connectionState = 'new'; this.signalingState = 'stable'; this.localDescription = null; this.remoteDescription = null; }
+      constructor() { window.__simulatedPeerCreated = (window.__simulatedPeerCreated || 0) + 1; window.__simulatedPeerInstances = window.__simulatedPeerInstances || []; window.__simulatedPeerInstances.push(this); this.connectionState = 'new'; this.signalingState = 'stable'; this.localDescription = null; this.remoteDescription = null; }
       addTransceiver() {
         return { sender: { replaceTrack: async track => { window.__simulatedMicTrack = !!track; } } };
       }
@@ -178,6 +178,17 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
   await expect(page.locator('[data-voice-status]')).toContainText(/المايك.*(مفتوح|شغال|شغالان)/);
   await expect(page.locator('[data-voice-mute]')).toContainText('كتم صوت اللاعبين');
   await expect.poll(() => page.evaluate(() => window.__simulatedMicTrack)).toBeTruthy();
+  // Simulate three independent remote microphone tracks arriving from the other players.
+  const receivedAudio = await page.evaluate(async () => {
+    const contexts = [new AudioContext(), new AudioContext(), new AudioContext()];
+    window.__remoteAudioContexts = contexts;
+    const tracks = contexts.map(context => context.createMediaStreamDestination().stream.getAudioTracks()[0]);
+    tracks.forEach((track, index) => window.__simulatedPeerInstances[index].ontrack({ track, streams: [new MediaStream([track])] }));
+    const output = document.querySelectorAll('[data-domino-voice-output="shared"]');
+    return { outputs: output.length, tracks: output[0]?.srcObject?.getAudioTracks?.().length || 0 };
+  });
+  expect(receivedAudio).toEqual({ outputs: 1, tracks: 3 });
+
   await page.locator('[data-voice-mute]').click();
   await expect(page.locator('[data-voice-mute]')).toContainText('تشغيل صوت اللاعبين');
   await page.locator('[data-voice-mute]').click();

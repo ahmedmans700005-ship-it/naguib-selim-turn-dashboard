@@ -43,3 +43,23 @@ test("portrait phones get a landscape canvas even when orientation lock is unsup
   assert.ok(css.includes("width:100dvh!important;height:100vw!important"));
   assert.ok(css.includes("rotate(90deg)!important"));
 });
+
+test("all remote domino players are mixed into one shared audio output", () => {
+  assert.match(js, /let voiceRoom=.*voiceRemoteStream=null,voiceRemoteAudio=null/);
+  assert.match(js, /function voiceEnsureRemoteOutput\(\)/);
+  assert.match(js, /voiceRemoteStream\.addTrack\(track\)/);
+  assert.match(js, /voiceRemoteAudio\.srcObject=voiceRemoteStream/);
+  assert.doesNotMatch(js, /p\.audio|peer\.audio|data\.dominoVoicePlayer/);
+});
+
+test("closing a player removes only that player's remote tracks from the shared mix", () => {
+  assert.match(js, /for\(const track of peer\.remoteTracks\|\|\[\]\)try\{voiceRemoteStream\?\.removeTrack\(track\)\}/);
+  assert.match(js, /track\.onended=\(\)=>\{try\{voiceRemoteStream\?\.removeTrack\(track\)\}/);
+});
+
+test("shared audio output preserves WebRTC signaling and microphone attachment", () => {
+  assert.match(js, /pc\.onicecandidate=e=>\{if\(e\.candidate\)voiceSend\(id,"candidate"/);
+  assert.match(js, /pc\.onconnectionstatechange=/);
+  assert.match(js, /pc\.oniceconnectionstatechange=/);
+  assert.match(js, /if\(voiceMicStream\)\{const track=voiceMicStream\.getAudioTracks\(\)\[0\];if\(track\)transceiver\.sender\.replaceTrack\(track\)/);
+});

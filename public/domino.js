@@ -52,30 +52,32 @@ async function poll(force=false){if(!code||busy||(!force&&document.hidden))retur
 function dominoFeedback(message){const root=$("domGame");if(!root)return;let box=root.querySelector(".dom-feedback");if(!box){box=document.createElement("div");box.className="dom-feedback";root.prepend(box)}box.textContent=message;box.hidden=false;clearTimeout(box._hideTimer);box._hideTimer=setTimeout(()=>{box.hidden=true},4500)}
 async function act(op,data){if(actionBusy)return;actionBusy=true;try{unlockDominoAudio();const d=await api("/api/domino/rooms/"+code+"/"+op,data||{});if(d.ended||d.deleted){code="";game=null;minimized=false;try{localStorage.removeItem("dominoActiveRoom")}catch{}draw();await lobby()}else{game=d.state||game;ver=d.version||ver+1;draw();if(game?.status==="finished")lobby().catch(()=>{})}}catch(e){dominoFeedback(e.message||"تعذر تنفيذ الحركة؛ حاول مرة أخرى.");poll()}finally{actionBusy=false}}
 
-let voiceRoom="",voiceMicStream=null,voicePeers=new Map(),voiceSignalCursor=0,voicePolling=false,voiceMuted=true,voiceStarted=false,voiceUnlocked=false,voiceIceServers=[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun.cloudflare.com:3478"}],voiceIceReady=false,voiceIceLoading=false;
+let voiceRoom="",voiceMicStream=null,voicePeers=new Map(),voiceRemoteStream=null,voiceRemoteAudio=null,voiceSignalCursor=0,voicePolling=false,voiceMuted=true,voiceStarted=false,voiceUnlocked=false,voiceIceServers=[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun.cloudflare.com:3478"}],voiceIceReady=false,voiceIceLoading=false;
 function voiceStatus(message){const el=document.querySelector("[data-voice-status]");if(el)el.textContent=message}
 function voiceSend(toPlayerId,type,payload={}){if(!code)return Promise.reject(Error("لا توجد غرفة صوت نشطة"));return api("/api/domino/rooms/"+code+"/voice",{toPlayerId:String(toPlayerId),type,payload}).catch(error=>{voiceStatus("تعذر إرسال إشارة الصوت ("+type+"): "+(error.message||"تحقق من الاتصال"));throw error});}
-function voiceClosePeer(id,notify=false){const peer=voicePeers.get(String(id));if(!peer)return;if(notify)voiceSend(id,"bye",{});try{peer.pc.close()}catch{}if(peer.audio){peer.audio.pause();peer.audio.srcObject=null;peer.audio.remove()}voicePeers.delete(String(id))}
-function voiceStop(){for(const id of [...voicePeers.keys()])voiceClosePeer(id);if(voiceMicStream){voiceMicStream.getTracks().forEach(t=>t.stop());voiceMicStream=null}voiceRoom="";voiceStarted=false;voicePolling=false;voiceSignalCursor=0;voiceStatus("الفويس شات متوقف")}
+function voiceEnsureRemoteOutput(){if(!voiceRemoteStream)voiceRemoteStream=new MediaStream();if(!voiceRemoteAudio){voiceRemoteAudio=new Audio();voiceRemoteAudio.autoplay=true;voiceRemoteAudio.playsInline=true;voiceRemoteAudio.volume=1;voiceRemoteAudio.muted=voiceMuted||document.hidden;voiceRemoteAudio.setAttribute("playsinline","");voiceRemoteAudio.setAttribute("webkit-playsinline","");voiceRemoteAudio.dataset.dominoVoiceOutput="shared";voiceRemoteAudio.style.display="none";document.body.append(voiceRemoteAudio);voiceRemoteAudio.srcObject=voiceRemoteStream;voiceRemoteAudio.onplaying=()=>{if(!voiceMuted&&!document.hidden)voiceStatus("السماعة شغالة • استقبال أصوات اللاعبين مفعّل")};voiceRemoteAudio.onerror=()=>voiceStatus("تعذر تشغيل صوت اللاعبين على هذا الجهاز")}return voiceRemoteAudio}
+function voiceClosePeer(id,notify=false){const peer=voicePeers.get(String(id));if(!peer)return;if(notify)voiceSend(id,"bye",{});try{peer.pc.close()}catch{}for(const track of peer.remoteTracks||[])try{voiceRemoteStream?.removeTrack(track)}catch{}voicePeers.delete(String(id))}
+function voiceStop(){for(const id of [...voicePeers.keys()])voiceClosePeer(id);if(voiceMicStream){voiceMicStream.getTracks().forEach(t=>t.stop());voiceMicStream=null}if(voiceRemoteAudio){voiceRemoteAudio.pause();voiceRemoteAudio.srcObject=null;voiceRemoteAudio.remove();voiceRemoteAudio=null}voiceRemoteStream=null;voiceRoom="";voiceStarted=false;voicePolling=false;voiceSignalCursor=0;voiceStatus("الفويس شات متوقف")}
 function voiceCreatePeer(player){
  const id=String(player.id);if(voicePeers.has(id))return voicePeers.get(id);
  const pc=new RTCPeerConnection({iceServers:voiceIceServers,iceCandidatePoolSize:4});
  const transceiver=pc.addTransceiver("audio",{direction:"sendrecv"});
- const audio=new Audio();audio.autoplay=true;audio.playsInline=true;audio.volume=1;audio.muted=voiceMuted||document.hidden;audio.setAttribute("playsinline","");audio.setAttribute("webkit-playsinline","");audio.dataset.dominoVoicePlayer=id;audio.style.display="none";document.body.append(audio);
- const record={pc,transceiver,audio,remoteSet:false,candidates:[],restarting:false,remoteTrack:null};voicePeers.set(id,record);
- pc.ontrack=e=>{
-  const track=e.track;record.remoteTrack=track;
-  audio.srcObject=e.streams?.[0]||new MediaStream([track]);
-  const playRemote=()=>{if(voiceUnlocked&&!voiceMuted&&!document.hidden)audio.play().then(()=>voiceStatus("صوت "+player.name+" شغال • استقبال الصوت متاح")).catch(()=>voiceStatus("اضغط «تشغيل صوت اللاعبين» للسماح بالسماع"));else voiceStatus("وصل مسار صوت "+player.name+"؛ اضغط «تشغيل صوت اللاعبين» للسماع")};
-  if(track){track.onunmute=playRemote;track.onmute=()=>voiceStatus("مسار صوت "+player.name+" اتوقف مؤقتًا");}
-  if(!track?.muted)playRemote();
- };
- audio.onplaying=()=>{if(!voiceMuted&&!document.hidden)voiceStatus("السماعة شغالة • استقبال صوت اللاعبين مفعّل")};
- audio.onerror=()=>voiceStatus("تعذر تشغيل صوت اللاعبين على هذا الجهاز");
+ const record={pc,transceiver,remoteSet:false,candidates:[],restarting:false,remoteTrack:null,remoteTracks:[]};voicePeers.set(id,record);
  pc.onicecandidate=e=>{if(e.candidate)voiceSend(id,"candidate",e.candidate.toJSON?e.candidate.toJSON():e.candidate).catch(()=>{})};
  pc.onconnectionstatechange=()=>{if(pc.connectionState==="connected")voiceStatus("اتصال الشبكة مع "+player.name+" متصل • "+(record.remoteTrack&&!record.remoteTrack.muted?"مسار الاستقبال وصل":"في انتظار وصول صوت الطرف الآخر"));else if(pc.connectionState==="disconnected")voiceStatus("اتصال الصوت مع "+player.name+" انقطع مؤقتًا؛ جاري إعادة المحاولة");else if(pc.connectionState==="failed")voiceStatus("فشل مسار الصوت مع "+player.name+"؛ جاري إعادة بناء الاتصال")};
  pc.oniceconnectionstatechange=()=>{if(pc.iceConnectionState==="failed"&&String(window.__dominoPlayerId||"").localeCompare(id)<0&&!record.restarting){record.restarting=true;(async()=>{try{pc.restartIce();const offer=await pc.createOffer({iceRestart:true});await pc.setLocalDescription(offer);await voiceSend(id,"offer",pc.localDescription.toJSON());}catch(error){voiceStatus("تعذر تجديد اتصال الصوت مع "+player.name)}finally{record.restarting=false}})()}};
  if(voiceMicStream){const track=voiceMicStream.getAudioTracks()[0];if(track)transceiver.sender.replaceTrack(track).catch(()=>voiceStatus("المايك مفتوح لكن تعذر ربطه مع "+player.name))}
+
+ pc.ontrack=e=>{
+  const track=e.track;record.remoteTrack=track;const output=voiceEnsureRemoteOutput();
+  if(track&&!record.remoteTracks.some(t=>t.id===track.id)){
+   record.remoteTracks.push(track);
+   if(!voiceRemoteStream.getTracks().some(t=>t.id===track.id))voiceRemoteStream.addTrack(track);
+   track.onended=()=>{try{voiceRemoteStream?.removeTrack(track)}catch{}record.remoteTracks=record.remoteTracks.filter(t=>t.id!==track.id)};
+  }
+  if(voiceUnlocked&&!voiceMuted&&!document.hidden)output.play().then(()=>voiceStatus("صوت "+player.name+" وصل • استقبال كل اللاعبين مفعّل")).catch(()=>voiceStatus("اضغط «تشغيل صوت اللاعبين» للسماح بالسماع"));
+  else voiceStatus("وصل مسار صوت "+player.name+"؛ شغّل صوت اللاعبين للسماع");
+ };
  return record;
 }
 async function voiceOfferIfNeeded(player){
@@ -139,7 +141,7 @@ async function voiceToggleMic(){
  voiceStatus("المايك مفتوح • إرسال إلى "+attached.length+" لاعب • استقبال الصوت مفعّل");
 
 }
-async function voiceToggleMute(){voiceMuted=!voiceMuted;voiceUnlocked=!voiceMuted;const attempts=[];for(const p of voicePeers.values()){p.audio.muted=voiceMuted;p.audio.volume=1;if(!voiceMuted&&!document.hidden&&p.audio.srcObject)attempts.push(p.audio.play())}const b=document.querySelector("[data-voice-mute]");if(b)b.textContent=voiceMuted?"🔊 تشغيل صوت اللاعبين":"🔇 كتم صوت اللاعبين";if(voiceMuted)voiceStatus("صوت اللاعبين مكتوم");else{const results=await Promise.allSettled(attempts);voiceStatus(results.some(x=>x.status==="rejected")?"تعذر تشغيل صوت أحد اللاعبين؛ راجع إذن الصوت في المتصفح":"السماعة مفتوحة • جاري استقبال صوت اللاعبين")} }
+async function voiceToggleMute(){voiceMuted=!voiceMuted;voiceUnlocked=!voiceMuted;const output=voiceRemoteAudio||voiceEnsureRemoteOutput();output.muted=voiceMuted;output.volume=1;let result=null;const hasRemoteTracks=!!voiceRemoteStream?.getAudioTracks().some(track=>track.readyState==="live");if(!voiceMuted&&!document.hidden&&hasRemoteTracks)result=await output.play().then(()=>true).catch(()=>false);const b=document.querySelector("[data-voice-mute]");if(b)b.textContent=voiceMuted?"🔊 تشغيل صوت اللاعبين":"🔇 كتم صوت اللاعبين";if(voiceMuted)voiceStatus("صوت اللاعبين مكتوم");else voiceStatus(result===false?"تعذر تشغيل صوت اللاعبين؛ راجع إذن الصوت في المتصفح":hasRemoteTracks?"السماعة مفتوحة • استقبال أصوات كل اللاعبين":"السماعة مفتوحة • في انتظار اتصال اللاعبين") }
 
 async function leaveRoom(){if(!code)throw Error("مفيش غرفة مفتوحة للخروج منها.");const roomCode=code;voiceStop();const d=await api("/api/domino/rooms/"+roomCode+"/leave",{});code="";game=null;minimized=false;try{localStorage.removeItem("dominoActiveRoom")}catch{}draw();await lobby();if(d.deleted||d.ended)alert("تم الخروج وحذف الغرفة.");else alert("تم الخروج من الغرفة وتحرير مقعدك.");}
 document.addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;if(b.id==="domCreate"||b.id==="domJoin"||b.dataset.join||b.dataset.accept!==undefined){unlockDominoAudio();requestDominoFullscreen()}if(b.dataset.count){document.querySelectorAll("[data-count]").forEach(x=>x.classList.toggle("on",x===b));return}if(b.dataset.mode){document.querySelectorAll("[data-mode]").forEach(x=>x.classList.toggle("on",x===b));return}try{if(b.hasAttribute("data-voice-mic")){await voiceToggleMic();draw()}else if(b.hasAttribute("data-voice-mute")){await voiceToggleMute()}else if(b.hasAttribute("data-audio-toggle")){audioEnabled=!audioEnabled;try{localStorage.setItem("dominoAudioEnabled",audioEnabled?"on":"off")}catch{}if(audioEnabled){unlockDominoAudio();dominoTone(660,.1,"triangle")}draw()}else if(b.id==="dominoNotify"){await enableDominoNotifications()}else if(b.id==="domReset"){if(!confirm("تأكيد حذف كل غرف الدومينو والدعوات المعلقة فقط؟ نقاط الموظفين وأبطال الشهور ستظل محفوظة."))return;const result=await api("/api/domino/reset",{});code="";game=null;minimized=false;try{localStorage.removeItem("dominoActiveRoom")}catch{}draw();await lobby();alert(result.message||"تم تصفير اللعبة.")}else if(b.id==="domInviteSend"){const toPlayerId=$("domChallenge").value;if(!toPlayerId)throw Error("اختار الموظف أو الأدمن الأول.");const sent=await api("/api/domino/invite",{toPlayerId});alert("تم إرسال الدعوة إلى "+sent.recipientName+" 🎲");await lobby()}else if(b.dataset.accept){const accepted=await api("/api/domino/invites/"+b.dataset.accept+"/accept",{});code=accepted.code;game=accepted.state;ver=accepted.version;draw();await lobby()}else if(b.dataset.reject){await api("/api/domino/invites/"+b.dataset.reject+"/reject",{});await lobby()}else if(b.hasAttribute("data-close")){minimized=true;draw();}else if(b.hasAttribute("data-exit")){if(confirm("الخروج سينهي المباراة لكل اللاعبين ولن تُحتسب نقاط. متأكد؟"))await leaveRoom()}else if(b.hasAttribute("data-finish")){if(confirm("إنهاء المباراة للجميع؟ لن تُحتسب نقاط لهذه المباراة."))await act("finish",{})}else if(b.id==="domCreate"){const count=Number(document.querySelector("[data-count].on").dataset.count),mode=document.querySelector("[data-mode].on").dataset.mode;if(count!==4&&mode==="teams")throw Error("نظام الفرق يحتاج أربعة لاعبين");const inviteIds=[...$("domInviteChecks").querySelectorAll('input[type="checkbox"]:checked')].map(x=>x.value==="admin"?"admin":Number(x.value));const d=await api("/api/domino/rooms",{playerCount:count,mode,inviteIds});await lobby();await open(d.code,false);await lobby()}else if(b.id==="domJoin"){const c=$("domCode").value.trim().toUpperCase();await open(c,true)}else if(b.dataset.join)await open(b.dataset.join,true);else if(b.hasAttribute("data-start"))await act("start",{});else if(b.dataset.team!==undefined)await act("team",{team:Number(b.dataset.team)});else if(b.hasAttribute("data-cancel-side")){selectedDominoTileId="";draw()}else if(b.dataset.playSide){if(!selectedDominoTileId)throw Error("اختار الحجر الأول.");const tileId=selectedDominoTileId;selectedDominoTileId="";await act("action",{type:"play",tileId,side:b.dataset.playSide})}else if(b.dataset.tile){const tile=(game?.hands?.[window.__dominoPlayerId]||[]).find(t=>String(t.id)===String(b.dataset.tile));if(!tile)throw Error("الحجر ده مش موجود في إيدك.");const leftEdge=game?.board?.[0]?.left,rightEdge=game?.board?.[game.board.length-1]?.right,canLeft=game?.board?.length&&(tile.a===leftEdge||tile.b===leftEdge),canRight=game?.board?.length&&(tile.a===rightEdge||tile.b===rightEdge);if(game?.board?.length&&!canLeft&&!canRight){dominoFeedback("الحجر ده مش راكب على أي طرف؛ اختار حجر تاني.");return}if(canLeft&&canRight){selectedDominoTileId=String(tile.id);draw();return}selectedDominoTileId="";await act("action",{type:"play",tileId:b.dataset.tile,side:canLeft?"left":"right"})}else if(b.hasAttribute("data-draw"))await act("action",{type:"draw"});else if(b.hasAttribute("data-pass"))await act("action",{type:"pass"});else if(b.hasAttribute("data-leave")){await leaveRoom()}else if(b.hasAttribute("data-new")){code="";game=null;minimized=false;try{localStorage.removeItem("dominoActiveRoom")}catch{}draw();await lobby()}else if(b.dataset.copy){await navigator.clipboard.writeText(b.dataset.copy);b.textContent="اتنسخ ✓"}}catch(err){dominoFeedback(err.message||"تعذر تنفيذ الحركة.")}});
@@ -151,10 +153,7 @@ async function resumeDominoSession(source="resume"){
  try{
   if(audioEnabled&&audioContext&&audioContext.state==="suspended")await audioContext.resume().catch(()=>{});
   if(voiceMicStream)for(const track of voiceMicStream.getAudioTracks())if(track.readyState==="live")track.enabled=true;
-  for(const p of voicePeers.values()){
-   p.audio.muted=voiceMuted;
-   if(!voiceMuted&&p.audio.srcObject)await p.audio.play().catch(()=>voiceStatus("اضغط تشغيل صوت اللاعبين لاستعادة الصوت"));
-  }
+  if(voiceRemoteAudio){voiceRemoteAudio.muted=voiceMuted;if(!voiceMuted&&voiceRemoteStream?.getTracks().length)await voiceRemoteAudio.play().catch(()=>voiceStatus("اضغط تشغيل صوت اللاعبين لاستعادة الصوت"));}
   if(code){
    await poll(true);
    if(game?.status==="playing"){
@@ -169,7 +168,7 @@ document.addEventListener("visibilitychange",()=>{
  if(document.hidden){
   try{if("speechSynthesis"in window)speechSynthesis.cancel()}catch{}
   try{if(audioContext&&audioContext.state==="running")audioContext.suspend()}catch{}
-  for(const p of voicePeers.values()){p.audio.muted=true;try{p.audio.pause()}catch{}}
+  if(voiceRemoteAudio){voiceRemoteAudio.muted=true;try{voiceRemoteAudio.pause()}catch{}}
   if(voiceMicStream)for(const track of voiceMicStream.getAudioTracks())track.enabled=false;
  }else resumeDominoSession("visibility");
 });
