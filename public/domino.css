@@ -616,7 +616,7 @@ body.domino-immersive #dominoPanel .dom-game.dom-playing{position:fixed!importan
 #dominoPanel .dom-game.dom-playing .dom-board .dom-spiral-tile.is-vertical{z-index:2!important}
 @media(max-width:760px){
   #dominoPanel .dom-game.dom-playing .dom-board{top:31%!important;height:36%!important;min-height:0!important;max-height:none!important;padding:5px!important;gap:2px!important}
-  #dominoPanel .dom-game.dom-playing .dom-board .dom-spiral-tile{width:clamp(40px,6vw,58px)!important;height:clamp(24px,4vh,34px)!important}
+  #dominoPanel .dom-game.dom-playing .dom-board .dom-spiral-tile{width:clamp(40px,6vmax,58px)!important;height:clamp(24px,4vmax,34px)!important}
 }
 @media(orientation:landscape){
   #dominoPanel .dom-game.dom-playing .dom-board{top:31%!important;height:36%!important}
