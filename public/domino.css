@@ -626,7 +626,7 @@ body.domino-immersive #dominoPanel .dom-game.dom-playing{position:fixed!importan
  font-size:clamp(15px,2vw,20px)!important;font-weight:900!important;
  display:grid!important;place-items:center!important;
  border:3px solid #fff!important;box-shadow:0 0 0 4px #ffffff55,0 5px 12px #001c18bb!important;
- animation:dominoEndpointPulse 1.1s ease-in-out infinite alternate!important;
+ animation:none!important;
 }
 #dominoPanel .dom-game.dom-playing .dom-board .dom-endpoint-left{background:linear-gradient(145deg,#38a5ff,#0759d8)!important;color:white!important}
 #dominoPanel .dom-game.dom-playing .dom-board .dom-endpoint-right{background:linear-gradient(145deg,#ffe18a,#c58a19)!important;color:#3c2907!important}
