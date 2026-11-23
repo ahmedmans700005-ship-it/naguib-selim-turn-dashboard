@@ -102,9 +102,9 @@ function voiceSync(state){
 async function voiceToggleMic(){
  voiceUnlocked=true;
  if(!game||game.status!=="playing")throw Error("الفويس شات متاح أثناء المباراة فقط.");
+ if(voiceMicStream){for(const track of voiceMicStream.getTracks())track.stop();voiceMicStream=null;for(const p of voicePeers.values())await p.transceiver.sender.replaceTrack(null).catch(()=>{});voiceStatus("المايك مقفول • استقبال صوت اللاعبين ما زال يعمل");return}
  // Opening the microphone is an explicit user gesture: unlock incoming audio too.
  if(voiceMuted)voiceToggleMute();
- if(voiceMicStream){for(const track of voiceMicStream.getTracks())track.stop();voiceMicStream=null;for(const p of voicePeers.values())await p.transceiver.sender.replaceTrack(null).catch(()=>{});voiceStatus("المايك مقفول • استقبال صوت اللاعبين ما زال يعمل");return}
  if(!navigator.mediaDevices?.getUserMedia)throw Error("المتصفح لا يدعم المايك. افتح اللعبة من رابط HTTPS.");
  voiceMicStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
  const track=voiceMicStream.getAudioTracks()[0];
