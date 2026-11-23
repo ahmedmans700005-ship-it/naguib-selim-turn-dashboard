@@ -46,6 +46,14 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
+
+      - name: Remove obsolete cartel inventory tables
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, 'Remove obsolete cartel inventory system and its data')
+        run: npx wrangler d1 execute naguib-selim-turns --remote --file=migrations/0005_remove_cartels.sql
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
       - name: Verify live Google Sheets target connection
         run: |
           node --input-type=module <<'NODE'
