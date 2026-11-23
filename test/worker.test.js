@@ -1555,16 +1555,18 @@ test("employee target lookup collapses duplicate Arabic sheet names before match
   const originalFetch = globalThis.fetch;
   const emptyRow = [employee.name, ...Array(20).fill(0)];
   const populatedRow = [employee.name + " ", 9, 8, 17, ...Array(17).fill(0)];
+  const grandTotalRow = ["الإجمالي الكلي", 100, 200, 300, ...Array(17).fill(0)];
   env.TARGETS_API_URL = "https://targets.test/data";
   env.TARGETS_API_TOKEN = "test-token";
   globalThis.fetch = async () => new Response(JSON.stringify({
-    data: [[], [], [], [], [], [], emptyRow, populatedRow]
+    data: [[], [], [], [], [], [], emptyRow, populatedRow, grandTotalRow]
   }), { status: 200, headers: { "content-type": "application/json" } });
   try {
     const targets = await call("/api/targets?refresh=1", { cookie: login.cookie });
     assert.equal(targets.response.status, 200, JSON.stringify(targets.data));
     assert.equal(targets.data.employees.length, 1);
     assert.equal(targets.data.employees[0].target.total, 17);
+    assert.equal(Object.hasOwn(targets.data, "totalRow"), false, "grand total must remain admin-only");
   } finally {
     globalThis.fetch = originalFetch;
   }
