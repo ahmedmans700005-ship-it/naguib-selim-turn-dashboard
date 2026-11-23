@@ -74,3 +74,7 @@ test("voice refuses STUN-only fallback when TURN credentials fail", () => {
   assert.ok(js.includes("data-voice-retry"));
   assert.equal(js.includes("سيُجرّب الاتصال المباشر عبر STUN"), false);
 });
+
+test("voice state resets before entering another Domino room", () => {
+  assert.ok(js.includes("voiceIceReady=false;voiceIceLoading=false;voiceIceFailed=false;voiceIceServers=[]"));
+});
