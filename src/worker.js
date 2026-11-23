@@ -689,14 +689,14 @@ async function handleDominoApi(request,env,session,path){
   try{
    const response=await fetch("https://rtc.live.cloudflare.com/v1/turn/keys/"+encodeURIComponent(env.DOMINO_TURN_KEY_ID)+"/credentials/generate-ice-servers",{
     method:"POST",headers:{"Authorization":"Bearer "+env.DOMINO_TURN_API_TOKEN,"Content-Type":"application/json"},
-    body:JSON.stringify({ttl:3600})
+    body:JSON.stringify({ttl:86400})
    });
    if(!response.ok)return json({error:"تعذر إصدار بيانات اتصال TURN مؤقتة."},502);
    const data=await response.json();
    if(!Array.isArray(data.iceServers)||!data.iceServers.some(server=>(Array.isArray(server.urls)?server.urls:[server.urls]).some(url=>String(url).startsWith("turn:")||String(url).startsWith("turns:")))){
     return json({error:"استجابة خدمة TURN غير مكتملة."},502);
    }
-   return json({iceServers:data.iceServers,expiresIn:3600},200,{"cache-control":"no-store"});
+   return json({iceServers:data.iceServers,expiresIn:86400},200,{"cache-control":"no-store"});
   }catch{return json({error:"تعذر الاتصال بخدمة TURN."},502)}
  }
  if(path.startsWith("/api/domino/rooms/")&&path.endsWith("/voice")){
