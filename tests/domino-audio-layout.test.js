@@ -78,3 +78,8 @@ test("voice refuses STUN-only fallback when TURN credentials fail", () => {
 test("voice state resets before entering another Domino room", () => {
   assert.ok(js.includes("voiceIceReady=false;voiceIceLoading=false;voiceIceFailed=false;voiceIceServers=[]"));
 });
+
+test("TURN setup failure remains visible after the game redraws", () => {
+  assert.ok(js.includes("voiceIceError=\"\""));
+  assert.ok(js.includes("if(voiceIceError)voiceStatus(voiceIceError)"));
+});
