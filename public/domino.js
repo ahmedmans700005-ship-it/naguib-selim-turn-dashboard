@@ -113,7 +113,7 @@ function voiceSync(state){
  const me=String(window.__dominoPlayerId||"");
  for(const player of state.players||[]){if(String(player.id)===me)continue;voiceCreatePeer(player);voiceOfferIfNeeded(player)}
  for(const id of [...voicePeers.keys()])if(!(state.players||[]).some(p=>String(p.id)===id))voiceClosePeer(id);
- if(voiceStarted){voiceStatus(voiceMicStream?(voiceMuted?"المايك مفتوح • شغّل صوت اللاعبين للسماع":"المايك والسماعة شغالان • إرسال واستقبال"):(voiceMuted?"المايك مقفول والسماعة مكتومة • اضغط تشغيل صوت اللاعبين":"المايك مقفول • استقبال صوت اللاعبين شغال"));voicePollSignals(state.players||[])}
+ if(voiceStarted){voiceStatus(voiceMicStream?(voiceMuted?"المايك مفتوح • شغّل صوت اللاعبين للسماع":"المايك مفتوح • السماعة شغالة • إرسال واستقبال"):(voiceMuted?"المايك مقفول والسماعة مكتومة • اضغط تشغيل صوت اللاعبين":"المايك مقفول • استقبال صوت اللاعبين شغال"));voicePollSignals(state.players||[])}
 }
 async function voiceToggleMic(){
  voiceUnlocked=true;
