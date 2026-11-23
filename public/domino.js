@@ -94,7 +94,7 @@ async function voicePollSignals(players){
 async function voiceLoadIceServers(){
  if(voiceIceReady||voiceIceLoading||!code)return;voiceIceLoading=true;
  try{const data=await api("/api/domino/rooms/"+code+"/ice");if(Array.isArray(data.iceServers)&&data.iceServers.length){voiceIceServers=data.iceServers;voiceIceReady=true;voiceStatus("تم تجهيز اتصال الصوت عبر STUN/TURN")}}
- catch(error){voiceStatus(error.message||"تعذر تجهيز TURN؛ سيُجرّب الاتصال المباشر")}
+ catch(error){voiceIceReady=true;voiceStatus((error.message||"تعذر تجهيز TURN")+"؛ سيُجرّب الاتصال المباشر عبر STUN")}
  finally{voiceIceLoading=false}
 }
 function voiceSync(state){
