@@ -595,7 +595,7 @@ body.domino-immersive #dominoPanel .dom-game.dom-playing{position:fixed!importan
  grid-template-columns:repeat(8,minmax(0,1fr))!important;
  grid-template-rows:repeat(4,minmax(0,1fr))!important;
  grid-auto-flow:initial!important;
- position:absolute!important;left:2%!important;right:2%!important;width:96%!important;
+ position:absolute!important;left:13%!important;right:13%!important;width:74%!important;
  top:26%!important;height:40%!important;min-height:0!important;max-height:none!important;
  box-sizing:border-box!important;overflow:hidden!important;
  gap:clamp(2px,.45vw,6px)!important;padding:clamp(5px,.8vw,10px)!important;
@@ -633,6 +633,8 @@ body.domino-immersive #dominoPanel .dom-game.dom-playing{position:fixed!importan
 #dominoPanel .dom-game.dom-playing .dom-spiral-slot.is-left-end .dom-tile{outline:3px solid #38a5ff;outline-offset:2px;box-shadow:0 0 0 5px #38a5ff33}
 #dominoPanel .dom-game.dom-playing .dom-spiral-slot.is-right-end .dom-tile{outline:3px solid #f4c35e;outline-offset:2px;box-shadow:0 0 0 5px #f4c35e33}
 #dominoPanel .dom-game.dom-playing .dom-seat[data-position="bottom"]{bottom:17%!important}
+#dominoPanel .dom-game.dom-playing .dom-seat[data-position="left"],
+#dominoPanel .dom-game.dom-playing .dom-seat[data-position="right"]{min-width:72px!important;max-width:10vw!important}
 #dominoPanel .dom-side-choice{
  position:absolute!important;z-index:12!important;left:50%!important;top:20%!important;bottom:auto!important;
  transform:translateX(-50%)!important;display:flex!important;align-items:center!important;
@@ -645,7 +647,7 @@ body.domino-immersive #dominoPanel .dom-game.dom-playing{position:fixed!importan
 #dominoPanel .dom-side-choice [data-cancel-side]{background:#60432b!important;color:#fff!important}
 @keyframes dominoEndpointPulse{from{transform:scale(.94);box-shadow:0 0 0 3px #ffffff44,0 4px 10px #001c18aa}to{transform:scale(1.08);box-shadow:0 0 0 7px #ffffff33,0 6px 14px #001c18aa}}
 @media(max-width:760px){
- #dominoPanel .dom-game.dom-playing .dom-board{top:26%!important;height:40%!important;border-width:5px!important;gap:2px!important;padding:4px!important}
+ #dominoPanel .dom-game.dom-playing .dom-board{left:13%!important;right:13%!important;width:74%!important;top:26%!important;height:40%!important;border-width:5px!important;gap:2px!important;padding:4px!important}
  #dominoPanel .dom-game.dom-playing .dom-spiral-slot .dom-tile{width:clamp(32px,4.2vw,44px)!important;height:clamp(20px,2.8vw,27px)!important}
  #dominoPanel .dom-side-choice{top:20%!important;bottom:auto!important;padding:5px 8px!important}
 }
