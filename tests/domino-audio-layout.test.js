@@ -65,3 +65,12 @@ test("shared audio output preserves WebRTC signaling and microphone attachment",
   assert.match(js, /pc\.oniceconnectionstatechange=/);
   assert.match(js, /if\(voiceMicStream\)\{const track=voiceMicStream\.getAudioTracks\(\)\[0\];if\(track\)transceiver\.sender\.replaceTrack\(track\)/);
 });
+
+test("voice refuses STUN-only fallback when TURN credentials fail", () => {
+  assert.ok(js.includes("voiceIceServers=[],voiceIceReady=false,voiceIceLoading=false,voiceIceFailed=false"));
+  assert.ok(js.includes("const hasTurn=Array.isArray(data.iceServers)&&data.iceServers.some"));
+  assert.ok(js.includes("voiceIceReady=false;voiceIceFailed=true"));
+  assert.ok(js.includes("async function voiceRetryIce()"));
+  assert.ok(js.includes("data-voice-retry"));
+  assert.equal(js.includes("سيُجرّب الاتصال المباشر عبر STUN"), false);
+});
