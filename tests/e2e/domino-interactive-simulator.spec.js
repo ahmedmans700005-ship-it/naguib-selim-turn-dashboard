@@ -74,6 +74,7 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
     };
     else if (path === '/api/domino/rooms' && method === 'POST') result = { code: 'SIM123' };
     else if (path === '/api/domino/rooms/SIM123' && method === 'GET') result = { state: game, version: 1 };
+    else if (path === '/api/domino/rooms/SIM123/ice' && method === 'GET') result = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
     else if (path === '/api/domino/rooms/SIM123/voice' && method === 'GET') result = { signals: [] };
     else if (path === '/api/domino/rooms/SIM123/voice' && method === 'POST') {
       voiceSignals.push(body);
