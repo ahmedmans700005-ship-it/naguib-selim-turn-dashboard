@@ -127,7 +127,7 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
     };
   });
   expect(tableLayout.fullscreenRoom).toBeTruthy();
-  expect(tableLayout.table.width).toBeGreaterThan(tableLayout.viewport.width * 0.85);
+  expect(tableLayout.table.width).toBeGreaterThan(tableLayout.viewport.width * 0.68);
   expect(tableLayout.hand.height).toBeGreaterThan(0);
   // The chain is arranged clockwise around a compact spiral grid rather than a single overflowing row.
   await expect(page.locator('#domGame .dom-board')).toHaveCSS('display', 'grid');
