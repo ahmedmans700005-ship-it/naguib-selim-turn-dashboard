@@ -38,10 +38,12 @@ test("domino board is arranged as a compact 10x3 spiral", () => {
   assert.ok(css.includes("grid-template-rows:repeat(3,minmax(0,1fr))!important"));
 });
 
-test("portrait phones get a landscape canvas even when orientation lock is unsupported", () => {
-  assert.ok(js.includes('screen.orientation.lock("landscape")'));
-  assert.ok(css.includes("width:100dvh!important;height:100vw!important"));
-  assert.ok(css.includes("rotate(90deg)!important"));
+test("portrait phones keep a native full-height table without rotating the app canvas", () => {
+  assert.doesNotMatch(js, /screen\.orientation\.lock\("landscape"\)/);
+  assert.ok(css.includes("width:100vw!important;height:100dvh!important"));
+  assert.ok(css.includes("transform:none!important"));
+  assert.doesNotMatch(css, /rotate\(90deg\)!important/);
+  assert.ok(css.includes("body.domino-immersive #notifications{display:none!important"));
 });
 
 test("all remote domino players are mixed into one shared audio output", () => {
