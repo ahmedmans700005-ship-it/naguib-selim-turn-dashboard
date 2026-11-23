@@ -203,8 +203,12 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
   await tile.click();
   await expect(page.locator('.dom-endpoint-left')).toBeVisible();
   await expect(page.locator('.dom-endpoint-right')).toBeVisible();
-  await expect(page.locator('.dom-endpoint-left')).toHaveCSS('background-color', 'rgb(7, 89, 216)');
-  await expect(page.locator('.dom-endpoint-right')).toHaveCSS('background-color', 'rgb(197, 138, 25)');
+  const endpointColours = await page.locator('.dom-board').evaluate(el => ({
+    left: getComputedStyle(el.querySelector('.dom-endpoint-left')).backgroundImage,
+    right: getComputedStyle(el.querySelector('.dom-endpoint-right')).backgroundImage
+  }));
+  expect(endpointColours.left).toContain('rgb(7, 89, 216)');
+  expect(endpointColours.right).toContain('rgb(197, 138, 25)');
   await expect.poll(() => gameActions.length).toBe(0);
   await page.locator('.dom-endpoint-left').click();
   await expect.poll(() => gameActions.length).toBe(1);
