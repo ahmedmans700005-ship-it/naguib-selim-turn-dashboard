@@ -47,14 +47,14 @@ async function poll(force=false){if(!code||busy||(!force&&document.hidden))retur
 function dominoFeedback(message){const root=$("domGame");if(!root)return;let box=root.querySelector(".dom-feedback");if(!box){box=document.createElement("div");box.className="dom-feedback";root.prepend(box)}box.textContent=message;box.hidden=false;clearTimeout(box._hideTimer);box._hideTimer=setTimeout(()=>{box.hidden=true},4500)}
 async function act(op,data){if(actionBusy)return;actionBusy=true;try{unlockDominoAudio();const d=await api("/api/domino/rooms/"+code+"/"+op,data||{});if(d.ended||d.deleted){code="";game=null;minimized=false;try{localStorage.removeItem("dominoActiveRoom")}catch{}draw();await lobby()}else{game=d.state||game;ver=d.version||ver+1;draw();if(game?.status==="finished")lobby().catch(()=>{})}}catch(e){dominoFeedback(e.message||"تعذر تنفيذ الحركة؛ حاول مرة أخرى.");poll()}finally{actionBusy=false}}
 
-let voiceRoom="",voiceMicStream=null,voicePeers=new Map(),voiceSignalCursor=0,voicePolling=false,voiceMuted=true,voiceStarted=false,voiceUnlocked=false;
+let voiceRoom="",voiceMicStream=null,voicePeers=new Map(),voiceSignalCursor=0,voicePolling=false,voiceMuted=true,voiceStarted=false,voiceUnlocked=false,voiceIceServers=[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun.cloudflare.com:3478"}],voiceIceReady=false,voiceIceLoading=false;
 function voiceStatus(message){const el=document.querySelector("[data-voice-status]");if(el)el.textContent=message}
 function voiceSend(toPlayerId,type,payload={}){if(!code)return Promise.resolve();return api("/api/domino/rooms/"+code+"/voice",{toPlayerId:String(toPlayerId),type,payload}).catch(error=>{voiceStatus("تعذر إرسال إشارة الصوت: "+(error.message||"تحقق من الاتصال"))});}
 function voiceClosePeer(id,notify=false){const peer=voicePeers.get(String(id));if(!peer)return;if(notify)voiceSend(id,"bye",{});try{peer.pc.close()}catch{}if(peer.audio){peer.audio.pause();peer.audio.srcObject=null;peer.audio.remove()}voicePeers.delete(String(id))}
 function voiceStop(){for(const id of [...voicePeers.keys()])voiceClosePeer(id);if(voiceMicStream){voiceMicStream.getTracks().forEach(t=>t.stop());voiceMicStream=null}voiceRoom="";voiceStarted=false;voicePolling=false;voiceSignalCursor=0;voiceStatus("الفويس شات متوقف")}
 function voiceCreatePeer(player){
  const id=String(player.id);if(voicePeers.has(id))return voicePeers.get(id);
- const pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun.cloudflare.com:3478"}]});
+ const pc=new RTCPeerConnection({iceServers:voiceIceServers,iceCandidatePoolSize:4});
  const transceiver=pc.addTransceiver("audio",{direction:"sendrecv"});
  const audio=new Audio();audio.autoplay=true;audio.playsInline=true;audio.volume=1;audio.muted=voiceMuted||document.hidden;audio.setAttribute("playsinline","");audio.setAttribute("webkit-playsinline","");audio.dataset.dominoVoicePlayer=id;audio.style.display="none";document.body.append(audio);
  const record={pc,transceiver,audio,remoteSet:false,candidates:[],restarting:false};voicePeers.set(id,record);
@@ -91,9 +91,16 @@ async function voicePollSignals(players){
  if(!code||voicePolling||document.hidden||!voiceStarted)return;voicePolling=true;
  try{const data=await api("/api/domino/rooms/"+code+"/voice?after="+voiceSignalCursor);for(const signal of data.signals||[]){voiceSignalCursor=Math.max(voiceSignalCursor,Number(signal.id)||0);await voiceHandleSignal(signal,players)}}catch(error){voiceStatus("تعذر تحديث اتصال الصوت: "+(error.message||"تحقق من الشبكة"))}finally{voicePolling=false}
 }
+async function voiceLoadIceServers(){
+ if(voiceIceReady||voiceIceLoading||!code)return;voiceIceLoading=true;
+ try{const data=await api("/api/domino/rooms/"+code+"/ice");if(Array.isArray(data.iceServers)&&data.iceServers.length){voiceIceServers=data.iceServers;voiceIceReady=true;voiceStatus("تم تجهيز اتصال الصوت عبر STUN/TURN")}}
+ catch(error){voiceStatus(error.message||"تعذر تجهيز TURN؛ سيُجرّب الاتصال المباشر")}
+ finally{voiceIceLoading=false}
+}
 function voiceSync(state){
  if(!state||state.status!=="playing"){if(voiceRoom)voiceStop();return}
  if(voiceRoom!==code){voiceStop();voiceRoom=code;voiceStarted=true}
+ if(!voiceIceReady){if(!voiceIceLoading)voiceLoadIceServers().then(()=>{if(voiceRoom===code&&voiceStarted)voiceSync(state)});return}
  const me=String(window.__dominoPlayerId||"");
  for(const player of state.players||[]){if(String(player.id)===me)continue;voiceCreatePeer(player);voiceOfferIfNeeded(player)}
  for(const id of [...voicePeers.keys()])if(!(state.players||[]).some(p=>String(p.id)===id))voiceClosePeer(id);
