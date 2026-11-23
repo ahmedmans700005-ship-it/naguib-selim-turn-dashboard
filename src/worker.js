@@ -309,6 +309,33 @@ function targetRowCells(row) {
   }).map(key=>row[key]);
   return [];
 }
+function targetMetaLabel(value) {
+  return String(value??"").normalize("NFKC")
+    .replace(/[أإآٱ]/g,"ا").replace(/[ىيئ]/g,"ي").replace(/ة/g,"ه")
+    .replace(/[^\\p{L}\\p{N}]/gu,"").toLowerCase();
+}
+function targetCycleMeta(rows, fallbackRow) {
+  const labels={
+    periodDays:s=>s.includes("ايامالدوره"),
+    commitmentIncrease:s=>s.includes("نسبهالزياده")&&s.includes("كوميتمنت"),
+    currentDay:s=>s.includes("اليومالحالي"),
+    remainingDays:s=>s.includes("الايامالمتبقيه")
+  };
+  const candidates=(rows||[]).map(row=>{
+    const cells=(row||[]).map(targetMetaLabel), positions={};
+    for(const [key,match] of Object.entries(labels)) positions[key]=cells.findIndex(match);
+    return {row,positions,score:Object.values(positions).filter(index=>index>=0).length};
+  }).sort((a,b)=>b.score-a.score);
+  const best=candidates[0];
+  if(best&&best.score>=3) return {
+    periodDays:targetNumber(best.row[best.positions.periodDays+1]),
+    commitmentIncrease:targetNumber(best.row[best.positions.commitmentIncrease+1]),
+    currentDay:targetNumber(best.row[best.positions.currentDay+1]),
+    remainingDays:targetNumber(best.row[best.positions.remainingDays+1])
+  };
+  const meta=fallbackRow||[];
+  return {periodDays:targetNumber(meta[1]),commitmentIncrease:targetNumber(meta[3]),currentDay:targetNumber(meta[5]),remainingDays:targetNumber(meta[7])};
+}
 async function readTargets(env, force = false) {
   if(!force && targetsCache.value && Date.now()-targetsCache.at<60*1000) return targetsCache.value;
   if(!env.TARGETS_API_URL || !env.TARGETS_API_TOKEN) {
@@ -345,8 +372,8 @@ async function readTargets(env, force = false) {
   else if(Array.isArray(payload?.data)) rows=payload.data.map(targetRowCells);
   else throw new Error("ربط Google Sheets لم يرجع صفوفًا مفهومة");
   if(!rows.length) throw new Error("ربط Google Sheets لم يرجع بيانات صحيحة");
-  // The live Apps Script `data` payload contains the sheet's full grid: row 3 (index 2) holds the four cycle indicators. The alternate `{rows, headers}` format starts at its first data row.
-  const meta=(newSheetFormat?rows[0]:rows[2])||[], employees=[];
+  // Prefer locating the four cycle indicators by their visible sheet labels; retain the known row/column fallback for older sheet layouts.
+  const cycleMeta=targetCycleMeta(rows,(newSheetFormat?rows[0]:rows[2])||[]), employees=[];
   for(const r of rows){
     const name=String(r[0]||"").trim(), normalizedName=targetName(name);
     if(!normalizedName || !TARGET_SHEET_NAME_BY_DASHBOARD_NAME.has(normalizedName)) continue;
@@ -370,7 +397,7 @@ async function readTargets(env, force = false) {
     if(!previous || completeness>previous.completeness) uniqueEmployees.set(key,{employee,completeness});
   }
   const deduplicatedEmployees=[...uniqueEmployees.values()].map(item=>item.employee);
-  const value={periodDays:targetNumber(meta[1]),commitmentIncrease:targetNumber(meta[3]),currentDay:targetNumber(meta[5]),remainingDays:targetNumber(meta[7]),sourceUpdatedAt:payload.updatedAt??payload.updated_at??payload.lastUpdated??null,employees:deduplicatedEmployees};
+  const value={...cycleMeta,sourceUpdatedAt:payload.updatedAt??payload.updated_at??payload.lastUpdated??null,employees:deduplicatedEmployees};
   targetsCache={at:Date.now(),value};
   return value;
 }
