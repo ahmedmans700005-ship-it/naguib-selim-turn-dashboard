@@ -419,14 +419,16 @@ async function authorizedTargets(db, session, env, force = false) {
     if(session.role==="target"){
       const own=findTargetEmployee(data.employees,"طارق");
       if(!own) return json({error:"لا توجد بيانات تارجت مطابقة لاسم طارق في الشيت"},404);
-      return json({...data,employees:[own]});
+      const {totalRow: _adminOnlyTotal, ...employeeData}=data;
+      return json({...employeeData,employees:[own]});
     }
     const employee=await db.prepare("SELECT name FROM employees WHERE id=?").bind(session.employeeId).first();
     if(!employee) return json({error:"الموظف غير موجود"},404);
     if(targetName(employee.name)==="طارق") return json({error:"بيانات طارق متاحة للأدمن فقط"},403);
     const own=findTargetEmployee(data.employees,employee.name);
     if(!own){const d=targetDiagnose(data.employees,employee.name);return json({error:"لا توجد مطابقة واحدة لاسم الموظف في الشيت؛ راجع الاسم أو أزل التكرار",reason:d.reason,exact:d.exact,similar:d.similar,sheetRows:data.employees.length},404);}
-    return json({...data,employees:[own]});
+    const {totalRow: _adminOnlyTotal, ...employeeData}=data;
+    return json({...employeeData,employees:[own]});
   } catch(error) {
     return json({error:error?.message||"تعذر تحميل بيانات التارجت"},502);
   }
