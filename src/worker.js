@@ -683,20 +683,25 @@ async function handleDominoApi(request,env,session,path){
   const game=JSON.parse(room.state_json);
   if(!game.players.some(p=>String(p.id)===actorId))return json({error:"الصوت متاح للاعبي الغرفة فقط."},403);
   if(!["waiting","playing"].includes(room.status))return json({error:"الغرفة غير نشطة."},409);
-  if(!env.DOMINO_TURN_KEY_ID||!env.DOMINO_TURN_API_TOKEN){
-   return json({error:"خدمة TURN غير مهيأة بعد. يلزم إعداد أسرار Cloudflare TURN."},503);
+  if(!env.TURNIX_API_TOKEN){
+   return json({error:"خدمة TURN المجانية غير مهيأة بعد. يلزم إضافة TURNIX_API_TOKEN كـ Secret."},503);
   }
   try{
-   const response=await fetch("https://rtc.live.cloudflare.com/v1/turn/keys/"+encodeURIComponent(env.DOMINO_TURN_KEY_ID)+"/credentials/generate-ice-servers",{
-    method:"POST",headers:{"Authorization":"Bearer "+env.DOMINO_TURN_API_TOKEN,"Content-Type":"application/json"},
-    body:JSON.stringify({ttl:86400})
+   const headers={"Authorization":"Bearer "+env.TURNIX_API_TOKEN,"Content-Type":"application/json"};
+   // Cloudflare supplies this trusted client-IP header to Workers; Turnix uses it for nearest-region routing.
+   const clientIp=request.headers.get("CF-Connecting-IP");
+   if(clientIp&&clientIp.length<64&&!clientIp.includes(","))headers["X-TURN-CLIENT-IP"]=clientIp;
+   const response=await fetch("https://turnix.io/api/v1/credentials/ice",{
+    method:"POST",headers,signal:AbortSignal.timeout(10000),
+    body:JSON.stringify({ttl:3600,room:code,initiator_client:actorId.replace(/[^A-Za-z0-9_-]/g,"_").slice(0,64)})
    });
-   if(!response.ok)return json({error:"تعذر إصدار بيانات اتصال TURN مؤقتة."},502);
+   if(response.status===429)return json({error:"تم استهلاك الحصة المجانية لخدمة TURN لهذا الشهر."},503,{"cache-control":"no-store"});
+   if(!response.ok)return json({error:response.status===401?"مفتاح Turnix غير صالح. راجع Secret TURNIX_API_TOKEN.":"تعذر إصدار بيانات اتصال TURN مؤقتة."},502);
    const data=await response.json();
    if(!Array.isArray(data.iceServers)||!data.iceServers.some(server=>(Array.isArray(server.urls)?server.urls:[server.urls]).some(url=>String(url).startsWith("turn:")||String(url).startsWith("turns:")))){
     return json({error:"استجابة خدمة TURN غير مكتملة."},502);
    }
-   return json({iceServers:data.iceServers,expiresIn:86400},200,{"cache-control":"no-store"});
+   return json({iceServers:data.iceServers,expiresAt:data.expiresAt||null},200,{"cache-control":"no-store"});
   }catch{return json({error:"تعذر الاتصال بخدمة TURN."},502)}
  }
  if(path.startsWith("/api/domino/rooms/")&&path.endsWith("/voice")){
