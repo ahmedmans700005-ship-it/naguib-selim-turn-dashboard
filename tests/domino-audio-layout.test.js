@@ -5,10 +5,10 @@ import { readFileSync } from "node:fs";
 const js = readFileSync(new URL("../public/domino.js", import.meta.url), "utf8");
 const css = readFileSync(new URL("../public/domino.css", import.meta.url), "utf8");
 
-test("domino fullscreen requests landscape without blocking when unsupported", () => {
+test("domino fullscreen preserves native device orientation", () => {
   assert.match(js, /requestFullscreen\(\{navigationUI:"hide"\}\)/);
-  assert.match(js, /screen\.orientation\.lock\("landscape"\)\.catch\(\(\)=>\{\}\)/);
-  assert.match(js, /function releaseDominoFullscreen\(\)/);
+  assert.equal(js.includes('screen.orientation.lock("landscape")'), false);
+  assert.ok(js.includes("function releaseDominoFullscreen()"));
 });
 
 test("microphone track is explicitly enabled and attached to every peer sender", () => {
@@ -38,10 +38,12 @@ test("domino board is arranged as a compact 10x3 spiral", () => {
   assert.ok(css.includes("grid-template-rows:repeat(3,minmax(0,1fr))!important"));
 });
 
-test("portrait phones get a landscape canvas even when orientation lock is unsupported", () => {
-  assert.ok(js.includes('screen.orientation.lock("landscape")'));
-  assert.ok(css.includes("width:100dvh!important;height:100vw!important"));
-  assert.ok(css.includes("rotate(90deg)!important"));
+test("portrait phones keep a native full-height table without rotating the app canvas", () => {
+  assert.doesNotMatch(js, /screen\.orientation\.lock\("landscape"\)/);
+  assert.ok(css.includes("width:100vw!important;height:100dvh!important"));
+  assert.ok(css.includes("transform:none!important"));
+  assert.doesNotMatch(css, /rotate\(90deg\)!important/);
+  assert.ok(css.includes("body.domino-immersive #notifications{display:none!important"));
 });
 
 test("all remote domino players are mixed into one shared audio output", () => {
