@@ -511,9 +511,9 @@ body.domino-immersive #dominoPanel .dom-game.dom-playing{position:fixed!importan
 #dominoPanel .dom-game.dom-playing .dom-board{
   left:3%!important;right:3%!important;width:94%!important;
   top:25%!important;height:48%!important;max-height:none!important;
-  overflow-x:auto!important;overflow-y:auto!important;
-  justify-content:flex-start!important;align-content:flex-start!important;
-  flex-wrap:wrap!important;gap:clamp(4px,.7vw,9px)!important;
+  overflow-x:auto!important;overflow-y:hidden!important;
+  justify-content:flex-start!important;align-content:center!important;
+  flex-wrap:nowrap!important;gap:clamp(4px,.7vw,9px)!important;
   padding:clamp(10px,1.5vw,18px)!important;
   scroll-behavior:smooth;overscroll-behavior:contain;
 }
