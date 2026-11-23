@@ -27,11 +27,11 @@ async function requestDominoFullscreen(){
  document.body.classList.add("domino-immersive");
  try{
   if(!document.fullscreenElement&&document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen({navigationUI:"hide"});
-  if(document.fullscreenElement&&screen.orientation?.lock)await screen.orientation.lock("landscape").catch(()=>{});
+  // Preserve the user-selected device orientation; CSS adapts to portrait and landscape.
  }catch{}
 }
 function releaseDominoFullscreen(){
- try{screen.orientation?.unlock?.()}catch{}
+ // Do not force or unlock device orientation.
  try{if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{})}catch{}
  document.body.classList.remove("domino-immersive");
 }
