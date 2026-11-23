@@ -566,6 +566,6 @@ body.domino-immersive #dominoPanel .dom-game.dom-playing{position:fixed!importan
  transform:none!important;max-width:min(12vw,110px)!important;min-width:58px!important;
 }
 #dominoPanel .dom-game.dom-playing .dom-score{
- top:23%!important;left:50%!important;right:auto!important;
+ top:4%!important;left:50%!important;right:auto!important;
  transform:translateX(-50%)!important;max-width:70%!important;
 }
