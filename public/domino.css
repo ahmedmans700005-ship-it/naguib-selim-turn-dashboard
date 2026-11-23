@@ -826,3 +826,8 @@ body.domino-immersive #dominoPanel .dom-game.dom-playing{position:fixed!importan
     width:clamp(44px,7vh,62px)!important;min-width:clamp(44px,7vh,62px)!important;
   }
 }
+
+/* Keep the non-interactive score strip from covering gameplay controls. */
+#dominoPanel .dom-game.dom-playing .dom-score{pointer-events:none!important}
+#dominoPanel .dom-game.dom-playing .dom-actions{position:relative!important;z-index:8!important}
+#dominoPanel .dom-game.dom-playing .dom-actions button{position:relative!important;z-index:9!important}
