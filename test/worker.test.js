@@ -338,6 +338,47 @@ test("target bridge reads numbered Apps Script columns when published headers ar
   }
 });
 
+test("target cycle indicators are read from the third sheet row and stay sheet-driven", async () => {
+  const { call, env } = await setup();
+  const admin = await call("/api/admin/login", { method: "POST", body: { password: "local-test-password" } });
+  const metadata = Array(21).fill("");
+  metadata[1] = "25";
+  metadata[3] = "10%";
+  metadata[5] = "18";
+  metadata[7] = "7";
+  const employeeRow = Array(21).fill(0);
+  employeeRow[0] = "أحمد";
+  employeeRow[1] = 100;
+  employeeRow[2] = 200;
+  employeeRow[3] = 300;
+  const rows = [
+    ["عنوان الشيت"],
+    ["السطر التعريفي"],
+    metadata,
+    ["ملاحظات"],
+    ["ملاحظات إضافية"],
+    ["رؤوس جدول الموظفين"],
+    employeeRow
+  ];
+  env.TARGETS_API_URL = "https://targets.test/data";
+  env.TARGETS_API_TOKEN = "test-token";
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ data: rows }), {
+    status: 200, headers: { "content-type": "application/json" }
+  });
+  try {
+    const result = await call("/api/targets?refresh=1", { cookie: admin.cookie });
+    assert.equal(result.response.status, 200, JSON.stringify(result.data));
+    assert.equal(result.data.periodDays, 25);
+    assert.equal(result.data.commitmentIncrease, 10);
+    assert.equal(result.data.currentDay, 18);
+    assert.equal(result.data.remainingDays, 7);
+    assert.deepEqual(result.data.employees.map(row => row.name), ["أحمد"]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("employee target access is limited to their row and Tarek remains target-only", async () => {
   const { db, env, call } = await setup();
   const originalFetch = globalThis.fetch;
