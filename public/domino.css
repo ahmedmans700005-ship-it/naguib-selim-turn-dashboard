@@ -596,7 +596,7 @@ body.domino-immersive #dominoPanel .dom-game.dom-playing{position:fixed!importan
  grid-template-rows:repeat(4,minmax(0,1fr))!important;
  grid-auto-flow:initial!important;
  position:absolute!important;left:2%!important;right:2%!important;width:96%!important;
- top:25%!important;height:57%!important;min-height:0!important;max-height:none!important;
+ top:25%!important;height:45%!important;min-height:0!important;max-height:none!important;
  box-sizing:border-box!important;overflow:hidden!important;
  gap:clamp(2px,.45vw,6px)!important;padding:clamp(5px,.8vw,10px)!important;
  align-items:center!important;justify-items:center!important;
@@ -643,7 +643,7 @@ body.domino-immersive #dominoPanel .dom-game.dom-playing{position:fixed!importan
 #dominoPanel .dom-side-choice [data-cancel-side]{background:#60432b!important;color:#fff!important}
 @keyframes dominoEndpointPulse{from{transform:scale(.94);box-shadow:0 0 0 3px #ffffff44,0 4px 10px #001c18aa}to{transform:scale(1.08);box-shadow:0 0 0 7px #ffffff33,0 6px 14px #001c18aa}}
 @media(max-width:760px){
- #dominoPanel .dom-game.dom-playing .dom-board{top:25%!important;height:57%!important;border-width:5px!important;gap:2px!important;padding:4px!important}
+ #dominoPanel .dom-game.dom-playing .dom-board{top:25%!important;height:45%!important;border-width:5px!important;gap:2px!important;padding:4px!important}
  #dominoPanel .dom-game.dom-playing .dom-spiral-slot .dom-tile{width:clamp(35px,6vw,50px)!important;height:clamp(22px,3.8vw,29px)!important}
  #dominoPanel .dom-side-choice{bottom:17%!important;padding:6px 9px!important}
 }
