@@ -628,8 +628,8 @@ body.domino-immersive #dominoPanel .dom-game.dom-playing{position:fixed!importan
  border:3px solid #fff!important;box-shadow:0 0 0 4px #ffffff55,0 5px 12px #001c18bb!important;
  animation:dominoEndpointPulse 1.1s ease-in-out infinite alternate!important;
 }
-#dominoPanel .dom-endpoint-left{background:linear-gradient(145deg,#38a5ff,#0759d8)!important;color:white!important}
-#dominoPanel .dom-endpoint-right{background:linear-gradient(145deg,#ffe18a,#c58a19)!important;color:#3c2907!important}
+#dominoPanel .dom-game.dom-playing .dom-board .dom-endpoint-left{background:linear-gradient(145deg,#38a5ff,#0759d8)!important;color:white!important}
+#dominoPanel .dom-game.dom-playing .dom-board .dom-endpoint-right{background:linear-gradient(145deg,#ffe18a,#c58a19)!important;color:#3c2907!important}
 #dominoPanel .dom-game.dom-playing .dom-spiral-slot.is-left-end .dom-tile{outline:3px solid #38a5ff;outline-offset:2px;box-shadow:0 0 0 5px #38a5ff33}
 #dominoPanel .dom-game.dom-playing .dom-spiral-slot.is-right-end .dom-tile{outline:3px solid #f4c35e;outline-offset:2px;box-shadow:0 0 0 5px #f4c35e33}
 #dominoPanel .dom-game.dom-playing .dom-seat[data-position="top"]{top:6%!important;max-height:56px!important;overflow:hidden!important}
