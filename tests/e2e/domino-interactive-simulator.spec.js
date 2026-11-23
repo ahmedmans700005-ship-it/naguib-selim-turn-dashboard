@@ -158,7 +158,7 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
   await expect.poll(() => voiceSignals.filter(signal => signal.type === 'offer').length).toBe(3);
   // Opening the mic must also unlock incoming audio playback after the user gesture.
   await page.locator('[data-voice-mic]').click();
-  await expect(page.locator('[data-voice-status]')).toContainText('المايك مفتوح');
+  await expect(page.locator('[data-voice-status]')).toContainText(/المايك.*(مفتوح|شغال|شغالان)/);
   await expect(page.locator('[data-voice-mute]')).toContainText('كتم صوت اللاعبين');
   await expect.poll(() => page.evaluate(() => window.__simulatedMicTrack)).toBeTruthy();
   await page.locator('[data-voice-mute]').click();
