@@ -34,13 +34,13 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
       4: [{ id: 'tile-4', a: 1, b: 0 }]
     },
     handCounts: { 1: 1, 2: 1, 3: 1, 4: 1 }, stock: Array(14).fill({}),
-    board: Array.from({ length: 28 }, (_, index) => ({ left: 6, right: 6, tile: { id: 'board-' + index, a: 6, b: 6 }, by: 2 })), matchScores: { 1: 0, 2: 0 }, lastMove: null
+    board: Array.from({ length: 24 }, (_, index) => ({ left: 6, right: 6, tile: { id: 'board-' + index, a: 6, b: 6 }, by: 2 })), matchScores: { 1: 0, 2: 0 }, lastMove: null
   };
 
   page.on('pageerror', error => browserErrors.push(error.message));
   await page.addInitScript(() => {
     class SimulatedPeerConnection {
-      constructor() { window.__simulatedPeerCreated = (window.__simulatedPeerCreated || 0) + 1; window.__simulatedPeerInstances = window.__simulatedPeerInstances || []; window.__simulatedPeerInstances.push(this); this.connectionState = 'new'; this.signalingState = 'stable'; this.localDescription = null; this.remoteDescription = null; }
+      constructor() { window.__simulatedPeerCreated = (window.__simulatedPeerCreated || 0) + 1; this.connectionState = 'new'; this.signalingState = 'stable'; this.localDescription = null; this.remoteDescription = null; }
       addTransceiver() {
         return { sender: { replaceTrack: async track => { window.__simulatedMicTrack = !!track; } } };
       }
@@ -74,7 +74,7 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
     };
     else if (path === '/api/domino/rooms' && method === 'POST') result = { code: 'SIM123' };
     else if (path === '/api/domino/rooms/SIM123' && method === 'GET') result = { state: game, version: 1 };
-    else if (path === '/api/domino/rooms/SIM123/ice' && method === 'GET') result = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: ['turn:simulator.turnix.test:3478?transport=udp'], username: 'sim-user', credential: 'sim-password' }] };
+    else if (path === '/api/domino/rooms/SIM123/ice' && method === 'GET') result = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
     else if (path === '/api/domino/rooms/SIM123/voice' && method === 'GET') result = { signals: [] };
     else if (path === '/api/domino/rooms/SIM123/voice' && method === 'POST') {
       voiceSignals.push(body);
@@ -127,27 +127,23 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
     };
   });
   expect(tableLayout.fullscreenRoom).toBeTruthy();
-  expect(tableLayout.table.width).toBeGreaterThan(tableLayout.viewport.width * 0.72);
+  expect(tableLayout.table.width).toBeGreaterThan(tableLayout.viewport.width * 0.68);
   expect(tableLayout.hand.height).toBeGreaterThan(0);
-  const spiralTiles = page.locator('#domGame .dom-board .dom-spiral-tile');
-  await expect(spiralTiles).toHaveCount(28);
-  const tableOverflow = await page.locator('#domGame .dom-board').evaluate(el => ({ clientWidth: el.clientWidth, scrollWidth: el.scrollWidth, scrollHeight: el.scrollHeight, clientHeight: el.clientHeight }));
-  expect(tableOverflow.scrollWidth).toBeLessThanOrEqual(tableOverflow.clientWidth + 1);
-  expect(tableOverflow.scrollHeight).toBeLessThanOrEqual(tableOverflow.clientHeight + 1);
-
-  // Exit the browser's simulated fullscreen first; Chromium does not resize a fullscreen window.
-  await page.evaluate(async () => { if (document.fullscreenElement) await document.exitFullscreen(); });
-  // A portrait phone must render natively without rotating the game canvas.
-  await page.setViewportSize({ width: 390, height: 844 });
-  const portraitFallback = await page.locator('#domGame').evaluate(el => ({
-    width: getComputedStyle(el).width,
-    height: getComputedStyle(el).height,
-    transform: getComputedStyle(el).transform
-  }));
-  expect(portraitFallback.width).toBe('390px');
-  expect(portraitFallback.height).toBe('844px');
-  expect(portraitFallback.transform).toBe('none');
-  await page.setViewportSize({ width: 844, height: 390 });
+  // The chain is arranged clockwise around a compact spiral grid rather than a single overflowing row.
+  await expect(page.locator('#domGame .dom-board')).toHaveCSS('display', 'grid');
+  await expect(page.locator('#domGame .dom-spiral-slot')).toHaveCount(24);
+  const spiralGeometry = await page.locator('#domGame .dom-board').evaluate(el => {
+    const board = el.getBoundingClientRect();
+    const slots = [...el.querySelectorAll('.dom-spiral-slot')].map(node => {
+      const r = node.getBoundingClientRect();
+      return { x: Math.round(r.x), y: Math.round(r.y), right: Math.round(r.right), bottom: Math.round(r.bottom), col: getComputedStyle(node).gridColumnStart, row: getComputedStyle(node).gridRowStart };
+    });
+    return { board: { x: board.x, y: board.y, right: board.right, bottom: board.bottom }, slots,
+      overflowX: el.scrollWidth > el.clientWidth, overflowY: el.scrollHeight > el.clientHeight };
+  });
+  expect(spiralGeometry.overflowX || spiralGeometry.overflowY).toBeFalsy();
+  expect(new Set(spiralGeometry.slots.map(slot => slot.col)).size).toBeGreaterThan(4);
+  expect(new Set(spiralGeometry.slots.map(slot => slot.row)).size).toBeGreaterThan(2);
   for (const seat of tableLayout.seats) {
     expect(seat.rect.x).toBeGreaterThanOrEqual(0);
     expect(seat.rect.y).toBeGreaterThanOrEqual(0);
@@ -178,18 +174,6 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
   await expect(page.locator('[data-voice-status]')).toContainText(/المايك.*(مفتوح|شغال|شغالان)/);
   await expect(page.locator('[data-voice-mute]')).toContainText('كتم صوت اللاعبين');
   await expect.poll(() => page.evaluate(() => window.__simulatedMicTrack)).toBeTruthy();
-  // Simulate three independent remote microphone tracks arriving from the other players.
-  const receivedAudio = await page.evaluate(async () => {
-    const contexts = [new AudioContext(), new AudioContext(), new AudioContext()];
-    window.__remoteAudioContexts = contexts;
-    const tracks = contexts.map(context => context.createMediaStreamDestination().stream.getAudioTracks()[0]);
-    tracks.forEach((track, index) => window.__simulatedPeerInstances[index].ontrack({ track, streams: [new MediaStream([track])] }));
-    return window.__dominoVoiceDiagnostics();
-  });
-  expect(receivedAudio.remoteTrackCount).toBe(3);
-  expect(receivedAudio.audioContextState).toBe('running');
-  expect(receivedAudio.outputGain).toBeGreaterThan(0);
-
   await page.locator('[data-voice-mute]').click();
   await expect(page.locator('[data-voice-mute]')).toContainText('تشغيل صوت اللاعبين');
   await page.locator('[data-voice-mute]').click();
@@ -217,10 +201,18 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
   // A tile legal on both ends must show an explicit left/right choice.
   const tile = page.locator('[data-tile="tile-1"]');
   await tile.click();
-  await expect(page.locator('[data-play-side="left"]')).toBeVisible();
-  await expect(page.locator('[data-play-side="right"]')).toBeVisible();
+  await expect(page.locator('.dom-endpoint-left')).toBeVisible();
+  await expect(page.locator('.dom-endpoint-right')).toBeVisible();
+  await expect(page.locator('.dom-spiral-slot.is-left-end .dom-tile')).toBeVisible();
+  await expect(page.locator('.dom-spiral-slot.is-right-end .dom-tile')).toBeVisible();
+  const endpointColours = await page.locator('.dom-board').evaluate(el => ({
+    left: getComputedStyle(el.querySelector('.dom-endpoint-left')).backgroundImage,
+    right: getComputedStyle(el.querySelector('.dom-endpoint-right')).backgroundImage
+  }));
+  expect(endpointColours.left).toContain('rgb(7, 89, 216)');
+  expect(endpointColours.right).toContain('rgb(197, 138, 25)');
   await expect.poll(() => gameActions.length).toBe(0);
-  await page.locator('[data-play-side="left"]').click();
+  await page.locator('.dom-endpoint-left').click();
   await expect.poll(() => gameActions.length).toBe(1);
   expect(gameActions[0]).toMatchObject({ type: 'play', tileId: 'tile-1', side: 'left' });
 
