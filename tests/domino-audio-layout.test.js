@@ -90,3 +90,9 @@ test("portrait domino table includes player score meters", () => {
   assert.match(js, /dom-player-score/);
   assert.match(js, /dom-score-track/);
 });
+
+test("short domino chains begin at the table center and expand from both ends", () => {
+  assert.match(js, /start=Math\.floor\(\(cols-1\)\/2\)-Math\.floor\(\(count-1\)\/2\)/);
+  assert.match(js, /cells\[\(start\+i\+cells\.length\)%cells\.length\]/);
+  assert.match(js, /scale=vertical\?\.74:\.92/);
+});
