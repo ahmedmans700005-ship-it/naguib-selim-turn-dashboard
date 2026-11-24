@@ -20,7 +20,10 @@ function pipFace(n){const spots={0:[],1:[5],2:[1,9],3:[1,5,9],4:[1,3,7,9],5:[1,3
 function dominoTile(a,b,attrs="",tag="span",extraClass=""){return '<'+tag+' class="dom-tile '+extraClass+'" '+attrs+'>'+pipFace(a)+'<span class="dom-divider"></span>'+pipFace(b)+'</'+tag+'>'}
 function spiralBoardTiles(board){
  const portrait=window.innerHeight>=window.innerWidth,rows=portrait?12:6,cols=portrait?8:16,cells=[];let top=portrait?2:1,bottom=portrait?9:4,left=0,right=cols-1;
- while(top<=bottom&&left<=right){for(let c=left;c<=right;c++)cells.push({r:top,c});top++;for(let r=top;r<=bottom;r++)cells.push({r,c:right});right--;if(top<=bottom){for(let c=right;c>=left;c--)cells.push({r:bottom,c});bottom--}if(left<=right){for(let r=bottom;r>=top;r--)cells.push({r,c:left});left++}}
+ for(let c=left;c<=right;c++)cells.push({r:top,c});
+ for(let r=top+1;r<=bottom;r++)cells.push({r,c:right});
+ for(let c=right-1;c>=left;c--)cells.push({r:bottom,c});
+ for(let r=bottom-1;r>top;r--)cells.push({r,c:left});
  const count=Math.min((board||[]).length,cells.length),start=Math.floor((cols-1)/2)-Math.floor((count-1)/2),layout=Array.from({length:count},(_,i)=>cells[(start+i+cells.length)%cells.length]);
  return (board||[]).slice(0,count).map((tile,i)=>{const p=layout[i],prev=layout[i-1],next=layout[i+1],from=prev||p,to=next||p,dx=to.c-from.c,dy=to.r-from.r,rotation=dy>0?90:dy<0?270:dx<0?180:0,vertical=dy!==0,scale=vertical?.74:.92;const attrs='data-spiral-index="'+i+'" style="grid-column:'+(p.c+1)+';grid-row:'+(p.r+1)+';transform:rotate('+rotation+'deg) scale('+scale+')"';return dominoTile(tile.left,tile.right,attrs,"span","dom-spiral-tile"+(vertical?" is-vertical":""))}).join("")
 }
