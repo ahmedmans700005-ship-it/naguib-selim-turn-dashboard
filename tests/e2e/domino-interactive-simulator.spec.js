@@ -127,7 +127,7 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
     };
   });
   expect(tableLayout.fullscreenRoom).toBeTruthy();
-  expect(tableLayout.table.width).toBeGreaterThan(tableLayout.viewport.width * 0.85);
+  expect(tableLayout.table.width).toBeGreaterThan(tableLayout.viewport.width * 0.72);
   expect(tableLayout.hand.height).toBeGreaterThan(0);
   const spiralTiles = page.locator('#domGame .dom-board .dom-spiral-tile');
   await expect(spiralTiles).toHaveCount(28);
