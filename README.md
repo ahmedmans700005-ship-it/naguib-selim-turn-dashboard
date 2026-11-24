@@ -22,8 +22,7 @@ Private Arabic RTL turn-management application for Naguib Selim.
 The current code change requires migration `0002_turn_workflows.sql` to be applied before the updated Worker is used. Verify the migration and deployment logs in Cloudflare before testing. Never commit secrets.
 
 ## Domino voice connectivity
-- Voice works without a paid provider using Cloudflare STUN (`stun.cloudflare.com`) and Google STUN as a second direct-connection option.
-- Direct STUN connections are free, but some restrictive or symmetric-NAT networks require a TURN relay; those networks may not connect in direct-only mode.
-- Optional relay support uses Metered Open Relay. Its published free tier includes 20 GB of TURN relay traffic per month; no Turnix account or paid subscription is required. See the provider documentation before enabling it.
-- To enable the optional relay, set `METERED_APP_NAME` and `METERED_TURN_API_KEY` as Worker secrets. The server fetches ICE credentials; keys are never sent to the browser or written to logs.
-- If the optional relay is not configured or unavailable, the endpoint falls back to direct STUN rather than disabling voice completely.
+- Voice works without a relay provider using public Cloudflare and Google STUN servers.
+- Direct STUN is free, but restrictive or symmetric-NAT networks may require a TURN relay.
+- Optional Metered relay uses the TURN username and credential created in the Metered dashboard. Configure `METERED_TURN_USERNAME` and `METERED_TURN_CREDENTIAL` as Cloudflare Worker secrets; never commit real credentials or expose them to browser code.
+- If relay credentials are absent, the endpoint falls back to direct STUN.
