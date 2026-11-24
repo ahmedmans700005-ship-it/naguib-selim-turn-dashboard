@@ -34,7 +34,7 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
       4: [{ id: 'tile-4', a: 1, b: 0 }]
     },
     handCounts: { 1: 1, 2: 1, 3: 1, 4: 1 }, stock: Array(14).fill({}),
-    board: Array.from({ length: 24 }, (_, index) => ({ left: 6, right: 6, tile: { id: 'board-' + index, a: 6, b: 6 }, by: 2 })), matchScores: { 1: 0, 2: 0 }, lastMove: null
+    board: Array.from({ length: 28 }, (_, index) => ({ left: 6, right: 6, tile: { id: 'board-' + index, a: 6, b: 6 }, by: 2 })), matchScores: { 1: 0, 2: 0 }, lastMove: null
   };
 
   page.on('pageerror', error => browserErrors.push(error.message));
@@ -130,7 +130,7 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
   expect(tableLayout.table.width).toBeGreaterThan(tableLayout.viewport.width * 0.85);
   expect(tableLayout.hand.height).toBeGreaterThan(0);
   const spiralTiles = page.locator('#domGame .dom-board .dom-spiral-tile');
-  await expect(spiralTiles).toHaveCount(24);
+  await expect(spiralTiles).toHaveCount(28);
   const tableOverflow = await page.locator('#domGame .dom-board').evaluate(el => ({ clientWidth: el.clientWidth, scrollWidth: el.scrollWidth, scrollHeight: el.scrollHeight, clientHeight: el.clientHeight }));
   expect(tableOverflow.scrollWidth).toBeLessThanOrEqual(tableOverflow.clientWidth + 1);
   expect(tableOverflow.scrollHeight).toBeLessThanOrEqual(tableOverflow.clientHeight + 1);
@@ -184,10 +184,11 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
     window.__remoteAudioContexts = contexts;
     const tracks = contexts.map(context => context.createMediaStreamDestination().stream.getAudioTracks()[0]);
     tracks.forEach((track, index) => window.__simulatedPeerInstances[index].ontrack({ track, streams: [new MediaStream([track])] }));
-    const output = document.querySelectorAll('[data-domino-voice-output="shared"]');
-    return { outputs: output.length, tracks: output[0]?.srcObject?.getAudioTracks?.().length || 0 };
+    return window.__dominoVoiceDiagnostics();
   });
-  expect(receivedAudio).toEqual({ outputs: 1, tracks: 3 });
+  expect(receivedAudio.remoteTrackCount).toBe(3);
+  expect(receivedAudio.audioContextState).toBe('running');
+  expect(receivedAudio.outputGain).toBeGreaterThan(0);
 
   await page.locator('[data-voice-mute]').click();
   await expect(page.locator('[data-voice-mute]')).toContainText('تشغيل صوت اللاعبين');
