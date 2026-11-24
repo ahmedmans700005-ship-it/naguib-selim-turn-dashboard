@@ -874,3 +874,10 @@ body.domino-immersive #dominoPanel .dom-game.dom-playing .dom-win{
  body.domino-immersive #dominoPanel .dom-game.dom-playing .dom-actions{right:0!important;padding:2px!important}
  body.domino-immersive #dominoPanel .dom-game.dom-playing .dom-actions button{min-width:32px!important;min-height:30px!important;padding:3px!important;font-size:8px!important}
 }
+
+@media(max-width:430px) and (orientation:portrait){
+ body.domino-immersive #dominoPanel .dom-game.dom-playing .dom-seats-4 .dom-seat[data-position="left"],
+ body.domino-immersive #dominoPanel .dom-game.dom-playing .dom-seats-4 .dom-seat[data-position="right"]{
+  min-width:40px!important;max-width:6vw!important;padding:3px!important;
+ }
+}
