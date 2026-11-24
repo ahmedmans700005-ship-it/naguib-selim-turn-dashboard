@@ -2,60 +2,31 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { getDominoIceServers } from "../src/ice.js";
 
-const relayServers = [
-  { urls: ["stun:stun.relay.metered.ca:80"] },
-  {
-    urls: ["turn:global.relay.metered.ca:80", "turns:global.relay.metered.ca:443?transport=tcp"],
-    username: "short-lived-user",
-    credential: "short-lived-password"
-  }
-];
-
-test("voice has free direct STUN connectivity when no paid TURN provider is configured", async () => {
-  let calls = 0;
-  const result = await getDominoIceServers({
-    fetchImpl: async () => { calls += 1; throw new Error("must not call an external provider"); }
-  });
+test("voice has free direct STUN connectivity when TURN credentials are absent", async () => {
+  const result = await getDominoIceServers();
   assert.equal(result.status, 200);
   assert.equal(result.body.mode, "direct");
   assert.equal(result.body.relayAvailable, false);
-  assert.equal(calls, 0);
   assert.ok(result.body.iceServers.some(server => server.urls.includes("stun:stun.cloudflare.com:3478")));
 });
 
-test("optional Metered free TURN credentials are fetched server-side", async () => {
-  const calls = [];
+test("Metered TURN credentials are attached server-side without an API-key request", async () => {
   const result = await getDominoIceServers({
-    appName: "naguib-selim",
-    apiKey: "private-metered-key",
-    fetchImpl: async (url, options) => {
-      calls.push({ url, options });
-      return new Response(JSON.stringify(relayServers), {
-        status: 200,
-        headers: { "content-type": "application/json" }
-      });
-    }
+    username: "test-user",
+    credential: "test-password"
   });
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].url, "https://naguib-selim.metered.live/api/v1/turn/credentials?apiKey=private-metered-key");
-  assert.equal(calls[0].options.method, "GET");
   assert.equal(result.status, 200);
   assert.equal(result.body.mode, "relay");
   assert.equal(result.body.relayAvailable, true);
-  assert.deepEqual(result.body.iceServers, relayServers);
+  assert.equal(result.body.iceServers.length, 1);
+  assert.equal(result.body.iceServers[0].username, "test-user");
+  assert.equal(result.body.iceServers[0].credential, "test-password");
+  assert.ok(result.body.iceServers[0].urls.includes("turns:global.relay.metered.ca:443?transport=tcp"));
 });
 
-test("invalid Metered credentials fall back to direct STUN without disabling voice", async () => {
-  const logs = [];
-  const result = await getDominoIceServers({
-    appName: "naguib-selim",
-    apiKey: "private-metered-key",
-    logger: { error: message => logs.push(String(message)) },
-    fetchImpl: async () => new Response("unauthorized", { status: 401 })
-  });
-  assert.equal(result.status, 200);
+test("partial Metered configuration safely falls back to direct STUN", async () => {
+  const result = await getDominoIceServers({ username: "test-user" });
   assert.equal(result.body.mode, "direct");
   assert.equal(result.body.relayAvailable, false);
   assert.ok(result.body.iceServers.some(server => server.urls.includes("stun:stun.cloudflare.com:3478")));
-  assert.equal(logs.some(message => message.includes("private-metered-key")), false);
 });
