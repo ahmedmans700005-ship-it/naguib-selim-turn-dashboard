@@ -29,13 +29,14 @@ test("long domino chains remain horizontally scrollable on mobile", () => {
 });
 
 
-test("domino board is arranged as a compact 10x3 spiral", () => {
-  assert.ok(js.includes("function spiralBoardTiles(board)"));
-  assert.ok(js.includes("const rows=3,cols=10"));
+test("domino board wraps around portrait and landscape tables", () => {
+  assert.ok(js.includes("const portrait=window.innerHeight>=window.innerWidth,rows=portrait?12:4,cols=portrait?4:12"));
   assert.ok(js.includes("data-spiral-index="));
   assert.ok(js.includes("spiralBoardTiles(game.board)"));
-  assert.ok(css.includes("grid-template-columns:repeat(10,minmax(0,1fr))!important"));
-  assert.ok(css.includes("grid-template-rows:repeat(3,minmax(0,1fr))!important"));
+  assert.ok(css.includes("grid-template-columns:repeat(4,minmax(0,1fr))!important"));
+  assert.ok(css.includes("grid-template-rows:repeat(12,minmax(0,1fr))!important"));
+  assert.ok(css.includes("grid-template-columns:repeat(12,minmax(0,1fr))!important"));
+  assert.ok(css.includes("grid-template-rows:repeat(4,minmax(0,1fr))!important"));
 });
 
 test("portrait phones keep a native full-height table without rotating the app canvas", () => {
@@ -46,20 +47,21 @@ test("portrait phones keep a native full-height table without rotating the app c
   assert.ok(css.includes("body.domino-immersive #notifications{display:none!important"));
 });
 
-test("all remote domino players are mixed into one shared audio output", () => {
-  assert.match(js, /let voiceRoom=.*voiceRemoteStream=null,voiceRemoteAudio=null/);
-  assert.match(js, /function voiceEnsureRemoteOutput\(\)/);
-  assert.match(js, /voiceRemoteStream\.addTrack\(track\)/);
-  assert.match(js, /voiceRemoteAudio\.srcObject=voiceRemoteStream/);
-  assert.doesNotMatch(js, /p\.audio|peer\.audio|data\.dominoVoicePlayer/);
+test("each remote player's audio is independently mixed through Web Audio", () => {
+  assert.match(js, /voiceAudioContext=null,voiceOutputGain=null,voiceRemoteNodes=new Map\(\)/);
+  assert.match(js, /function voiceEnsureMixer\(\)/);
+  assert.match(js, /createMediaStreamSource\(new MediaStream\(\[track\]\)\)/);
+  assert.match(js, /source\.connect\(gain\);gain\.connect\(voiceOutputGain\)/);
+  assert.match(js, /voiceOutputGain\.gain\.setTargetAtTime\(voiceMuted\?0:1/);
+  assert.match(js, /voiceRemoteNodes\.set\(String\(track\.id\)/);
+});
+test("closing a player disconnects only that player's mixed audio track", () => {
+  assert.match(js, /function voiceRemoveRemoteTrack\(trackId\)/);
+  assert.match(js, /for\(const track of peer\.remoteTracks\|\|\[\]\)voiceRemoveRemoteTrack\(track\.id\)/);
+  assert.match(js, /track\.onended=\(\)=>voiceRemoveRemoteTrack\(track\.id\)/);
 });
 
-test("closing a player removes only that player's remote tracks from the shared mix", () => {
-  assert.match(js, /for\(const track of peer\.remoteTracks\|\|\[\]\)try\{voiceRemoteStream\?\.removeTrack\(track\)\}/);
-  assert.match(js, /track\.onended=\(\)=>\{try\{voiceRemoteStream\?\.removeTrack\(track\)\}/);
-});
-
-test("shared audio output preserves WebRTC signaling and microphone attachment", () => {
+test("bidirectional voice preserves WebRTC sendrecv signaling and microphone attachment", () => {
   assert.match(js, /pc\.onicecandidate=e=>\{if\(e\.candidate\)voiceSend\(id,"candidate"/);
   assert.match(js, /pc\.onconnectionstatechange=/);
   assert.match(js, /pc\.oniceconnectionstatechange=/);
@@ -82,4 +84,9 @@ test("voice state resets before entering another Domino room", () => {
 test("TURN setup failure remains visible after the game redraws", () => {
   assert.ok(js.includes("voiceIceError=\"\""));
   assert.ok(js.includes("if(voiceIceError)voiceStatus(voiceIceError)"));
+});
+
+test("portrait domino table includes player score meters", () => {
+  assert.match(js, /dom-player-score/);
+  assert.match(js, /dom-score-track/);
 });
