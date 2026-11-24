@@ -895,3 +895,138 @@ body.domino-immersive #dominoPanel .dom-game.dom-playing .dom-win{
   padding:2px 5px!important;font-size:9px!important;
  }
 }
+
+
+/* Premium spiral domino board and two-colour endpoint selection. */
+#dominoPanel .dom-game.dom-playing .dom-board{
+ display:grid!important;
+ grid-template-columns:repeat(8,minmax(0,1fr))!important;
+ grid-template-rows:repeat(4,minmax(0,1fr))!important;
+ grid-auto-flow:initial!important;
+ position:absolute!important;left:13%!important;right:13%!important;width:74%!important;
+ top:25%!important;height:45%!important;min-height:0!important;max-height:none!important;
+ box-sizing:border-box!important;overflow:hidden!important;
+ gap:clamp(2px,.45vw,6px)!important;padding:clamp(5px,.8vw,10px)!important;
+ align-items:center!important;justify-items:center!important;
+ border:8px solid #76502e!important;border-radius:22px!important;
+ background:
+  radial-gradient(ellipse at 50% 45%,#16866a 0%,#0b654f 60%,#06483d 100%)!important;
+ box-shadow:inset 0 0 0 2px #e1c27f,inset 0 0 42px #00382d,0 12px 28px #001c18aa!important;
+}
+#dominoPanel .dom-game.dom-playing .dom-spiral-slot{
+ position:relative!important;z-index:2!important;display:flex!important;
+ align-items:center!important;justify-content:center!important;
+ width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
+}
+#dominoPanel .dom-game.dom-playing .dom-spiral-slot .dom-tile{
+ width:clamp(32px,4vw,50px)!important;min-width:0!important;
+ height:clamp(22px,2.8vw,30px)!important;padding:2px!important;
+ border-radius:6px!important;box-shadow:0 3px 6px #001d18aa,inset 0 1px #fff!important;
+ transition:transform .18s ease,box-shadow .18s ease!important;
+}
+#dominoPanel .dom-game.dom-playing .dom-spiral-slot.is-vertical .dom-tile{transform:rotate(90deg)!important}
+#dominoPanel .dom-game.dom-playing .dom-spiral-slot .dom-half{width:50%!important;height:100%!important}
+#dominoPanel .dom-game.dom-playing .dom-spiral-slot .dom-half i{width:clamp(3px,.45vw,5px)!important;height:clamp(3px,.45vw,5px)!important}
+#dominoPanel .dom-endpoint-marker{
+ z-index:8!important;align-self:center!important;justify-self:center!important;
+ width:clamp(27px,3.5vw,39px)!important;height:clamp(27px,3.5vw,39px)!important;
+ min-height:0!important;padding:0!important;border-radius:50%!important;
+ font-size:clamp(15px,2vw,20px)!important;font-weight:900!important;
+ display:grid!important;place-items:center!important;
+ border:3px solid #fff!important;box-shadow:0 0 0 4px #ffffff55,0 5px 12px #001c18bb!important;
+ animation:none!important;
+}
+#dominoPanel .dom-game.dom-playing .dom-board .dom-endpoint-left{background:linear-gradient(145deg,#38a5ff,#0759d8)!important;color:white!important}
+#dominoPanel .dom-game.dom-playing .dom-board .dom-endpoint-right{background:linear-gradient(145deg,#ffe18a,#c58a19)!important;color:#3c2907!important}
+#dominoPanel .dom-game.dom-playing .dom-spiral-slot.is-left-end .dom-tile{outline:3px solid #38a5ff;outline-offset:2px;box-shadow:0 0 0 5px #38a5ff33}
+#dominoPanel .dom-game.dom-playing .dom-spiral-slot.is-right-end .dom-tile{outline:3px solid #f4c35e;outline-offset:2px;box-shadow:0 0 0 5px #f4c35e33}
+#dominoPanel .dom-game.dom-playing .dom-seat[data-position="top"]{top:6%!important;max-height:56px!important;overflow:hidden!important}
+#dominoPanel .dom-game.dom-playing .dom-seat[data-position="top"] .dom-avatar{width:28px!important;height:28px!important}
+#dominoPanel .dom-game.dom-playing .dom-seat[data-position="bottom"]{bottom:13%!important;max-height:56px!important;overflow:hidden!important}
+#dominoPanel .dom-game.dom-playing .dom-seat[data-position="bottom"] .dom-avatar{width:28px!important;height:28px!important}
+#dominoPanel .dom-game.dom-playing .dom-hand{height:12%!important;min-height:0!important;bottom:1%!important}
+#dominoPanel .dom-game.dom-playing .dom-seat[data-position="left"],
+#dominoPanel .dom-game.dom-playing .dom-seat[data-position="right"]{min-width:72px!important;max-width:10vw!important}
+#dominoPanel .dom-side-choice{
+ position:absolute!important;z-index:12!important;left:50%!important;top:20%!important;bottom:auto!important;
+ transform:translateX(-50%)!important;display:flex!important;align-items:center!important;
+ justify-content:center!important;flex-wrap:wrap!important;gap:8px!important;
+ max-width:90vw!important;padding:9px 13px!important;border:1px solid #e2c47e!important;
+ border-radius:14px!important;background:#073f35f5!important;
+ box-shadow:0 8px 24px #001c18aa!important;color:#fff2ce!important;
+}
+#dominoPanel .dom-side-choice b{width:100%;text-align:center;font-size:13px!important}
+#dominoPanel .dom-side-choice [data-cancel-side]{background:#60432b!important;color:#fff!important}
+@keyframes dominoEndpointPulse{from{transform:scale(.94);box-shadow:0 0 0 3px #ffffff44,0 4px 10px #001c18aa}to{transform:scale(1.08);box-shadow:0 0 0 7px #ffffff33,0 6px 14px #001c18aa}}
+@media(max-width:760px){
+ #dominoPanel .dom-game.dom-playing .dom-board{left:13%!important;right:13%!important;width:74%!important;top:25%!important;height:45%!important;border-width:5px!important;gap:2px!important;padding:4px!important}
+ #dominoPanel .dom-game.dom-playing .dom-spiral-slot .dom-tile{width:clamp(32px,4vw,44px)!important;height:clamp(20px,2.8vw,27px)!important}
+ #dominoPanel .dom-side-choice{top:20%!important;bottom:auto!important;padding:5px 8px!important}
+}
+@media(prefers-reduced-motion:reduce){#dominoPanel .dom-endpoint-marker{animation:none!important}}
+
+/* Integrated full-viewport domino surface: grid geometry matches the 8x4
+   spiral generated by dominoSpiralCells (28 slots), on both orientations. */
+@media (orientation:landscape) {
+ #dominoPanel .dom-game.dom-playing{
+  position:fixed!important;inset:0!important;z-index:10050!important;
+  width:100vw!important;height:100vh!important;height:100dvh!important;
+  max-width:none!important;max-height:none!important;min-width:0!important;min-height:0!important;
+  box-sizing:border-box!important;margin:0!important;padding:10px!important;overflow:hidden!important;
+  border:10px solid #68452b!important;border-radius:0!important;
+  background:radial-gradient(ellipse at 50% 48%,#16866b 0%,#0b654f 58%,#06483d 100%)!important;
+  box-shadow:inset 0 0 0 3px #d4b477,inset 0 0 90px #00372c!important;
+ }
+ #dominoPanel .dom-game.dom-playing .dom-board{
+  position:absolute!important;left:2%!important;right:2%!important;width:96%!important;
+  top:15%!important;bottom:18%!important;height:auto!important;min-height:0!important;max-height:none!important;
+  display:grid!important;grid-template-columns:repeat(8,minmax(0,1fr))!important;
+  grid-template-rows:repeat(4,minmax(0,1fr))!important;
+  align-items:center!important;justify-items:center!important;align-content:stretch!important;
+  overflow:hidden!important;gap:clamp(3px,.55vw,10px)!important;padding:clamp(10px,1.5vw,24px)!important;
+  border:8px solid #68452b!important;border-radius:26px!important;
+  background:radial-gradient(ellipse at center,#198565 0%,#0b654f 65%,#06483d 100%)!important;
+  box-shadow:inset 0 0 0 3px #d4b477,inset 0 0 55px #00372c,0 12px 30px #002d2866!important;
+ }
+ #dominoPanel .dom-game.dom-playing .dom-board .dom-spiral-slot{
+  width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+ }
+ #dominoPanel .dom-game.dom-playing .dom-board .dom-spiral-slot .dom-tile{
+  width:clamp(42px,7vw,104px)!important;min-width:0!important;height:clamp(26px,5vh,54px)!important;
+  padding:2px!important;box-sizing:border-box!important;
+ }
+ #dominoPanel .dom-game.dom-playing .dom-board .dom-spiral-slot.is-vertical .dom-tile{transform:rotate(90deg)!important}
+ #dominoPanel .dom-game.dom-playing .dom-board .dom-spiral-slot .dom-half{width:50%!important;height:100%!important}
+ #dominoPanel .dom-game.dom-playing .dom-hand{
+  left:15%!important;right:2%!important;width:83%!important;max-width:83%!important;
+  bottom:1%!important;height:15%!important;max-height:15%!important;
+  display:flex!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:flex-start!important;
+  overflow-x:auto!important;overflow-y:hidden!important;padding:8px 14px!important;
+  gap:clamp(6px,.8vw,12px)!important;background:#073f35ed!important;
+  border:2px solid #c09a5c!important;border-radius:16px!important;
+ }
+ #dominoPanel .dom-game.dom-playing .dom-hand .dom-tile{
+  flex:0 0 auto!important;width:clamp(48px,5vw,70px)!important;
+  min-width:clamp(48px,5vw,70px)!important;height:min(13vh,112px)!important;
+ }
+ #dominoPanel .dom-game.dom-playing .dom-seat{z-index:4!important}
+ #dominoPanel .dom-game.dom-playing .dom-seat[data-position="left"]{left:1%!important;top:12%!important}
+ #dominoPanel .dom-game.dom-playing .dom-seat[data-position="right"]{right:1%!important;top:12%!important}
+ #dominoPanel .dom-game.dom-playing .dom-seat[data-position="top"]{top:2%!important}
+ #dominoPanel .dom-game.dom-playing .dom-seat[data-position="bottom"]{bottom:1%!important;left:1%!important}
+}
+@media (max-width:760px) and (orientation:portrait) {
+ body.domino-immersive #dominoPanel .dom-game.dom-playing .dom-board{
+  grid-template-columns:repeat(8,minmax(0,1fr))!important;
+  grid-template-rows:repeat(4,minmax(0,1fr))!important;
+  overflow:hidden!important;
+ }
+ body.domino-immersive #dominoPanel .dom-game.dom-playing .dom-board .dom-spiral-slot{
+  min-width:0!important;min-height:0!important;width:100%!important;height:100%!important;
+ }
+ body.domino-immersive #dominoPanel .dom-game.dom-playing .dom-board .dom-spiral-slot .dom-tile{
+  width:clamp(24px,5.5vw,42px)!important;min-width:0!important;height:clamp(18px,3.2vh,26px)!important;
+ }
+ body.domino-immersive #dominoPanel .dom-game.dom-playing .dom-board .dom-spiral-slot.is-vertical .dom-tile{transform:rotate(90deg)!important}
+}
