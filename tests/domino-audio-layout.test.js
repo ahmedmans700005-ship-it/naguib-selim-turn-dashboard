@@ -68,13 +68,13 @@ test("bidirectional voice preserves WebRTC sendrecv signaling and microphone att
   assert.match(js, /if\(voiceMicStream\)\{const track=voiceMicStream\.getAudioTracks\(\)\[0\];if\(track\)transceiver\.sender\.replaceTrack\(track\)/);
 });
 
-test("voice refuses STUN-only fallback when TURN credentials fail", () => {
+test("voice accepts free STUN direct mode and uses TURN only as an optional relay", () => {
   assert.ok(js.includes("voiceIceServers=[],voiceIceReady=false,voiceIceLoading=false,voiceIceFailed=false"));
-  assert.ok(js.includes("const hasTurn=Array.isArray(data.iceServers)&&data.iceServers.some"));
-  assert.ok(js.includes("voiceIceReady=false;voiceIceFailed=true"));
+  assert.ok(js.includes("const hasStun=Array.isArray(data.iceServers)&&data.iceServers.some"));
+  assert.ok(js.includes("voiceIceRelayAvailable=data.relayAvailable===true"));
+  assert.ok(js.includes("اتصال صوت مباشر مجاني جاهز"));
   assert.ok(js.includes("async function voiceRetryIce()"));
   assert.ok(js.includes("data-voice-retry"));
-  assert.equal(js.includes("سيُجرّب الاتصال المباشر عبر STUN"), false);
 });
 
 test("voice state resets before entering another Domino room", () => {

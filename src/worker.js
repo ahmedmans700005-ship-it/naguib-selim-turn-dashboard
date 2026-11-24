@@ -1,5 +1,5 @@
 import { handleChatApi } from "./chat.js";
-import { requestTurnixIce } from "./turnix.js";
+import { getDominoIceServers } from "./ice.js";
 import { generateVapidKeys } from "@mmmike/web-push/vapid";
 import { sendPushNotification, isPushServiceEndpoint } from "@mmmike/web-push/send";
 const DEFAULT_EMPLOYEES = ["عبدالرحمن", "أحمد", "عبدالله", "محمد"];
@@ -701,11 +701,9 @@ async function handleDominoApi(request,env,session,path){
   const game=JSON.parse(room.state_json);
   if(!game.players.some(p=>String(p.id)===actorId))return json({error:"الصوت متاح للاعبي الغرفة فقط."},403);
   if(!["waiting","playing"].includes(room.status))return json({error:"الغرفة غير نشطة."},409);
-  const result=await requestTurnixIce({
-   token:env.TURNIX_API_TOKEN,
-   clientIp:request.headers.get("CF-Connecting-IP"),
-   room:code,
-   actorId
+  const result=await getDominoIceServers({
+   username:env.METERED_TURN_USERNAME,
+   credential:env.METERED_TURN_CREDENTIAL
   });
   return json(result.body,result.status,{"cache-control":"no-store"});
  }

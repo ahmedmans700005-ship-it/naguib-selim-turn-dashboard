@@ -1,6 +1,6 @@
-# Copy to .dev.vars locally; never commit the real file.
 ADMIN_PASSWORD=replace-with-a-long-unique-password
 SESSION_SECRET=replace-with-at-least-32-random-bytes
 
-# Turnix server-side API token for temporary WebRTC TURN credentials; never expose to clients.
-TURNIX_API_TOKEN=
+# Metered TURN credentials; keep real values in Worker secrets.
+METERED_TURN_USERNAME=
+METERED_TURN_CREDENTIAL=
