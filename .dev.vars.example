@@ -2,5 +2,6 @@
 ADMIN_PASSWORD=replace-with-a-long-unique-password
 SESSION_SECRET=replace-with-at-least-32-random-bytes
 
-# Turnix server-side API token for temporary WebRTC TURN credentials; never expose to clients.
-TURNIX_API_TOKEN=
+# Optional Metered Open Relay credentials for TURN fallback; keep real values in Worker secrets.
+METERED_APP_NAME=
+METERED_TURN_API_KEY=
