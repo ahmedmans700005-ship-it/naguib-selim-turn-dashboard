@@ -702,8 +702,8 @@ async function handleDominoApi(request,env,session,path){
   if(!game.players.some(p=>String(p.id)===actorId))return json({error:"الصوت متاح للاعبي الغرفة فقط."},403);
   if(!["waiting","playing"].includes(room.status))return json({error:"الغرفة غير نشطة."},409);
   const result=await getDominoIceServers({
-   appName:env.METERED_APP_NAME,
-   apiKey:env.METERED_TURN_API_KEY
+   username:env.METERED_TURN_USERNAME,
+   credential:env.METERED_TURN_CREDENTIAL
   });
   return json(result.body,result.status,{"cache-control":"no-store"});
  }
