@@ -881,3 +881,17 @@ body.domino-immersive #dominoPanel .dom-game.dom-playing .dom-win{
   min-width:40px!important;max-width:6vw!important;padding:3px!important;
  }
 }
+
+
+/* Keep the compact voice/minimize controls clear of the playable hand in landscape. */
+@media(orientation:landscape){
+ body.domino-immersive #dominoPanel .dom-game.dom-playing .dom-actions{
+  top:1%!important;right:1%!important;left:auto!important;bottom:auto!important;
+  flex-direction:row!important;flex-wrap:wrap!important;justify-content:flex-end!important;
+  max-width:58vw!important;gap:3px!important;
+ }
+ body.domino-immersive #dominoPanel .dom-game.dom-playing .dom-actions button{
+  width:auto!important;min-width:38px!important;min-height:25px!important;
+  padding:2px 5px!important;font-size:9px!important;
+ }
+}
