@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: playwright-smoke-${{ github.ref }}
+  group: domino-reference-visual-audio-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
