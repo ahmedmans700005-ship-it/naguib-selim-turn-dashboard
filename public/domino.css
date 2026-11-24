@@ -747,7 +747,7 @@ body.domino-immersive #dominoPanel .dom-game.dom-playing:before{
 body.domino-immersive #dominoPanel .dom-game.dom-playing .dom-board{
  position:absolute!important;z-index:1!important;inset:20% 11.5% 20%!important;width:auto!important;height:auto!important;
  min-height:0!important;max-height:none!important;box-sizing:border-box!important;display:grid!important;
- grid-template-columns:repeat(4,minmax(0,1fr))!important;grid-template-rows:repeat(12,minmax(0,1fr))!important;
+ grid-template-columns:repeat(8,minmax(0,1fr))!important;grid-template-rows:repeat(12,minmax(0,1fr))!important;
  align-items:center!important;justify-items:center!important;align-content:stretch!important;overflow:hidden!important;gap:2px!important;padding:10px!important;
  border:clamp(10px,2.3vw,21px) solid #805333!important;border-radius:28px!important;
  background:radial-gradient(ellipse at 50% 42%,#259b6c 0%,#16815a 52%,#086344 100%)!important;
@@ -854,8 +854,8 @@ body.domino-immersive #dominoPanel .dom-game.dom-playing .dom-win{
  body.domino-immersive #dominoPanel .dom-game.dom-playing .dom-seat[data-position="top"] .dom-stone-count,
  body.domino-immersive #dominoPanel .dom-game.dom-playing .dom-seat[data-position="top"] .dom-player-score,
  body.domino-immersive #dominoPanel .dom-game.dom-playing .dom-seat[data-position="top"] .dom-score-track{display:none!important}
- body.domino-immersive #dominoPanel .dom-game.dom-playing .dom-board{inset:20% 11.5% 20%!important;grid-template-columns:repeat(12,minmax(0,1fr))!important;grid-template-rows:repeat(4,minmax(0,1fr))!important}
- body.domino-immersive #dominoPanel .dom-game.dom-playing .dom-board .dom-spiral-tile{width:clamp(40px,5.2vw,68px)!important;height:clamp(22px,6vh,34px)!important}
+ body.domino-immersive #dominoPanel .dom-game.dom-playing .dom-board{inset:20% 11.5% 20%!important;grid-template-columns:repeat(16,minmax(0,1fr))!important;grid-template-rows:repeat(6,minmax(0,1fr))!important}
+ body.domino-immersive #dominoPanel .dom-game.dom-playing .dom-board .dom-spiral-tile{width:clamp(34px,4.5vw,44px)!important;height:clamp(22px,6vh,34px)!important}
  body.domino-immersive #dominoPanel .dom-game.dom-playing .dom-seats-4 .dom-seat[data-position="left"]{top:44%!important;left:1%!important}
  body.domino-immersive #dominoPanel .dom-game.dom-playing .dom-seats-4 .dom-seat[data-position="right"]{top:44%!important;right:1%!important}
  body.domino-immersive #dominoPanel .dom-game.dom-playing .dom-seat[data-position="bottom"]{bottom:1%!important;left:2%!important}
