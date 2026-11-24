@@ -21,9 +21,9 @@ Private Arabic RTL turn-management application for Naguib Selim.
 
 The current code change requires migration `0002_turn_workflows.sql` to be applied before the updated Worker is used. Verify the migration and deployment logs in Cloudflare before testing. Never commit secrets.
 
-## Domino voice TURN (Turnix)
-- Configure `TURNIX_API_TOKEN` as a **Worker secret** (Cloudflare: Workers & Pages → naguib-selim-turn-dashboard → Settings → Variables and Secrets → Add → Secret). Never put the token in browser code, a public variable, or a committed `.dev.vars` / `.env` file.
-- For local development, copy `.dev.vars.example` to `.dev.vars` and set the token there. `.dev.vars` and `.env*` are git-ignored; the example file contains an empty value only.
-- The signed-in room-member endpoint `GET /api/domino/rooms/:code/ice` requests short-lived (1-hour) credentials server-side and forwards Cloudflare's trusted `CF-Connecting-IP` to Turnix for region selection.
-- The browser keeps credentials in memory only and refreshes them when fewer than 60 seconds remain, including before an ICE restart.
-- If Turnix returns HTTP 429, the app reports the TURN usage limit. No TURN credentials or API token are written to application logs.
+## Domino voice connectivity
+- Voice works without a paid provider using Cloudflare STUN (`stun.cloudflare.com`) and Google STUN as a second direct-connection option.
+- Direct STUN connections are free, but some restrictive or symmetric-NAT networks require a TURN relay; those networks may not connect in direct-only mode.
+- Optional relay support uses Metered Open Relay. Its published free tier includes 20 GB of TURN relay traffic per month; no Turnix account or paid subscription is required. See the provider documentation before enabling it.
+- To enable the optional relay, set `METERED_APP_NAME` and `METERED_TURN_API_KEY` as Worker secrets. The server fetches ICE credentials; keys are never sent to the browser or written to logs.
+- If the optional relay is not configured or unavailable, the endpoint falls back to direct STUN rather than disabling voice completely.
