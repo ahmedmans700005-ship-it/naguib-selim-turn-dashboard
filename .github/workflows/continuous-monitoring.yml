@@ -34,7 +34,7 @@ jobs:
       - name: Check production homepage
         run: |
           curl --fail --silent --show-error --retry 3 --retry-delay 5 --retry-all-errors \
-            --output /dev/null --write-out "HTTP %{http_code}\\n" \
+            --output /dev/null --write-out "HTTP %{http_code}\n" \
             https://naguib-selim-turn-dashboard.ahmed-mans-700005.workers.dev/
 
   target-health:
