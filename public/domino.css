@@ -945,3 +945,5 @@ body.domino-immersive #dominoPanel .dom-game.dom-playing .dom-board{
   height:clamp(18px,2.8vh,30px)!important;max-width:100%!important;padding:1px!important;
  }
 }
+
+/* Keep the geometry override last: design-system.css is loaded after domino.css. */
