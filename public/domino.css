@@ -847,6 +847,8 @@ body.domino-immersive #dominoPanel .dom-game.dom-playing .dom-win{
  border:2px solid #f2d48a!important;border-radius:20px!important;background:linear-gradient(145deg,#f8e4a5,#d1ae62)!important;color:#493315!important;
 }
 @media(orientation:landscape){
+ body.domino-immersive #dominoPanel .dom-game.dom-playing .dom-gamehead{display:none!important}
+ body.domino-immersive #dominoPanel .dom-game.dom-playing .dom-seat[data-position="top"]{top:0!important}
  body.domino-immersive #dominoPanel .dom-game.dom-playing .dom-board{inset:20% 11.5% 20%!important;grid-template-columns:repeat(12,minmax(0,1fr))!important;grid-template-rows:repeat(4,minmax(0,1fr))!important}
  body.domino-immersive #dominoPanel .dom-game.dom-playing .dom-board .dom-spiral-tile{width:clamp(40px,5.2vw,68px)!important;height:clamp(22px,6vh,34px)!important}
  body.domino-immersive #dominoPanel .dom-game.dom-playing .dom-seats-4 .dom-seat[data-position="left"]{top:44%!important;left:1%!important}
