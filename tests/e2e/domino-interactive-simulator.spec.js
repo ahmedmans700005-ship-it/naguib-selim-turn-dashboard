@@ -74,7 +74,7 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
     };
     else if (path === '/api/domino/rooms' && method === 'POST') result = { code: 'SIM123' };
     else if (path === '/api/domino/rooms/SIM123' && method === 'GET') result = { state: game, version: 1 };
-    else if (path === '/api/domino/rooms/SIM123/ice' && method === 'GET') result = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: ['turn:simulator.turnix.test:3478?transport=udp'], username: 'sim-user', credential: 'sim-password' }] };
+    else if (path === '/api/domino/rooms/SIM123/ice' && method === 'GET') result = { iceServers: [{ urls: ['stun:stun.cloudflare.com:3478'] }, { urls: ['stun:stun.l.google.com:19302'] }], relayAvailable: false, mode: 'direct', expiresAt: null };
     else if (path === '/api/domino/rooms/SIM123/voice' && method === 'GET') result = { signals: [] };
     else if (path === '/api/domino/rooms/SIM123/voice' && method === 'POST') {
       voiceSignals.push(body);
@@ -167,6 +167,7 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
   console.log('DOMINO MOBILE SIMULATOR ' + JSON.stringify(tableLayout));
   await expect(page.locator('[data-voice-mic]')).toBeVisible();
   await expect(page.locator('[data-voice-mute]')).toBeVisible();
+  await expect(page.locator('[data-voice-status]')).toContainText('اتصال صوت مباشر مجاني جاهز');
 
   // The fake peer connection and fake microphone keep this test fully simulated.
   console.log('SIM DEBUG ' + JSON.stringify({ apiCalls, voiceSignals, peerCreated: await page.evaluate(() => window.__simulatedPeerCreated || 0), offerCreated: await page.evaluate(() => window.__simulatedOfferCreated || 0), browserErrors }));
