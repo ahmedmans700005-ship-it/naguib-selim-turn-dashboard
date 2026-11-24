@@ -30,13 +30,13 @@ test("long domino chains remain horizontally scrollable on mobile", () => {
 
 
 test("domino board wraps around portrait and landscape tables", () => {
-  assert.ok(js.includes("const portrait=window.innerHeight>=window.innerWidth,rows=portrait?12:4,cols=portrait?4:12"));
+  assert.ok(js.includes("const portrait=window.innerHeight>=window.innerWidth,rows=portrait?12:6,cols=portrait?8:16"));
   assert.ok(js.includes("data-spiral-index="));
   assert.ok(js.includes("spiralBoardTiles(game.board)"));
-  assert.ok(css.includes("grid-template-columns:repeat(4,minmax(0,1fr))!important"));
+  assert.ok(css.includes("grid-template-columns:repeat(8,minmax(0,1fr))!important"));
   assert.ok(css.includes("grid-template-rows:repeat(12,minmax(0,1fr))!important"));
-  assert.ok(css.includes("grid-template-columns:repeat(12,minmax(0,1fr))!important"));
-  assert.ok(css.includes("grid-template-rows:repeat(4,minmax(0,1fr))!important"));
+  assert.ok(css.includes("grid-template-columns:repeat(16,minmax(0,1fr))!important"));
+  assert.ok(css.includes("grid-template-rows:repeat(6,minmax(0,1fr))!important"));
 });
 
 test("portrait phones keep a native full-height table without rotating the app canvas", () => {
