@@ -42,6 +42,10 @@ if(game.status==="playing"){out+='<div class="dom-actions"><button data-audio-to
 if(game.status==="finished")out+='<div class="dom-win">🏆 الفائز: '+esc(Array.isArray(game.winner)?game.winner.join(" + "):game.winner)+'<p>تم احتساب نقطة للفائز في ترتيب الشهر.</p><button data-new class="dom-primary">إغلاق المباراة</button></div>';
 if(game.status==="abandoned")out+='<div class="dom-win">تم إنهاء المباراة بواسطة '+esc(game.endedBy||"المضيف")+'<p>لم يتم احتساب نقاط لهذه المباراة.</p><button data-new class="dom-primary">إغلاق</button></div>';
 if(game.lastHand)out+='<small>آخر جولة: '+esc((game.lastHand.winners||[]).join("، ")||"تعادل")+'</small>';box.innerHTML=out;syncDominoAudio(game);voiceSync(game);updateTurnCountdown()}
+let lastDominoOrientation=window.innerHeight>=window.innerWidth?"portrait":"landscape";
+function refreshDominoLayout(){const next=window.innerHeight>=window.innerWidth?"portrait":"landscape";if(next!==lastDominoOrientation){lastDominoOrientation=next;if(game?.status==="playing"&&!minimized)draw()}}
+window.addEventListener("resize",refreshDominoLayout,{passive:true});
+window.addEventListener("orientationchange",refreshDominoLayout,{passive:true});
 async function open(c,join){const d=join?await api("/api/domino/rooms/"+c+"/join",{}):await api("/api/domino/rooms/"+c);code=c;minimized=false;game=d.state;ver=d.version||0;try{localStorage.setItem("dominoActiveRoom",c)}catch{}draw();$("domGame").scrollIntoView({behavior:"smooth",block:"start"})}
 async function restoreRoom(){let saved="";try{saved=localStorage.getItem("dominoActiveRoom")||""}catch{}if(!saved)return;try{await open(saved,true)}catch{try{localStorage.removeItem("dominoActiveRoom")}catch{}}}
 
