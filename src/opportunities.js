@@ -69,13 +69,14 @@ async function rowsFor(db,session,archive=false){
  return (await db.prepare(sql).bind(...binds).all()).results||[];
 }
 export async function handleOpportunityApi(request,env,session,path){
- const db=env.DB;await ensureOpportunityTables(db);
+ const db=env.DB;
  const admin=session?.role==="admin",employee=session?.role==="employee",target=session?.role==="target";
  if(!session)return json({error:"سجل الدخول أولًا"},401);
+ await ensureOpportunityTables(db);
  if(request.method==="GET"&&path==="/api/opportunities"){
   if(admin){
    const rows=(await db.prepare("SELECT o.*,CASE WHEN o.assigned_role='target' THEN 'طارق' ELSE e.name END AS assigned_name FROM opportunities o LEFT JOIN employees e ON e.id=o.assigned_employee_id ORDER BY CASE o.status WHEN 'pending' THEN 0 WHEN 'assigned' THEN 1 ELSE 2 END,o.created_at DESC,o.id DESC").all()).results||[];
-   const events=(await db.prepare("SELECT * FROM opportunity_events ORDER BY id DESC LIMIT 500").all()).results||[];
+   const events=(await db.prepare("SELECT v.*,CASE WHEN v.from_role='target' THEN 'طارق' ELSE f.name END AS from_name,CASE WHEN v.to_role='target' THEN 'طارق' ELSE t.name END AS to_name FROM opportunity_events v LEFT JOIN employees f ON f.id=v.from_employee_id LEFT JOIN employees t ON t.id=v.to_employee_id ORDER BY v.id DESC LIMIT 500").all()).results||[];
    return json({rows,events,counts:{pending:rows.filter(x=>x.status==="pending").length,assigned:rows.filter(x=>x.status==="assigned").length,contacted:rows.filter(x=>x.status==="contacted").length}});
   }
   if(!employee&&!target)return json({error:"غير مصرح"},403);
