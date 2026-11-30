@@ -1,7 +1,9 @@
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
 const clean=(v,n=1000)=>String(v??"").trim().slice(0,n);
 const norm=s=>String(s||"").replace(/[أإآ]/g,"ا").replace(/[ىي]/g,"ي").replace(/[\u064B-\u065F\u0670ـ]/g,"").replace(/\s+/g,"").toLowerCase();
+let opportunityTablesReady=false;
 async function ensureOpportunityTables(db){
+ if(opportunityTablesReady)return;
  await db.prepare("CREATE TABLE IF NOT EXISTS opportunities (id INTEGER PRIMARY KEY AUTOINCREMENT, platform TEXT NOT NULL, source_url TEXT NOT NULL, source_key TEXT NOT NULL UNIQUE, title TEXT NOT NULL, details TEXT NOT NULL DEFAULT '', category TEXT NOT NULL CHECK(category IN ('b2c','b2b')), location TEXT NOT NULL DEFAULT '', published_at TEXT NOT NULL DEFAULT '', evidence TEXT NOT NULL DEFAULT '', confidence TEXT NOT NULL DEFAULT 'review', status TEXT NOT NULL DEFAULT 'pending', assigned_role TEXT, assigned_employee_id INTEGER, assigned_at TEXT, contacted_at TEXT, contact_note TEXT NOT NULL DEFAULT '', contacted_by_role TEXT, contacted_by_employee_id INTEGER, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
  await db.prepare("CREATE INDEX IF NOT EXISTS idx_opportunities_queue ON opportunities(status,category,created_at,id)").run();
  await db.prepare("CREATE INDEX IF NOT EXISTS idx_opportunities_owner ON opportunities(assigned_role,assigned_employee_id,status)").run();
@@ -9,6 +11,7 @@ async function ensureOpportunityTables(db){
  await db.prepare("CREATE INDEX IF NOT EXISTS idx_opportunity_events_id ON opportunity_events(opportunity_id,id)").run();
  await db.prepare("CREATE TABLE IF NOT EXISTS opportunity_settings (category TEXT PRIMARY KEY, cursor_index INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
  await db.prepare("INSERT OR IGNORE INTO opportunity_settings(category,cursor_index) VALUES('b2c',0),('b2b',0)").run();
+ opportunityTablesReady=true;
 }
 async function actorName(db,session){if(session?.role==="target")return "طارق";if(session?.role==="admin")return "الأدمن";if(session?.role==="employee"){const row=await db.prepare("SELECT name FROM employees WHERE id=?").bind(session.employeeId).first();return row?.name||"موظف";}return "النظام";}
 async function roster(db,category){
