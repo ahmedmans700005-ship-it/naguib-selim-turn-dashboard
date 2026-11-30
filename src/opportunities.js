@@ -10,7 +10,7 @@ async function ensureOpportunityTables(db){
  await db.prepare("CREATE TABLE IF NOT EXISTS opportunity_settings (category TEXT PRIMARY KEY, cursor_index INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
  await db.prepare("INSERT OR IGNORE INTO opportunity_settings(category,cursor_index) VALUES('b2c',0),('b2b',0)").run();
 }
-function actorName(session){return session?.role==="target"?"طارق":session?.role==="admin"?"الأدمن":String(session?.name||"");}
+async function actorName(db,session){if(session?.role==="target")return "طارق";if(session?.role==="admin")return "الأدمن";if(session?.role==="employee"){const row=await db.prepare("SELECT name FROM employees WHERE id=?").bind(session.employeeId).first();return row?.name||"موظف";}return "النظام";}
 async function roster(db,category){
  const rows=(await db.prepare("SELECT id,name,sort_order FROM employees WHERE active=1 AND frozen=0 ORDER BY sort_order,id").all()).results||[];
  const priority=["احمد","عبدالله","عبدالرحمن"];
@@ -21,7 +21,7 @@ async function roster(db,category){
 }
 async function event(db,opportunityId,session,type,note="",from=null,to=null){
  await db.prepare("INSERT INTO opportunity_events(opportunity_id,actor_role,actor_employee_id,actor_name,event_type,note,from_role,from_employee_id,to_role,to_employee_id) VALUES(?,?,?,?,?,?,?,?,?,?)")
- .bind(opportunityId,session?.role||"system",session?.role==="employee"?session.employeeId:null,actorName(session),type,clean(note,2000),from?.role||null,from?.employeeId??null,to?.role||null,to?.employeeId??null).run();
+  .bind(opportunityId,session?.role||"system",session?.role==="employee"?session.employeeId:null,await actorName(db,session),type,clean(note,2000),from?.role||null,from?.employeeId??null,to?.role||null,to?.employeeId??null).run();
 }
 async function assignQueued(db,session){
  let assigned=0;
