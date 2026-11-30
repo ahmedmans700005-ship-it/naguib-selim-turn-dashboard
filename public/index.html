@@ -457,8 +457,8 @@ const invoicePanel=document.createElement('section');invoicePanel.id='invoicePan
   const b=e.target.closest('[data-go]');if(!b)return;
   const go=b.dataset.go;
   side.querySelectorAll('.pro-nav').forEach(x=>x.classList.toggle('active',x===b));
-  const isInvoices=go==='invoices',isTargetOnly=go==='targetOnly',isLounge=go==='lounge',isEmployeeTargets=go==='employeeTargets';
-  const isDedicated=isInvoices||isTargetOnly||isLounge||isEmployeeTargets;
+  const isInvoices=go==='invoices',isTargetOnly=go==='targetOnly',isLounge=go==='lounge',isEmployeeTargets=go==='employeeTargets',isOpportunities=go==='opportunities';
+  const isDedicated=isInvoices||isTargetOnly||isLounge||isEmployeeTargets||isOpportunities;
   invoicePanel.classList.toggle('hidden',!isInvoices);
   targetOnlyPanel.classList.toggle('hidden',!isTargetOnly);
   loungePanel.classList.toggle('hidden',!isLounge);
