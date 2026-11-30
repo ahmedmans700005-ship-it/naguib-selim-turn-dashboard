@@ -101,7 +101,7 @@ export async function handleOpportunityApi(request,env,session,path){
   const input=await request.json().catch(()=>({}));
   const platform=clean(input.platform,50)||"Facebook",sourceUrl=clean(input.sourceUrl,1500),title=clean(input.title,300),category=input.category==="b2b"?"b2b":input.category==="b2c"?"b2c":"";
   if(!/^https:\/\//i.test(sourceUrl)||!title||!category)return json({error:"أدخل رابطًا عامًا صحيحًا والعنوان ونوع الفرصة"},400);
-  let canonical;try{const u=new URL(sourceUrl);u.hash="";for(const key of [...u.searchParams.keys()])if(/utm_|fbclid|ref|__cft__|__tn__/i.test(key))u.searchParams.delete(key);canonical=u.origin+u.pathname.replace(/\/$/,"")+(u.search?"?"+u.searchParams.toString():"");}catch{return json({error:"رابط المصدر غير صالح"},400);}
+  let canonical;try{const u=new URL(sourceUrl);u.hash="";for(const key of [...u.searchParams.keys()])if(/utm_|fbclid|ref|__cft__|__tn__|comment_id|reply_comment_id|mibextid|acontext|paipv/i.test(key))u.searchParams.delete(key);canonical=u.origin+u.pathname.replace(/\/$/,"")+(u.search?"?"+u.searchParams.toString():"");}catch{return json({error:"رابط المصدر غير صالح"},400);}
   const sourceKey=platform.toLowerCase()+"|"+canonical;
   const result=await db.prepare("INSERT OR IGNORE INTO opportunities(platform,source_url,source_key,title,details,category,location,published_at,evidence,confidence) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(platform,sourceUrl,sourceKey,title,clean(input.details,3000),category,clean(input.location,200),clean(input.publishedAt,80),clean(input.evidence,1500),clean(input.confidence,30)||"review").run();
   const row=await db.prepare("SELECT id FROM opportunities WHERE source_key=?").bind(sourceKey).first();
@@ -116,7 +116,7 @@ export async function handleOpportunityApi(request,env,session,path){
   for(const item of items){
    const platform=clean(item.platform,50)||"Facebook",sourceUrl=clean(item.sourceUrl,1500),title=clean(item.title,300),category=item.category==="b2b"?"b2b":item.category==="b2c"?"b2c":"";
    if(!/^https:\/\//i.test(sourceUrl)||!title||!category){invalid++;continue;}
-   let canonical;try{const u=new URL(sourceUrl);u.hash="";for(const key of [...u.searchParams.keys()])if(/utm_|fbclid|ref|__cft__|__tn__/i.test(key))u.searchParams.delete(key);canonical=u.origin+u.pathname.replace(/\/$/,"")+(u.search?"?"+u.searchParams.toString():"");}catch{invalid++;continue;}
+   let canonical;try{const u=new URL(sourceUrl);u.hash="";for(const key of [...u.searchParams.keys()])if(/utm_|fbclid|ref|__cft__|__tn__|comment_id|reply_comment_id|mibextid|acontext|paipv/i.test(key))u.searchParams.delete(key);canonical=u.origin+u.pathname.replace(/\/$/,"")+(u.search?"?"+u.searchParams.toString():"");}catch{invalid++;continue;}
    const sourceKey=platform.toLowerCase()+"|"+canonical;
    const result=await db.prepare("INSERT OR IGNORE INTO opportunities(platform,source_url,source_key,title,details,category,location,published_at,evidence,confidence) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(platform,sourceUrl,sourceKey,title,clean(item.details,3000),category,clean(item.location,200),clean(item.publishedAt,80),clean(item.evidence,1500),clean(item.confidence,30)||"review").run();
    if(Number(result.meta?.changes||0)===1){created++;const row=await db.prepare("SELECT id FROM opportunities WHERE source_key=?").bind(sourceKey).first();if(row)await event(db,row.id,session,"created","استيراد دفعي — محفوظة للأدمن دون توزيع");}else{duplicates++;await mergeDuplicateOpportunity(db,sourceKey,item,session);}
