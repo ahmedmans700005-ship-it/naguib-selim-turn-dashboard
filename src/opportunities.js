@@ -24,7 +24,7 @@ async function roster(db,category){
 }
 export async function mergeDuplicateOpportunity(db,sourceKey,item,session){
  const row=await db.prepare("SELECT id,details,evidence FROM opportunities WHERE source_key=?").bind(sourceKey).first();if(!row)return;
- const append=(existing,incoming,limit)=>{const parts=[String(existing||"").trim(),clean(incoming,limit)].filter(Boolean);return [...new Set(parts)].join("\n\n").slice(0,limit*2);};
+ const append=(existing,incoming,limit)=>{const parts=String(existing||"").split(/\n\n/).map(x=>x.trim()).filter(Boolean),next=clean(incoming,limit);if(next&&!parts.includes(next))parts.push(next);return parts.join("\n\n").slice(0,limit*2);};
  const details=append(row.details,item.details,3000),evidence=append(row.evidence,item.evidence,1500);
  if(details!==String(row.details||"")||evidence!==String(row.evidence||"")){
   await db.prepare("UPDATE opportunities SET details=?,evidence=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(details,evidence,row.id).run();
