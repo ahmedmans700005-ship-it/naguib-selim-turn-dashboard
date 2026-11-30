@@ -22,7 +22,7 @@ async function roster(db,category){
  if(category==="b2b")list.push({role:"target",employeeId:null,name:"طارق"});
  return list;
 }
-async function mergeDuplicateOpportunity(db,sourceKey,item,session){
+export async function mergeDuplicateOpportunity(db,sourceKey,item,session){
  const row=await db.prepare("SELECT id,details,evidence FROM opportunities WHERE source_key=?").bind(sourceKey).first();if(!row)return;
  const append=(existing,incoming,limit)=>{const parts=[String(existing||"").trim(),clean(incoming,limit)].filter(Boolean);return [...new Set(parts)].join("\n\n").slice(0,limit*2);};
  const details=append(row.details,item.details,3000),evidence=append(row.evidence,item.evidence,1500);
@@ -35,7 +35,7 @@ async function event(db,opportunityId,session,type,note="",from=null,to=null){
  await db.prepare("INSERT INTO opportunity_events(opportunity_id,actor_role,actor_employee_id,actor_name,event_type,note,from_role,from_employee_id,to_role,to_employee_id) VALUES(?,?,?,?,?,?,?,?,?,?)")
   .bind(opportunityId,session?.role||"system",session?.role==="employee"?session.employeeId:null,await actorName(db,session),type,clean(note,2000),from?.role||null,from?.employeeId??null,to?.role||null,to?.employeeId??null).run();
 }
-async function assignQueued(db,session){
+export async function assignQueued(db,session){
  let assigned=0;
  for(const category of ["b2c","b2b"]){
   const people=await roster(db,category);if(!people.length)continue;
@@ -57,7 +57,7 @@ async function nextPerson(db,category,currentRole,currentId){
  const current=people.findIndex(p=>p.role===currentRole&&Number(p.employeeId||0)===Number(currentId||0));
  return people[(current<0?0:current+1)%people.length];
 }
-export async function processOpportunityTimeouts(db){
+export export async function processOpportunityTimeouts(db){
  await ensureOpportunityTables(db);
  const expired=(await db.prepare("SELECT id,category,assigned_role,assigned_employee_id,assigned_at FROM opportunities WHERE status='assigned' AND assigned_at<=datetime('now','-2 hours') ORDER BY assigned_at,id LIMIT 100").all()).results||[];
  let moved=0;
