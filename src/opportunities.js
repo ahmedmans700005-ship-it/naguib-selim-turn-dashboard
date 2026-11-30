@@ -96,6 +96,21 @@ export async function handleOpportunityApi(request,env,session,path){
   if(Number(result.meta?.changes||0)===1)await event(db,row.id,session,"created","أضيفت إلى قائمة الأدمن دون توزيع");
   return json({ok:true,duplicate:Number(result.meta?.changes||0)!==1,id:row?.id});
  }
+ if(request.method==="POST"&&path==="/api/opportunities/bulk"){
+  if(!admin)return json({error:"الأدمن فقط يستورد الفرص"},403);
+  const input=await request.json().catch(()=>({})),items=Array.isArray(input.items)?input.items:[];
+  if(!items.length||items.length>100)return json({error:"أرسل من 1 إلى 100 فرصة في الدفعة الواحدة"},400);
+  let created=0,duplicates=0,invalid=0;
+  for(const item of items){
+   const platform=clean(item.platform,50)||"Facebook",sourceUrl=clean(item.sourceUrl,1500),title=clean(item.title,300),category=item.category==="b2b"?"b2b":item.category==="b2c"?"b2c":"";
+   if(!/^https:\/\//i.test(sourceUrl)||!title||!category){invalid++;continue;}
+   let canonical;try{const u=new URL(sourceUrl);u.hash="";for(const key of [...u.searchParams.keys()])if(/utm_|fbclid|ref|__cft__|__tn__/i.test(key))u.searchParams.delete(key);canonical=u.origin+u.pathname.replace(/\/$/,"")+(u.search?"?"+u.searchParams.toString():"");}catch{invalid++;continue;}
+   const sourceKey=platform.toLowerCase()+"|"+canonical;
+   const result=await db.prepare("INSERT OR IGNORE INTO opportunities(platform,source_url,source_key,title,details,category,location,published_at,evidence,confidence) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(platform,sourceUrl,sourceKey,title,clean(item.details,3000),category,clean(item.location,200),clean(item.publishedAt,80),clean(item.evidence,1500),clean(item.confidence,30)||"review").run();
+   if(Number(result.meta?.changes||0)===1){created++;const row=await db.prepare("SELECT id FROM opportunities WHERE source_key=?").bind(sourceKey).first();if(row)await event(db,row.id,session,"created","استيراد دفعي — محفوظة للأدمن دون توزيع");}else duplicates++;
+  }
+  return json({ok:true,created,duplicates,invalid});
+ }
  if(request.method==="POST"&&path==="/api/opportunities/distribute"){
   if(!admin)return json({error:"الأدمن فقط يبدأ التوزيع"},403);
   const count=await assignQueued(db,session);return json({ok:true,assigned:count});
