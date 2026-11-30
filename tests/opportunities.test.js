@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assignQueued, processOpportunityTimeouts, mergeDuplicateOpportunity } from "../src/opportunities.js";
+import { assignQueued, processOpportunityTimeouts, mergeDuplicateOpportunity, opportunitySourceKey } from "../src/opportunities.js";
 
 const staff = [
   ["أحمد", 1], ["عبدالله", 2], ["عبدالرحمن", 3], ["إبراهيم", 4], ["محمد", 5]
@@ -13,6 +13,7 @@ class FakeD1 {
     this.events = [];
     this.settings = { b2c: 0, b2b: 0 };
     this.now = "2026-11-30 16:00:00";
+    this.currentTurnEmployeeId = 4;
   }
   prepare(sql) {
     const db = this;
@@ -58,6 +59,7 @@ class FakeD1 {
         return { results: [] };
       },
       async first() {
+        if (sql.includes("FROM shifts s JOIN employees e") && sql.includes("resolved_at IS NULL")) return db.currentTurnEmployeeId == null ? null : { employee_id: db.currentTurnEmployeeId };
         if (sql.startsWith("SELECT cursor_index")) return { cursor_index: db.settings[args[0]] };
         if (sql.startsWith("SELECT id,details,evidence")) return db.opportunities.find(x => x.source_key === args[0]) || null;
         return null;
@@ -66,14 +68,31 @@ class FakeD1 {
   }
 }
 
-test("new opportunities rotate fairly; Tarek receives B2B only", async () => {
+test("B2C and B2B assignments start with the live turn holder and follow board order", async () => {
   const db = new FakeD1();
+  db.currentTurnEmployeeId = 4; // إبراهيم is currently on turn in the live board.
   for (let id = 1; id <= 6; id++) db.opportunities.push({ id, category: "b2c", status: "pending" });
   for (let id = 7; id <= 13; id++) db.opportunities.push({ id, category: "b2b", status: "pending" });
   const count = await assignQueued(db, { role: "admin" });
   assert.equal(count, 13);
-  assert.deepEqual(db.opportunities.filter(x => x.category === "b2c").map(x => x.assigned_employee_id), [1,2,3,4,5,1]);
-  assert.deepEqual(db.opportunities.filter(x => x.category === "b2b").map(x => x.assigned_role === "target" ? "طارق" : x.assigned_employee_id), [1,2,3,4,5,"طارق",1]);
+  assert.deepEqual(db.opportunities.filter(x => x.category === "b2c").map(x => x.assigned_employee_id), [4,5,1,2,3,4]);
+  assert.deepEqual(db.opportunities.filter(x => x.category === "b2b").map(x => x.assigned_role === "target" ? "طارق" : x.assigned_employee_id), [4,5,"طارق",1,2,3,4]);
+  assert.equal(db.opportunities.filter(x => x.category === "b2c" && x.assigned_role === "target").length, 0);
+  assert.equal(db.opportunities.filter(x => x.category === "b2b" && x.assigned_role === "target").length, 1);
+});
+
+test("distribution stops safely when the live board has no current turn holder", async () => {
+  const db = new FakeD1();
+  db.currentTurnEmployeeId = null;
+  db.opportunities.push({ id: 30, category: "b2c", status: "pending" });
+  assert.equal(await assignQueued(db, { role: "admin" }), 0);
+  assert.equal(db.opportunities[0].status, "pending");
+});
+
+test("the same explicitly identified lead and request deduplicates across platforms", () => {
+  const facebook = opportunitySourceKey({ identity: "ورشة النور", title: "مطلوب أقمشة ستائر", location: "المنصورة" }, "b2b", "https://facebook.com/post/1");
+  const instagram = opportunitySourceKey({ identity: "ورشة النور", title: "مطلوب أقمشة ستائر", location: "المنصورة" }, "b2b", "https://instagram.com/p/2");
+  assert.equal(facebook, instagram);
 });
 
 test("an expired opportunity moves from Ahmed to the next employee", async () => {
