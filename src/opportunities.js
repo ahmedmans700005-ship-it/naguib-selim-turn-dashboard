@@ -100,6 +100,7 @@ export async function handleOpportunityApi(request,env,session,path){
  }
  if(request.method==="POST"&&path==="/api/opportunities/respond"){
   if(!employee&&!target)return json({error:"غير مصرح"},403);
+  await processOpportunityTimeouts(db);
   const input=await request.json().catch(()=>({})),id=Number(input.id),note=clean(input.note,2000);
   if(!Number.isSafeInteger(id)||!note)return json({error:"اكتب ملاحظة التواصل أولًا"},400);
   const owner=await db.prepare("SELECT id,category,assigned_role,assigned_employee_id,status FROM opportunities WHERE id=?").bind(id).first();
