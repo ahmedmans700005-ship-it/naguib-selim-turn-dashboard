@@ -16,9 +16,8 @@ async function ensureOpportunityTables(db){
 async function actorName(db,session){if(session?.role==="target")return "طارق";if(session?.role==="admin")return "الأدمن";if(session?.role==="employee"){const row=await db.prepare("SELECT name FROM employees WHERE id=?").bind(session.employeeId).first();return row?.name||"موظف";}return "النظام";}
 async function roster(db,category){
  const rows=(await db.prepare("SELECT id,name,sort_order FROM employees WHERE active=1 AND frozen=0 ORDER BY sort_order,id").all()).results||[];
- const priority=["احمد","عبدالله","عبدالرحمن"];
- rows.sort((a,b)=>{const ai=priority.indexOf(norm(a.name)),bi=priority.indexOf(norm(b.name));const ap=ai<0?99:ai,bp=bi<0?99:bi;return ap-bp||Number(a.sort_order||0)-Number(b.sort_order||0)||a.id-b.id;});
- const list=rows.map(r=>({role:"employee",employeeId:Number(r.id),name:r.name}));
+ // Live turn-board order is authoritative. Tarek is a separate B2B-only target session.
+ const list=rows.filter(r=>norm(r.name)!=="طارق").map(r=>({role:"employee",employeeId:Number(r.id),name:r.name}));
  if(category==="b2b")list.push({role:"target",employeeId:null,name:"طارق"});
  return list;
 }
@@ -35,19 +34,38 @@ async function event(db,opportunityId,session,type,note="",from=null,to=null){
  await db.prepare("INSERT INTO opportunity_events(opportunity_id,actor_role,actor_employee_id,actor_name,event_type,note,from_role,from_employee_id,to_role,to_employee_id) VALUES(?,?,?,?,?,?,?,?,?,?)")
   .bind(opportunityId,session?.role||"system",session?.role==="employee"?session.employeeId:null,await actorName(db,session),type,clean(note,2000),from?.role||null,from?.employeeId??null,to?.role||null,to?.employeeId??null).run();
 }
+function canonicalOpportunityUrl(sourceUrl){
+ const u=new URL(sourceUrl);u.hash="";
+ u.hostname=u.hostname.replace(/^www\./i,"").replace(/^m\./i,"");
+ for(const key of [...u.searchParams.keys()])if(/utm_|fbclid|ref|__cft__|__tn__|comment_id|reply_comment_id|mibextid|acontext|paipv/i.test(key))u.searchParams.delete(key);
+ return u.origin+u.pathname.replace(/\/$/,"")+(u.search?"?"+u.searchParams.toString():"");
+}
+export function opportunitySourceKey(item,category,canonical){
+ const identity=norm(clean(item.identity,250)),location=norm(clean(item.location,200)),title=norm(clean(item.title,300));
+ // Explicit identity + same request title deduplicates across platforms without merging unrelated requests.
+ return identity&&title?"identity|"+category+"|"+location+"|"+identity+"|"+title:"url|"+canonical;
+}
+async function currentTurnEmployeeId(db){
+ const row=await db.prepare("SELECT COALESCE(s.assigned_employee_id,s.employee_id) AS employee_id FROM shifts s JOIN employees e ON e.id=COALESCE(s.assigned_employee_id,s.employee_id) LEFT JOIN employee_access_state x ON x.employee_id=e.id AND x.day_key=(SELECT day_key FROM active_day WHERE id=1) WHERE s.resolved_at IS NULL AND s.received_at IS NULL AND e.active=1 AND e.frozen=0 AND (x.status IS NULL OR x.status='active') AND NOT EXISTS(SELECT 1 FROM shifts busy WHERE COALESCE(busy.assigned_employee_id,busy.employee_id)=e.id AND busy.received_at IS NOT NULL AND busy.resolved_at IS NULL) ORDER BY e.sort_order ASC,e.id ASC,s.id ASC LIMIT 1").first();
+ return row?.employee_id==null?null:Number(row.employee_id);
+}
 export async function assignQueued(db,session){
  let assigned=0;
+ // Read the live current turn holder once; never maintain a second opportunity-only rotation.
+ const currentId=await currentTurnEmployeeId(db);
+ if(currentId==null)return 0;
  for(const category of ["b2c","b2b"]){
   const people=await roster(db,category);if(!people.length)continue;
+  const start=people.findIndex(p=>p.role==="employee"&&p.employeeId===currentId);
+  if(start<0)continue;
   const queue=(await db.prepare("SELECT id FROM opportunities WHERE category=? AND status='pending' ORDER BY created_at,id").bind(category).all()).results||[];
+  let offset=0;
   for(const item of queue){
-   const setting=await db.prepare("SELECT cursor_index FROM opportunity_settings WHERE category=?").bind(category).first();
-   const index=Number(setting?.cursor_index||0)%people.length,person=people[index];
+   const person=people[(start+offset)%people.length];
    const result=await db.prepare("UPDATE opportunities SET status='assigned',assigned_role=?,assigned_employee_id=?,assigned_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(person.role,person.employeeId,item.id).run();
    if(Number(result.meta?.changes||0)!==1)continue;
-   await db.prepare("UPDATE opportunity_settings SET cursor_index=?,updated_at=CURRENT_TIMESTAMP WHERE category=?").bind((index+1)%people.length,category).run();
-   await event(db,item.id,session,"assigned","توزيع تلقائي",null,person);
-   assigned++;
+   await event(db,item.id,session,"assigned","توزيع تلقائي وفق الدور الحالي وترتيب البورد",null,person);
+   assigned++;offset++;
   }
  }
  return assigned;
@@ -101,8 +119,8 @@ export async function handleOpportunityApi(request,env,session,path){
   const input=await request.json().catch(()=>({}));
   const platform=clean(input.platform,50)||"Facebook",sourceUrl=clean(input.sourceUrl,1500),title=clean(input.title,300),category=input.category==="b2b"?"b2b":input.category==="b2c"?"b2c":"";
   if(!/^https:\/\//i.test(sourceUrl)||!title||!category)return json({error:"أدخل رابطًا عامًا صحيحًا والعنوان ونوع الفرصة"},400);
-  let canonical;try{const u=new URL(sourceUrl);u.hash="";for(const key of [...u.searchParams.keys()])if(/utm_|fbclid|ref|__cft__|__tn__|comment_id|reply_comment_id|mibextid|acontext|paipv/i.test(key))u.searchParams.delete(key);canonical=u.origin+u.pathname.replace(/\/$/,"")+(u.search?"?"+u.searchParams.toString():"");}catch{return json({error:"رابط المصدر غير صالح"},400);}
-  const sourceKey=platform.toLowerCase()+"|"+canonical;
+  let canonical;try{canonical=canonicalOpportunityUrl(sourceUrl);}catch{return json({error:"رابط المصدر غير صالح"},400);}
+  const sourceKey=opportunitySourceKey(input,category,canonical);
   const result=await db.prepare("INSERT OR IGNORE INTO opportunities(platform,source_url,source_key,title,details,category,location,published_at,evidence,confidence) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(platform,sourceUrl,sourceKey,title,clean(input.details,3000),category,clean(input.location,200),clean(input.publishedAt,80),clean(input.evidence,1500),clean(input.confidence,30)||"review").run();
   const row=await db.prepare("SELECT id FROM opportunities WHERE source_key=?").bind(sourceKey).first();
   if(Number(result.meta?.changes||0)===1)await event(db,row.id,session,"created","أضيفت إلى قائمة الأدمن دون توزيع");else await mergeDuplicateOpportunity(db,sourceKey,input,session);
@@ -116,8 +134,8 @@ export async function handleOpportunityApi(request,env,session,path){
   for(const item of items){
    const platform=clean(item.platform,50)||"Facebook",sourceUrl=clean(item.sourceUrl,1500),title=clean(item.title,300),category=item.category==="b2b"?"b2b":item.category==="b2c"?"b2c":"";
    if(!/^https:\/\//i.test(sourceUrl)||!title||!category){invalid++;continue;}
-   let canonical;try{const u=new URL(sourceUrl);u.hash="";for(const key of [...u.searchParams.keys()])if(/utm_|fbclid|ref|__cft__|__tn__|comment_id|reply_comment_id|mibextid|acontext|paipv/i.test(key))u.searchParams.delete(key);canonical=u.origin+u.pathname.replace(/\/$/,"")+(u.search?"?"+u.searchParams.toString():"");}catch{invalid++;continue;}
-   const sourceKey=platform.toLowerCase()+"|"+canonical;
+   let canonical;try{canonical=canonicalOpportunityUrl(sourceUrl);}catch{invalid++;continue;}
+   const sourceKey=opportunitySourceKey(item,category,canonical);
    const result=await db.prepare("INSERT OR IGNORE INTO opportunities(platform,source_url,source_key,title,details,category,location,published_at,evidence,confidence) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(platform,sourceUrl,sourceKey,title,clean(item.details,3000),category,clean(item.location,200),clean(item.publishedAt,80),clean(item.evidence,1500),clean(item.confidence,30)||"review").run();
    if(Number(result.meta?.changes||0)===1){created++;const row=await db.prepare("SELECT id FROM opportunities WHERE source_key=?").bind(sourceKey).first();if(row)await event(db,row.id,session,"created","استيراد دفعي — محفوظة للأدمن دون توزيع");}else{duplicates++;await mergeDuplicateOpportunity(db,sourceKey,item,session);}
   }
