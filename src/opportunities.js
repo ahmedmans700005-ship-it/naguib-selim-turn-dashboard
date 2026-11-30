@@ -57,7 +57,7 @@ async function nextPerson(db,category,currentRole,currentId){
  const current=people.findIndex(p=>p.role===currentRole&&Number(p.employeeId||0)===Number(currentId||0));
  return people[(current<0?0:current+1)%people.length];
 }
-export export async function processOpportunityTimeouts(db){
+export async function processOpportunityTimeouts(db){
  await ensureOpportunityTables(db);
  const expired=(await db.prepare("SELECT id,category,assigned_role,assigned_employee_id,assigned_at FROM opportunities WHERE status='assigned' AND assigned_at<=datetime('now','-2 hours') ORDER BY assigned_at,id LIMIT 100").all()).results||[];
  let moved=0;
