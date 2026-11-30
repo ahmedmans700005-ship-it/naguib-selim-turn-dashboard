@@ -19,6 +19,15 @@ async function roster(db,category){
  if(category==="b2b")list.push({role:"target",employeeId:null,name:"طارق"});
  return list;
 }
+async function mergeDuplicateOpportunity(db,sourceKey,item,session){
+ const row=await db.prepare("SELECT id,details,evidence FROM opportunities WHERE source_key=?").bind(sourceKey).first();if(!row)return;
+ const append=(existing,incoming,limit)=>{const parts=[String(existing||"").trim(),clean(incoming,limit)].filter(Boolean);return [...new Set(parts)].join("\\n\\n").slice(0,limit*2);};
+ const details=append(row.details,item.details,3000),evidence=append(row.evidence,item.evidence,1500);
+ if(details!==String(row.details||"")||evidence!==String(row.evidence||"")){
+  await db.prepare("UPDATE opportunities SET details=?,evidence=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(details,evidence,row.id).run();
+  await event(db,row.id,session,"enriched","تم ضم تعليق أو دليل إضافي إلى نفس المنشور");
+ }
+}
 async function event(db,opportunityId,session,type,note="",from=null,to=null){
  await db.prepare("INSERT INTO opportunity_events(opportunity_id,actor_role,actor_employee_id,actor_name,event_type,note,from_role,from_employee_id,to_role,to_employee_id) VALUES(?,?,?,?,?,?,?,?,?,?)")
   .bind(opportunityId,session?.role||"system",session?.role==="employee"?session.employeeId:null,await actorName(db,session),type,clean(note,2000),from?.role||null,from?.employeeId??null,to?.role||null,to?.employeeId??null).run();
@@ -93,7 +102,7 @@ export async function handleOpportunityApi(request,env,session,path){
   const sourceKey=platform.toLowerCase()+"|"+canonical;
   const result=await db.prepare("INSERT OR IGNORE INTO opportunities(platform,source_url,source_key,title,details,category,location,published_at,evidence,confidence) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(platform,sourceUrl,sourceKey,title,clean(input.details,3000),category,clean(input.location,200),clean(input.publishedAt,80),clean(input.evidence,1500),clean(input.confidence,30)||"review").run();
   const row=await db.prepare("SELECT id FROM opportunities WHERE source_key=?").bind(sourceKey).first();
-  if(Number(result.meta?.changes||0)===1)await event(db,row.id,session,"created","أضيفت إلى قائمة الأدمن دون توزيع");
+  if(Number(result.meta?.changes||0)===1)await event(db,row.id,session,"created","أضيفت إلى قائمة الأدمن دون توزيع");else await mergeDuplicateOpportunity(db,sourceKey,input,session);
   return json({ok:true,duplicate:Number(result.meta?.changes||0)!==1,id:row?.id});
  }
  if(request.method==="POST"&&path==="/api/opportunities/bulk"){
@@ -107,7 +116,7 @@ export async function handleOpportunityApi(request,env,session,path){
    let canonical;try{const u=new URL(sourceUrl);u.hash="";for(const key of [...u.searchParams.keys()])if(/utm_|fbclid|ref|__cft__|__tn__/i.test(key))u.searchParams.delete(key);canonical=u.origin+u.pathname.replace(/\/$/,"")+(u.search?"?"+u.searchParams.toString():"");}catch{invalid++;continue;}
    const sourceKey=platform.toLowerCase()+"|"+canonical;
    const result=await db.prepare("INSERT OR IGNORE INTO opportunities(platform,source_url,source_key,title,details,category,location,published_at,evidence,confidence) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(platform,sourceUrl,sourceKey,title,clean(item.details,3000),category,clean(item.location,200),clean(item.publishedAt,80),clean(item.evidence,1500),clean(item.confidence,30)||"review").run();
-   if(Number(result.meta?.changes||0)===1){created++;const row=await db.prepare("SELECT id FROM opportunities WHERE source_key=?").bind(sourceKey).first();if(row)await event(db,row.id,session,"created","استيراد دفعي — محفوظة للأدمن دون توزيع");}else duplicates++;
+   if(Number(result.meta?.changes||0)===1){created++;const row=await db.prepare("SELECT id FROM opportunities WHERE source_key=?").bind(sourceKey).first();if(row)await event(db,row.id,session,"created","استيراد دفعي — محفوظة للأدمن دون توزيع");}else{duplicates++;await mergeDuplicateOpportunity(db,sourceKey,item,session);}
   }
   return json({ok:true,created,duplicates,invalid});
  }
