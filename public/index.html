@@ -462,7 +462,8 @@ const invoicePanel=document.createElement('section');invoicePanel.id='invoicePan
   invoicePanel.classList.toggle('hidden',!isInvoices);
   targetOnlyPanel.classList.toggle('hidden',!isTargetOnly);
   loungePanel.classList.toggle('hidden',!isLounge);
-  targetEmployeePanel.classList.toggle('hidden',!isEmployeeTargets);\n  opportunitiesPanel.classList.toggle('hidden',!isOpportunities);
+  targetEmployeePanel.classList.toggle('hidden',!isEmployeeTargets);
+  opportunitiesPanel.classList.toggle('hidden',!isOpportunities);
   welcome.classList.toggle('hidden',isDedicated);
   stats.classList.toggle('hidden',isDedicated||snapshot?.session?.role==='employee');
   workspace.classList.toggle('hidden',isDedicated);
@@ -470,7 +471,8 @@ const invoicePanel=document.createElement('section');invoicePanel.id='invoicePan
   if(isInvoices){if(snapshot?.session?.role==='admin')invoiceAdminView='pending';loadInvoices();invoicePanel.scrollIntoView({behavior:'smooth',block:'start'});return;}
   if(isLounge){loungePanel.scrollIntoView({behavior:'smooth',block:'start'});return;}
   if(isEmployeeTargets){loadTargets(true);targetEmployeePanel.scrollIntoView({behavior:'smooth',block:'start'});return;}
-  if(isTargetOnly){loadTargets();targetOnlyPanel.scrollIntoView({behavior:'smooth',block:'start'});return;}\n  if(isOpportunities){loadOpportunities();opportunitiesPanel.scrollIntoView({behavior:'smooth',block:'start'});return;}
+  if(isTargetOnly){loadTargets();targetOnlyPanel.scrollIntoView({behavior:'smooth',block:'start'});return;}
+  if(isOpportunities){loadOpportunities();opportunitiesPanel.scrollIntoView({behavior:'smooth',block:'start'});return;}
   if(go==='targets'){const panel=$('adminTargetsPanel'),toggle=$('adminTargetsToggle');if(panel?.classList.contains('hidden')){panel.classList.remove('hidden');if(toggle)toggle.textContent='إخفاء لوحة التارجت';loadTargets();}$('adminTargets')?.scrollIntoView({behavior:'smooth',block:'start'});return;}
   const target=go==='top'?welcome:$(go);target?.scrollIntoView({behavior:'smooth',block:'start'});
   if(go==='admin'&&!admin&&!adminOpen){adminOpen=true;$('admin').classList.remove('hidden');$('adminToggle').textContent='إخفاء الدخول';}
