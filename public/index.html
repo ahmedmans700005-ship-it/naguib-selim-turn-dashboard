@@ -494,9 +494,50 @@ async function api(path,data){let r;try{r=await fetch(path,{method:data?'POST':'
 function notice(s,duration=4500){$('notice').textContent=s;$('notice').style.display='block';setTimeout(()=>$('notice').style.display='none',duration)}
 let profilePhotoEmployeeId=null;let profilePhotoData=null;
 function userIsTyping(){const active=document.activeElement;return !!(active&&active.matches('input,textarea,select,[contenteditable="true"]'));}
-async function refresh(){if(userIsTyping())return;try{snapshot=await api('/api/state');admin=snapshot.session?.role==='admin';if(snapshot.session?.role==='employee'&&profilePhotoEmployeeId!==snapshot.session.employeeId){profilePhotoEmployeeId=snapshot.session.employeeId;profilePhotoData=null;try{const photo=await api('/api/employee/profile-photo');profilePhotoData=photo.photoData||null}catch{}}else if(snapshot.session?.role!=='employee'){profilePhotoEmployeeId=null;profilePhotoData=null}const savedScrollX=window.scrollX,savedScrollY=window.scrollY;render();requestAnimationFrame(()=>window.scrollTo(savedScrollX,savedScrollY));handleSystemNotifications(snapshot);if(snapshot.session)syncExistingPushSubscription();if(snapshot.session&&!$('invoicePanel')?.classList.contains('hidden')&&!invoiceEditId&&!$('invoicePanelContent')?.contains(document.activeElement))loadInvoices()}catch(e){notice(e.message)}}
+async function refresh(){if(userIsTyping())return;try{snapshot=await api('/api/state');admin=snapshot.session?.role==='admin';if(snapshot.session?.role==='employee'&&profilePhotoEmployeeId!==snapshot.session.employeeId){profilePhotoEmployeeId=snapshot.session.employeeId;profilePhotoData=null;try{const photo=await api('/api/employee/profile-photo');profilePhotoData=photo.photoData||null}catch{}}else if(snapshot.session?.role!=='employee'){profilePhotoEmployeeId=null;profilePhotoData=null}const savedScrollX=window.scrollX,savedScrollY=window.scrollY;render();if(!$('opportunitiesPanel')?.classList.contains('hidden'))loadOpportunities(true);requestAnimationFrame(()=>window.scrollTo(savedScrollX,savedScrollY));handleSystemNotifications(snapshot);if(snapshot.session)syncExistingPushSubscription();if(snapshot.session&&!$('invoicePanel')?.classList.contains('hidden')&&!invoiceEditId&&!$('invoicePanelContent')?.contains(document.activeElement))loadInvoices()}catch(e){notice(e.message)}}
 function showSystemNotification(title,bodyText,tag){if(!('Notification'in window)||Notification.permission!=='granted')return;const options={body:bodyText,tag:tag||'naguib-selim',icon:'/app-icon.svg',badge:'/app-icon.svg',renotify:false};if('serviceWorker'in navigator){navigator.serviceWorker.ready.then(reg=>reg.showNotification(title,options)).catch(()=>new Notification(title,options))}else new Notification(title,options)}
 function handleSystemNotifications(s){const supported='Notification'in window&&'serviceWorker'in navigator&&'PushManager'in window;for(const [buttonId,labelId] of [['enableNotifications','notificationPermission'],['enableAdminNotifications','adminNotificationPermission'],['employeeEnableNotifications','employeeNotificationPermission']]){const button=$(buttonId),label=$(labelId);if(button&&label){button.classList.toggle('hidden',!supported);label.textContent=!supported?'المتصفح لا يدعم إشعارات الخلفية.':Notification.permission==='granted'?'إذن الإشعارات موجود؛ اضغط لربط هذا الجهاز باستقبال التنبيهات بالخلفية.':Notification.permission==='denied'?'الإشعارات محظورة من إعدادات المتصفح؛ فعّلها من إعدادات الموقع.':'اضغط تفعيل واسمح بالإشعارات وربط الجهاز بالخلفية.'}}if(!s.session){lastObservedTurnId=null;knownNotificationIds=new Set();notificationBaselineReady=false;return}if(s.session.role==='employee'){const current=s.current;if(current&&Number(current.employee_id)===Number(s.session.employeeId)&&String(lastObservedTurnId)!==String(current.id)){showSystemNotification('دورك جه يا بطل','أنت الموظف صاحب الدور الحالي. افتح التطبيق لاستلام العميل.','turn-'+current.id);lastObservedTurnId=current.id}else if(!current||Number(current.employee_id)!==Number(s.session.employeeId)){lastObservedTurnId=current?.id??null}const client=s.myClient;if(client&&String(lastObservedClientId)!==String(client.id)){const employeeName=s.employeeProfile?.name||'يا بطل';showSystemNotification('👻😎 عمّك الشبح بيقولك','العميل وصل يا '+employeeName+'! افتح البورد وشوف المفاجأة 😂','client-'+client.id);lastObservedClientId=client.id}else if(!client){lastObservedClientId=null}}else{lastObservedTurnId=null;lastObservedClientId=null}const rows=s.notifications||[];const ids=new Set(rows.map(n=>Number(n.id)));if(notificationBaselineReady){for(const n of rows){if(!knownNotificationIds.has(Number(n.id))&&!n.read_at)showSystemNotification('تنبيه جديد من بورد نجيب سليم',n.message,'notification-'+n.id)}}knownNotificationIds=ids;notificationBaselineReady=true;}
+let opportunityFilter='all',opportunityData=null,opportunityLoading=false;
+function opDate(value){if(!value)return 'غير مسجل';const d=new Date(String(value).replace(' ','T')+'Z');return Number.isNaN(d.getTime())?'غير مؤكد':d.toLocaleString('ar-EG')}
+function opRemaining(value){const d=new Date(String(value||'').replace(' ','T')+'Z').getTime();if(!d)return '';const ms=2*60*60*1000-(Date.now()-d);if(ms<=0)return 'انتهت المهلة — جاري النقل';const m=Math.floor(ms/60000);return 'متبقي '+Math.floor(m/60)+' س '+(m%60)+' د'}
+function renderOpportunities(){
+ const list=$('opportunitiesList'),data=opportunityData;if(!list||!data)return;
+ const isAdmin=snapshot?.session?.role==='admin',isTarget=snapshot?.session?.role==='target';
+ $('opportunityAdminTools')?.classList.toggle('hidden',!isAdmin);
+ $('opportunitiesLogout')?.classList.toggle('hidden',isAdmin);
+ const filters=$('opportunityFilters');if(filters){filters.querySelector('[data-op-filter="archive"]')?.classList.toggle('hidden',isAdmin);filters.querySelectorAll('[data-op-filter]').forEach(b=>b.classList.toggle('active',b.dataset.opFilter===opportunityFilter));}
+ let rows=isAdmin?(data.rows||[]):(opportunityFilter==='archive'?(data.archive||[]):(data.rows||[]));
+ if(opportunityFilter==='b2c'||opportunityFilter==='b2b')rows=rows.filter(x=>x.category===opportunityFilter);
+ if(isAdmin&&opportunityFilter==='archive')rows=rows.filter(x=>x.status==='contacted');
+ const category=x=>x.category==='b2b'?'تجاري':'استهلاكي';
+ const status=x=>({pending:'في انتظار التوزيع',assigned:'مع '+(x.assigned_name||'موظف'),contacted:'تم التواصل'}[x.status]||x.status);
+ $('opportunityCounts').textContent=isAdmin?'قائمة الأدمن: '+(data.counts?.pending||0)+' معلقة · '+(data.counts?.assigned||0)+' موزعة · '+(data.counts?.contacted||0)+' تم التواصل':(opportunityFilter==='archive'?'أرشيف فرصك التي تم التواصل معها':'الفرص المسندة إليك فقط');
+ const cards=rows.map(x=>{
+  const active=x.status==='assigned'&&!isAdmin;
+  const adminState=isAdmin?'<div class="muted">الحالة: '+escapeHtml(status(x))+(x.assigned_at?' · وقت الإسناد: '+escapeHtml(opDate(x.assigned_at)):'')+'</div>':'';
+  const timer=active?'<div class="status">'+escapeHtml(opRemaining(x.assigned_at))+'</div>':'';
+  const contact=active?'<div class="stack"><button type="button" class="secondary" data-op-start="'+x.id+'">تم التواصل</button><div class="hidden op-note" id="opNoteBox'+x.id+'"><textarea id="opNote'+x.id+'" rows="2" placeholder="اكتب ملخص التواصل والنتيجة..."></textarea><button type="button" data-op-save="'+x.id+'">حفظ ونقل للأرشيف</button></div></div>':'';
+  return '<article class="status opportunity-card"><div class="row"><b>'+escapeHtml(x.title)+'</b><span class="badge">'+category(x)+'</span></div><div class="muted">'+escapeHtml(x.platform||'')+' · '+escapeHtml(x.location||'موقع غير محدد')+' · '+escapeHtml(x.published_at||'تاريخ غير مؤكد')+'</div><p>'+escapeHtml(x.details||'')+'</p>'+(x.evidence?'<p><b>الدليل:</b> '+escapeHtml(x.evidence)+'</p>':'')+'<p><a href="'+escapeHtml(x.source_url)+'" target="_blank" rel="noopener noreferrer">فتح المنشور الأصلي ↗</a></p>'+adminState+timer+contact+'</article>';
+ }).join('');
+ const events=isAdmin?(data.events||[]).slice(0,120).map(e=>'<div class="row"><span>#'+e.opportunity_id+' · '+escapeHtml(e.event_type)+' · '+escapeHtml(e.actor_name||'النظام')+'<small>'+escapeHtml(e.note||'')+'</small></span><small>'+escapeHtml(opDate(e.created_at))+'</small></div>').join(''):'';
+ list.innerHTML=(cards||'<div class="status muted">لا توجد فرص في هذا القسم حاليًا.</div>')+(events?'<hr><h3>سجل حركة الفرص</h3>'+events:'');
+}
+async function loadOpportunities(silent=false){
+ if(opportunityLoading||!snapshot?.session)return;opportunityLoading=true;
+ try{opportunityData=await api('/api/opportunities');renderOpportunities()}catch(e){if(!silent)notice(e.message)}finally{opportunityLoading=false}
+}
+function setupOpportunityActions(){
+ const panel=$('opportunitiesPanel');if(!panel||panel.dataset.bound)return;panel.dataset.bound='1';
+ panel.addEventListener('click',async e=>{
+  const filter=e.target.closest('[data-op-filter]');if(filter){opportunityFilter=filter.dataset.opFilter;renderOpportunities();return;}
+  const start=e.target.closest('[data-op-start]');if(start){$('opNoteBox'+start.dataset.opStart)?.classList.remove('hidden');start.classList.add('hidden');$('opNote'+start.dataset.opStart)?.focus();return;}
+  const save=e.target.closest('[data-op-save]');if(save){const id=Number(save.dataset.opSave),note=$('opNote'+id)?.value.trim()||'';if(!note){notice('اكتب ملخص التواصل قبل الحفظ');return}save.disabled=true;try{await api('/api/opportunities/respond',{id,note});notice('تم حفظ الرد ونقل الفرصة إلى أرشيفك');opportunityFilter='all';await loadOpportunities()}catch(err){notice(err.message)}finally{save.disabled=false}return;}
+  if(e.target.closest('#opportunityAdd')){const b=$('opportunityAdd');b.disabled=true;try{const r=await api('/api/opportunities/create',{category:$('opCategory').value,platform:$('opPlatform').value,title:$('opTitle').value,sourceUrl:$('opUrl').value,location:$('opLocation').value,details:$('opDetails').value,evidence:$('opEvidence').value});notice(r.duplicate?'الرابط موجود بالفعل؛ لم يتم إنشاء نسخة مكررة.':'تم حفظ الفرصة في قائمة الأدمن دون توزيع');['opTitle','opUrl','opLocation','opDetails','opEvidence'].forEach(id=>$(id).value='');opportunityFilter='all';await loadOpportunities()}catch(err){notice(err.message)}finally{b.disabled=false}return;}
+  if(e.target.closest('#opportunityDistribute')){const b=$('opportunityDistribute');b.disabled=true;try{const r=await api('/api/opportunities/distribute',{});notice('تم توزيع '+r.assigned+' فرصة بالتتابع');await loadOpportunities()}catch(err){notice(err.message)}finally{b.disabled=false}return;}
+  if(e.target.closest('#opportunitiesRefresh')){loadOpportunities();return;}
+  if(e.target.closest('#opportunitiesLogout')){await api('/api/logout',{});await refresh();}
+ });
+}
 function renderTargetOnly(s){
  admin=false;document.body.classList.add('target-only-mode');
  $('employeeLoginControls').classList.add('hidden');$('tarekLoginControls').classList.add('hidden');
@@ -814,7 +855,7 @@ $('skipCurrent').onclick=async()=>{if(!confirm('تخطي الدور الحالي
 $('win').onclick=()=>finish('success');$('loss').onclick=()=>finish('failed');
 async function finish(result){try{await api('/api/employee/finish',{result});notice(result==='success'?'مبروك الصفقة! شغل ممتاز يا بطل 🥳':'ولا يهمك، كل عميل فرصة جديدة.. شد حيلك 💪');await refresh()}catch(e){notice(e.message)}}
 // Use native click bubbling so direct button handlers and delegated admin actions run exactly once.
-async function bootApp(){await refresh();timer=setInterval(()=>{if(!document.hidden)refresh()},5000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})}
+async function bootApp(){setupOpportunityActions();await refresh();timer=setInterval(()=>{if(!document.hidden)refresh()},5000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})}
 setupProLayout();setupInvoiceUI();bootApp();
 </script>
 <script src="/chat.js" defer></script><script src="/domino.js" defer></script>
