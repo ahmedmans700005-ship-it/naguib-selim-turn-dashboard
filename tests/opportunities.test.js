@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assignQueued, processOpportunityTimeouts, processOpportunityReminders, mergeDuplicateOpportunity, opportunitySourceKey, isOpportunityInScope, handleOpportunityApi } from "../src/opportunities.js";
+import { assignQueued, processOpportunityTimeouts, processOpportunityReminders, mergeDuplicateOpportunity, opportunitySourceKey, isOpportunityInScope, validConsumerDate, handleOpportunityApi } from "../src/opportunities.js";
 
 const staff=[
  {id:1,name:"أحمد",sort_order:0,active:1,frozen:0,loggedToday:true},
@@ -137,6 +137,14 @@ test("Tarek sees only B2B assignments",async()=>{
  db.opportunities.push({id:61,category:"b2b",status:"assigned",assigned_role:"target",assigned_employee_id:null},{id:62,category:"b2c",status:"assigned",assigned_role:"target",assigned_employee_id:null});
  const response=await handleOpportunityApi(new Request("https://example.test/api/opportunities"),{DB:db},{role:"target",employeeId:null},"/api/opportunities");
  assert.deepEqual((await response.json()).rows.map(x=>x.id),[61]);
+});
+
+test("consumer opportunity dates must be real and within the last seven days, never in the future",()=>{
+ assert.equal(validConsumerDate(new Date().toISOString()),true);
+ assert.equal(validConsumerDate(new Date(Date.now()-7*86400000+1000).toISOString()),true);
+ assert.equal(validConsumerDate(new Date(Date.now()-8*86400000).toISOString()),false);
+ assert.equal(validConsumerDate(new Date(Date.now()+60*60*1000).toISOString()),false);
+ assert.equal(validConsumerDate("not-a-date"),false);
 });
 
 test("scope filter accepts curtain and upholstery leads but rejects clothing fabric and Sinai",()=>{
