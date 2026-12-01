@@ -6,6 +6,8 @@ on:
     branches: [main]
     paths:
       - "scripts/opportunity-discovery.mjs"
+      - "scripts/opportunity-import.mjs"
+      - "src/opportunities.js"
       - "src/opportunity-discovery-rules.js"
       - "tests/opportunity-discovery-rules.test.js"
       - ".github/workflows/opportunity-discovery.yml"
@@ -17,7 +19,7 @@ permissions:
 
 concurrency:
   group: opportunity-public-source-discovery-v3
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   discover:
@@ -44,5 +46,12 @@ jobs:
           name: opportunity-discovery-results
           path: opportunity-discovery.json
           retention-days: 14
-      - name: Confirm dry-run only
-        run: echo "Discovery report uploaded for admin review. Live import and employee distribution are disabled."
+      - name: Import qualified leads and distribute new assignments
+        if: ${{ secrets.OPPORTUNITY_INGEST_TOKEN != '' }}
+        env:
+          OPPORTUNITY_INGEST_TOKEN: ${{ secrets.OPPORTUNITY_INGEST_TOKEN }}
+          OPPORTUNITY_WORKER_URL: https://naguib-selim-turn-dashboard.ahmed-mans-700005.workers.dev
+        run: node scripts/opportunity-import.mjs
+      - name: Report skipped live import when token is unavailable
+        if: ${{ secrets.OPPORTUNITY_INGEST_TOKEN == '' }}
+        run: echo "OPPORTUNITY_INGEST_TOKEN is not configured; discovery artifact saved, live import and distribution skipped."
