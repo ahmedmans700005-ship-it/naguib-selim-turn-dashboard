@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: opportunity-public-source-discovery-v2
+  group: opportunity-public-source-discovery-v3
   cancel-in-progress: false
 
 jobs:
