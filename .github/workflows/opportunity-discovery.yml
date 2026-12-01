@@ -23,11 +23,13 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 22
+      - name: Validate collector syntax
+        run: node --check scripts/opportunity-discovery.mjs
       - name: Discover publicly indexed posts and geographic business listings
         run: node scripts/opportunity-discovery.mjs
       - name: Save discovery results for admin review
         uses: actions/upload-artifact@v4
         with:
-          name: opportunity-discovery-${{ github.run_number }}
+          name: opportunity-discovery-\${{ github.run_number }}
           path: opportunity-discovery.json
           retention-days: 14
