@@ -215,7 +215,8 @@ const report = {
     b2bCandidatesNeedingAdminReview: items.filter(item => item.category === "b2b").length,
     consumerRequestCandidatesNeedingDirectPostAndDateVerification: items.filter(item => item.category === "b2c_candidate").length,
     manualReviewCandidates: items.filter(item => item.category === "review").length,
-    uniqueCandidates: items.length,\n    dateVerifiedWithinSevenDays: items.filter(item => item.dateVerified).length,\n    unknownOrUnverifiedDate: items.filter(item => !item.dateVerified).length,\n    strongScoredCandidates: items.filter(item => item.tier === "strong").length,\n    commentsExtracted: 0,
+    uniqueCandidates: items.length,
+    dateVerifiedWithinSevenDays: items.filter(item => item.dateVerified).length,\n    unknownOrUnverifiedDate: items.filter(item => !item.dateVerified).length,\n    strongScoredCandidates: items.filter(item => item.tier === "strong").length,\n    commentsExtracted: 0,
     failedSearches: web.failures.length
   },
   failedSearches: web.failures,
