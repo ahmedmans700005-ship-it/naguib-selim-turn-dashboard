@@ -106,6 +106,42 @@ const SEARCHES = [
   "مكاتب تصميم داخلي وديكور مشاريع سكنية الدقهلية ستائر",
   "مطلوب تشطيب شقة ستائر ومفروشات مصر",
   "ستائر فنادق مستشفيات مدارس توريد وتركيب مصر",
+  "مكاتب هندسية تشطيب شقق وديكور مصر",
+  "مكاتب مقاولات تشطيب شقق تسليم مفتاح مصر",
+  "مكاتب ديكور وتصميم داخلي شقق سكنية مصر",
+  "شركات تشطيبات وديكورات داخلية مصر",
+  "مهندسين ديكور وتشطيب شقق المنصورة الدقهلية",
+  "مكتب هندسي تشطيب شقة المنصورة طلخا",
+  "مقاول تشطيب شقق الدقهلية والمنصورة",
+  "مكاتب تشطيب شقق القاهرة الجيزة الاسكندرية مصر",
+  "مكاتب هندسية تصميم داخلي وتشطيب شقق مصر",
+  "شركات fit out وتشطيب داخلي مصر",
+  "مكاتب تصميم داخلي interior design Egypt residential",
+  "مقاولات تشطيب شقق سكنية توريد ستائر ومفروشات مصر",
+  "مكاتب ديكور بتنفذ ستائر وتنجيد شقق مصر",
+  "مشروعات تشطيب شقق جديدة محتاجة ستائر وتنجيد مصر",
+  "site:facebook.com \"تشطيب شقق\" \"مكتب هندسي\" مصر",
+  "site:facebook.com \"مقاولات تشطيب\" شقق مصر",
+  "site:facebook.com \"مكتب ديكور\" \"تصميم داخلي\" مصر",
+  "site:facebook.com \"تشطيب شقة\" \"ستائر\"",
+  "site:facebook.com \"تشطيب شقق\" \"ستائر\" OR \"تنجيد\"",
+  "site:instagram.com \"تشطيب شقق\" \"مكتب هندسي\" مصر",
+  "site:instagram.com \"مقاولات تشطيب\" شقق مصر",
+  "site:instagram.com \"ديكور داخلي\" شقق مصر",
+  "site:instagram.com \"interior design\" \"fit out\" Egypt",
+  "site:linkedin.com \"interior design\" \"fit out\" Egypt",
+  "site:linkedin.com \"engineering office\" apartment finishing Egypt",
+  "site:linkedin.com \"construction company\" residential finishing Egypt",
+  "site:google.com/maps \"مكتب هندسي\" \"تشطيب شقق\" مصر",
+  "site:google.com/maps \"مكتب مقاولات\" \"تشطيب\" مصر",
+  "site:google.com/maps \"مكتب ديكور\" \"تصميم داخلي\" مصر",
+  "site:google.com/maps \"شركة تشطيبات\" شقق مصر",
+  "site:yellowpages.com.eg مكاتب هندسية تشطيب شقق مصر",
+  "site:yellowpages.com.eg شركات مقاولات تشطيب وديكور مصر",
+  "site:yellowpages.com.eg مكاتب ديكور تصميم داخلي مصر",
+  "مكاتب هندسية تشطيب شقق المنصورة طلخا ميت غمر اجا",
+  "مكاتب مقاولات تشطيب شقق الدقهلية دمياط الشرقية الغربية",
+  "مكاتب ديكور وتصميم داخلي المنصورة الدقهلية",
   "\"ستاير\" \"محتاج\" مصر",
   "\"ستائر\" \"عايز\" مصر",
   "\"ستارة\" \"مطلوب\" مصر",
@@ -353,7 +389,9 @@ async function searchOpenStreetMap() {
   const query = '[out:json][timeout:90];area["ISO3166-1"="EG"]->.egypt;(' +
     'nwr["shop"~"curtain|upholstery"](area.egypt);' +
     'nwr["craft"="upholsterer"](area.egypt);' +
-    'nwr["office"~"interior_design|architect"](area.egypt);' +
+    'nwr["office"~"interior_design|architect|construction_company"](area.egypt);' +
+    'nwr["craft"~"builder|contractor"](area.egypt);' +
+    'nwr["construction"~"residential|commercial"](area.egypt);' +
     ');out center tags;';
   const raw = await fetchText(OVERPASS, {
     method: "POST",
