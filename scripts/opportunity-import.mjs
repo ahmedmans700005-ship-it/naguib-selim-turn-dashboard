@@ -11,7 +11,8 @@ const knownEgyptAreas = /(القاهرة|الجيزة|الإسكندرية|ال�
 const excluded = /(سيناء|شرم الشيخ|دهب|نويبع|طابا|العريش|رفح|الشيخ زويد|سانت كاترين|حلايب|شلاتين|ابو رماد|الفرافرة|الداخلة|الخارجة|باريس|بلاط|سيوة|السلوم|north sinai|south sinai)/i;
 const specificEgyptArea = /(القاهرة|الجيزة|الإسكندرية|الاسكندرية|الدقهلية|الدقهليه|المنصورة|المنصوره|ميت غمر|أجا|اجا|دكرنس|شربين|بلقاس|طلخا|دمياط|طنطا|الغربية|الشرقية|الزقازيق|كفر الشيخ|المنوفية|البحيرة|بني سويف|الفيوم|المنيا|أسيوط|سوهاج|قنا|الأقصر|اسوان|أسوان|بورسعيد|الإسماعيلية|السويس|القليوبية|شبين الكوم|العاشر من رمضان|مدينة نصر|القاهرة الجديدة|cairo|giza|alexandria|dakahlia|mansoura|talkha|damietta|tanta|gharbia|sharqia|zagazig)/i;
 const foreignSignals = /(المملكة العربية السعودية|السعودي|السعودية|صفوى|المنطقة الشرقية|الرياض|جدة|الدمام|مكة المكرمة|المدينة المنورة|saudi arabia|riyadh|jeddah|dammam)/i;
-const outOfScope = /(مراتب|مرتبة|مخدات|ملايات|لحاف|بطاطين|سجاد|موكيت|تنجيد سيارات|فرش سيارات|car upholstery|mattress|bedding|carpet|rug|automotive upholstery)/i;\nconst furnitureSale = /(?:(?:انتريه|ركنه|ركنة|صالون|كنبة|كنب|sofa|couch).{0,30}(?:للبيع|معروض للبيع|مستعمل)|(?:للبيع|معروض للبيع|مستعمل).{0,30}(?:انتريه|ركنه|ركنة|صالون|كنبة|كنب|sofa|couch))/i;
+const outOfScope = /(مراتب|مرتبة|مخدات|ملايات|لحاف|بطاطين|سجاد|موكيت|تنجيد سيارات|فرش سيارات|car upholstery|mattress|bedding|carpet|rug|automotive upholstery)/i;
+const furnitureSale = /(?:(?:انتريه|ركنه|ركنة|صالون|كنبة|كنب|sofa|couch).{0,30}(?:للبيع|معروض للبيع|مستعمل)|(?:للبيع|معروض للبيع|مستعمل).{0,30}(?:انتريه|ركنه|ركنة|صالون|كنبة|كنب|sofa|couch))/i;
 const socialPost = url => {
   try {
     const u = new URL(url), h = u.hostname.toLowerCase().replace(/^www[.]/i, ""), p = u.pathname.toLowerCase();
