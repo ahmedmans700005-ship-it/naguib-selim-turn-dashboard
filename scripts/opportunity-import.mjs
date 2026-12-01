@@ -25,7 +25,8 @@ const socialPost = url => {
 const items = (report.items || []).flatMap(item => {
   const category = item.category === "b2c_candidate" ? "b2c" : item.category;
   if (!["b2b", "b2c"].includes(category)) return [];
-  const itemText = [item.title,item.details,item.evidence].join(" ");\n  if (outOfScope.test(itemText) || (category === "b2c" && furnitureSale.test(itemText))) return [];
+  const itemText = [item.title,item.details,item.evidence].join(" ");
+  if (outOfScope.test(itemText) || (category === "b2c" && furnitureSale.test(itemText))) return [];
   if (!knownEgyptAreas.test(String(item.location || "")) || excluded.test(String(item.location || ""))) return [];
   if (category === "b2c" && (!item.eligibleForDistribution || !item.dateVerified || !socialPost(item.sourceUrl))) return [];
   if (category === "b2b") {
