@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assignQueued, processOpportunityTimeouts, mergeDuplicateOpportunity, opportunitySourceKey, handleOpportunityApi } from "../src/opportunities.js";
+import { assignQueued, processOpportunityTimeouts, mergeDuplicateOpportunity, opportunitySourceKey, isOpportunityInScope, handleOpportunityApi } from "../src/opportunities.js";
 
 const staff=[
  {id:1,name:"أحمد",sort_order:0,active:1,frozen:0,loggedToday:true},
@@ -120,4 +120,11 @@ test("Tarek sees only B2B assignments",async()=>{
  db.opportunities.push({id:61,category:"b2b",status:"assigned",assigned_role:"target",assigned_employee_id:null},{id:62,category:"b2c",status:"assigned",assigned_role:"target",assigned_employee_id:null});
  const response=await handleOpportunityApi(new Request("https://example.test/api/opportunities"),{DB:db},{role:"target",employeeId:null},"/api/opportunities");
  assert.deepEqual((await response.json()).rows.map(x=>x.id),[61]);
+});
+
+test("scope filter accepts curtain and upholstery leads but rejects clothing fabric and Sinai",()=>{
+ assert.equal(isOpportunityInScope({title:"مطلوب قماش ستائر",location:"المنصورة"}),true);
+ assert.equal(isOpportunityInScope({title:"مطلوب قماش فساتين وملابس",location:"المنصورة"}),false);
+ assert.equal(isOpportunityInScope({title:"ورشة تنجيد انتريهات",location:"شمال سيناء"}),false);
+ assert.equal(isOpportunityInScope({title:"مكتب هندسي لتصميم الستائر",location:"القاهرة"}),true);
 });

@@ -50,6 +50,14 @@ export function opportunitySourceKey(item,category,canonical){
  return "url|"+canonical;
 }
 function validConsumerDate(value){const time=Date.parse(String(value||""));return Number.isFinite(time)&&time<=Date.now()+86400000&&time>=Date.now()-7*86400000;}
+export function isOpportunityInScope(item){
+ const content=norm([item.title,item.details,item.evidence].join(" "));
+ const specialist=/(ستائر|ستاير|ستاره|ستارة|تنجيد|انتريه|انتريهات|مفروشات|كرانيش|بلاند|مكتبهنـدسي|مكتب\s*هندسي|تصميمداخلي)/.test(content);
+ if(!specialist)return false;
+ const place=norm(item.location||"");
+ if(/سيناء|شرمالشيخ|دهب|نويبع|طابا|العريش|رفح|الشيخزويد|سانتكاترين|حلايب|شلاتين|ابورماد|الفرافرة|الداخلة|الخارجة|باريس|بلاط|سيوة|السلوم/.test(place))return false;
+ return true;
+}
 async function currentTurnEmployeeId(db){
  const row=await db.prepare("SELECT COALESCE(s.assigned_employee_id,s.employee_id) AS employee_id FROM shifts s JOIN employees e ON e.id=COALESCE(s.assigned_employee_id,s.employee_id) LEFT JOIN employee_access_state x ON x.employee_id=e.id AND x.day_key=(SELECT day_key FROM active_day WHERE id=1) WHERE s.resolved_at IS NULL AND s.received_at IS NULL AND e.active=1 AND e.frozen=0 AND (x.status IS NULL OR x.status='active') AND NOT EXISTS(SELECT 1 FROM shifts busy WHERE COALESCE(busy.assigned_employee_id,busy.employee_id)=e.id AND busy.received_at IS NOT NULL AND busy.resolved_at IS NULL) ORDER BY e.sort_order ASC,e.id ASC,s.id ASC LIMIT 1").first();
  return row?.employee_id==null?null:Number(row.employee_id);
@@ -133,6 +141,7 @@ async function findExistingOpportunity(db,sourceKey,canonical){
 async function saveOpportunity(db,item,session){
  const platform=clean(item.platform,50)||"Facebook",sourceUrl=clean(item.sourceUrl,1500),title=clean(item.title,300),category=item.category==="b2b"?"b2b":item.category==="b2c"?"b2c":"";
  if(!/^https:\/\//i.test(sourceUrl)||!title||!category)return {invalid:true};
+ if(!isOpportunityInScope(item))return {invalid:true,reason:"الفرصة خارج نطاق ستائر وتنجيد الأثاث أو موقعها مستبعد"};
  if(category==="b2c"&&!validConsumerDate(item.publishedAt))return {invalid:true,reason:"يجب أن يكون تاريخ طلب المستهلك مؤكدًا وخلال آخر 7 أيام"};
  let canonical;try{canonical=canonicalOpportunityUrl(sourceUrl);}catch{return {invalid:true};}
  const sourceKey=opportunitySourceKey(item,category,canonical),existing=await findExistingOpportunity(db,sourceKey,canonical);
