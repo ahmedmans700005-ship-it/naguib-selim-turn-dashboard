@@ -204,7 +204,7 @@ const SEARCHES = [
   "site:google.com/maps \"قطيفة تنجيد\" مصر",
   "site:google.com/maps \"تنجيد ركنة\" مصر",
   "site:google.com/maps \"تنجيد صالون\" مصر",
-  "site:google.com/maps \"تنجيد انتريه\" مصر"
+  "site:google.com/maps \"تنجيد انتريه\" مصر",
   "site:egyfinder.net/categories/ar/interior-decorators-designers/el-dakahleya مكاتب ديكور الدقهلية",
   "site:dalil140.com/category/ar/interior-decorators-designers/el-dakahleya مكاتب ديكور الدقهلية",
   "site:yellowpages.com.eg/ar/profile ستائر وتنجيد اقمشة ستائر مصر",
