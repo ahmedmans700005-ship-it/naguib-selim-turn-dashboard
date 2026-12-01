@@ -9,6 +9,8 @@ if (!token) throw new Error("Missing one-run opportunity import token");
 
 const knownEgyptAreas = /(القاهرة|الجيزة|الإسكندرية|الاسكندرية|الدقهلية|الدقهليه|المنصورة|المنصوره|القاهره|الاسكندريه|الجيزه|الشرقيه|الغربيه|المنوفيه|البحيره|ميت غمر|أجا|اجا|دكرنس|شربين|بلقاس|طلخا|دمياط|طنطا|الغربية|الشرقية|الزقازيق|كفر الشيخ|المنوفية|البحيرة|بني سويف|الفيوم|المنيا|أسيوط|سوهاج|قنا|الأقصر|اسوان|أسوان|بورسعيد|الإسماعيلية|السويس|القليوبية|شبين الكوم|العاشر من رمضان|مدينة نصر|القاهرة الجديدة|cairo|giza|alexandria|dakahlia|mansoura|talkha|damietta|tanta|gharbia|sharqia|zagazig|egypt)/i;
 const excluded = /(سيناء|شرم الشيخ|دهب|نويبع|طابا|العريش|رفح|الشيخ زويد|سانت كاترين|حلايب|شلاتين|ابو رماد|الفرافرة|الداخلة|الخارجة|باريس|بلاط|سيوة|السلوم|north sinai|south sinai)/i;
+const specificEgyptArea = /(القاهرة|الجيزة|الإسكندرية|الاسكندرية|الدقهلية|الدقهليه|المنصورة|المنصوره|ميت غمر|أجا|اجا|دكرنس|شربين|بلقاس|طلخا|دمياط|طنطا|الغربية|الشرقية|الزقازيق|كفر الشيخ|المنوفية|البحيرة|بني سويف|الفيوم|المنيا|أسيوط|سوهاج|قنا|الأقصر|اسوان|أسوان|بورسعيد|الإسماعيلية|السويس|القليوبية|شبين الكوم|العاشر من رمضان|مدينة نصر|القاهرة الجديدة|cairo|giza|alexandria|dakahlia|mansoura|talkha|damietta|tanta|gharbia|sharqia|zagazig)/i;
+const foreignSignals = /(\\.sa(?:\\/|$)|المملكة العربية السعودية|السعودية|صفوى|المنطقة الشرقية|الرياض|جدة|الدمام|مكة المكرمة|المدينة المنورة|saudi arabia|riyadh|jeddah|dammam)/i;
 const socialPost = url => {
   try {
     const u = new URL(url), h = u.hostname.toLowerCase().replace(/^www[.]/i, ""), p = u.pathname.toLowerCase();
@@ -23,7 +25,12 @@ const items = (report.items || []).flatMap(item => {
   if (!["b2b", "b2c"].includes(category)) return [];
   if (!knownEgyptAreas.test(String(item.location || "")) || excluded.test(String(item.location || ""))) return [];
   if (category === "b2c" && (!item.eligibleForDistribution || !item.dateVerified || !socialPost(item.sourceUrl))) return [];
-  if (category === "b2b" && !String(item.evidence || "").trim()) return [];
+  if (category === "b2b") {
+    let host = "";
+    try { host = new URL(item.sourceUrl).hostname.toLowerCase().replace(/^www\\./, ""); } catch { return []; }
+    const locationEvidence = String(item.location || "") + " " + String(item.title || "") + " " + String(item.details || "");
+    if (!String(item.evidence || "").trim() || !specificEgyptArea.test(String(item.location || "")) || foreignSignals.test(host + " " + locationEvidence)) return [];
+  }
   return [{ ...item, category }];
 }).sort((a,b) => (Number(b.score)||0)-(Number(a.score)||0)).slice(0,100);
 if (!items.length) {
