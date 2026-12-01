@@ -470,7 +470,9 @@ async function pushToRecipient(db, env, role, employeeId, title, message, tag, t
     await ensurePushTables(db);
     const rows=role==="admin"
       ? await db.prepare("SELECT endpoint,subscription_json FROM push_subscriptions WHERE role='admin'").all()
-      : await db.prepare("SELECT endpoint,subscription_json FROM push_subscriptions WHERE role='employee' AND employee_id=?").bind(employeeId).all();
+      : role==="target"
+        ? await db.prepare("SELECT endpoint,subscription_json FROM push_subscriptions WHERE role='employee' AND employee_id IS NULL").all()
+        : await db.prepare("SELECT endpoint,subscription_json FROM push_subscriptions WHERE role='employee' AND employee_id=?").bind(employeeId).all();
     if(!rows.results?.length) return;
     const vapid=await getPushConfig(db,env.SESSION_SECRET);
     await Promise.all(rows.results.map(async row=>{
@@ -1037,7 +1039,7 @@ async function handleApi(request, env) {
     if(!sub || !isPushServiceEndpoint(String(sub.endpoint||"")) || typeof sub.keys?.p256dh!=="string" || typeof sub.keys?.auth!=="string") return json({error:"بيانات اشتراك الإشعارات غير صحيحة"},400);
     await ensurePushTables(env.DB);
     await getPushConfig(env.DB,env.SESSION_SECRET);
-    await env.DB.prepare("INSERT INTO push_subscriptions(role,employee_id,endpoint,subscription_json) VALUES(?,?,?,?) ON CONFLICT(endpoint) DO UPDATE SET role=excluded.role,employee_id=excluded.employee_id,subscription_json=excluded.subscription_json,updated_at=CURRENT_TIMESTAMP").bind(session.role,session.role==="employee"?session.employeeId:null,sub.endpoint,JSON.stringify(sub)).run();
+    await env.DB.prepare("INSERT INTO push_subscriptions(role,employee_id,endpoint,subscription_json) VALUES(?,?,?,?) ON CONFLICT(endpoint) DO UPDATE SET role=excluded.role,employee_id=excluded.employee_id,subscription_json=excluded.subscription_json,updated_at=CURRENT_TIMESTAMP").bind(session.role==="target"?"employee":session.role,session.role==="employee"?session.employeeId:null,sub.endpoint,JSON.stringify(sub)).run();
     return json({ok:true});
   }
   if (request.method === "POST" && path === "/api/push/unsubscribe") {
