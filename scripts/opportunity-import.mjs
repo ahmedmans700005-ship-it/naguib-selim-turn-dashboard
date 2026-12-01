@@ -34,7 +34,8 @@ if (!items.length) {
     method: "POST",
     headers: {
       "authorization": "Bearer " + token,
-      "content-type": "application/json"
+      "content-type": "application/json",
+      "origin": new URL(worker).origin
     },
     body: JSON.stringify({ items })
   });
