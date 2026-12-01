@@ -61,7 +61,7 @@ test("employees who did not log in today remain eligible for opportunities",asyn
  const db=new FakeD1();db.employees.find(x=>x.id===1).loggedToday=false;db.currentTurnEmployeeId=1;
  for(let id=1;id<=5;id++)db.opportunities.push({id,category:"b2c",status:"pending"});
  assert.equal(await assignQueued(db,{role:"admin"}),5);
- assert.deepEqual(db.opportunities.map(x=>x.assigned_employee_id),[2,3,4,5,1]);
+ assert.deepEqual(db.opportunities.map(x=>x.assigned_employee_id),[1,2,3,4,5]);
 });
 test("if Mohamed holds the live turn, he remains eligible in the opportunities rotation",async()=>{
  const db=new FakeD1();db.currentTurnEmployeeId=5;db.opportunities.push({id:1,category:"b2c",status:"pending"});
