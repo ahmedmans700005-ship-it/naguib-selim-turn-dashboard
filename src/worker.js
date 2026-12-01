@@ -1028,7 +1028,9 @@ async function handleApi(request, env) {
     if(!adminOnly())return json({error:"الأدمن فقط يقدر يختبر إشعارات الفرص"},403);
     await ensurePushTables(env.DB);
     const staff=(await env.DB.prepare("SELECT id,name FROM employees WHERE active=1 AND frozen=0 ORDER BY sort_order,id").all()).results||[];
-    const recipients=staff.map(person=>targetName(person.name)==="طارق"?{name:person.name,role:"target",employeeId:null}:{name:person.name,role:"employee",employeeId:Number(person.id)});
+    const tarek=staff.find(person=>targetName(person.name)==="طارق");
+    const recipients=staff.filter(person=>targetName(person.name)!=="طارق").map(person=>({name:person.name,role:"employee",employeeId:Number(person.id)}));
+    recipients.push({name:tarek?.name||"طارق",role:"target",employeeId:null});
     const reports=await Promise.all(recipients.map(async person=>({name:person.name,role:person.role,...await pushToRecipient(env.DB,env,person.role,person.employeeId,"اختبار إشعارات الفرص","ده اختبار للتأكد إن جهازك يستقبل تنبيهات الفرص الجديدة والتذكير وإعادة التوزيع.","opportunity-push-test-"+person.role+"-"+(person.employeeId??"tareq")+"-"+Date.now(),"/")})));
     return json({ok:true,recipients:reports,totals:reports.reduce((a,r)=>({registered:a.registered+r.registered,accepted:a.accepted+r.accepted,failed:a.failed+r.failed,expired:a.expired+r.expired}),{registered:0,accepted:0,failed:0,expired:0}),message:"accepted تعني أن خدمة Push قبلت الإرسال، ولا تثبت وحدها ظهور الإشعار على الجهاز."});
   }
