@@ -71,9 +71,9 @@ export function isCurtainOrUpholsteryText(value = "") {
   return relevant.test(text) && !clothing.test(text) && !outOfScope.test(text) && !furnitureSale.test(text);
 }
 
-const explicitNeed = /(محتاج|عايز|عاوز|مطلوب|بدور على|بدور عن|مين يعرف|مين يرشح|حد يرشح|حد يفصل|شقتي|فيلا|looking for|need someone|recommend)/i;
+const explicitNeed = /(طلب|محتاج|عايز|عاوز|مطلوب|بدور على|بدور عن|مين يعرف|حد يعرف|مين يرشح|حد يرشح|حد يفصل|شقتي|فيلا|looking for|need someone|recommend)/i;
 const priceIntent = /(سعر|اسعار|تكلفة|بكام|كام|عرض سعر|معاينة|توريد|تنفيذ|price|cost|quote)/i;
-const specificNeed = /(شقة|شقتي|فيلا|بيت|غرفة|صالة|انتريه|صالون|كنب|مشروع|مكتب|فندق|سرير|رعاية|مستشفى|عيادة|apartment|villa|home|room|sofa|project)/i;
+const specificNeed = /(شقة|شقتي|فيلا|بيت|غرفة|صالة|انتريه|صالون|كنب|ستائر|ستاير|تنجيد|منجد|تركيب|مشروع|مكتب|فندق|سرير|رعاية|مستشفى|عيادة|apartment|villa|home|room|sofa|project|curtain|upholstery)/i;
 const egyptLocation = /(القاهرة|الجيزة|الاسكندرية|الإسكندرية|الدقهلية|المنصورة|طلخا|دمياط|طنطا|الغربية|الشرقية|الزقازيق|كفر الشيخ|المنوفية|البحيرة|بني سويف|الفيوم|المنيا|اسيوط|أسيوط|سوهاج|قنا|الاقصر|الأقصر|اسوان|أسوان|بورسعيد|الاسماعيلية|الإسماعيلية|السويس|القليوبية|cairo|giza|alexandria|dakahlia|mansoura|egypt)/i;
 
 export function scoreOpportunity({title="",details="",sourceUrl="",publishedAt="",location="",category=""}={}) {
