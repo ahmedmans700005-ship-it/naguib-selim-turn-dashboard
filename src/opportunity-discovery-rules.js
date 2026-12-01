@@ -28,8 +28,15 @@ function isBusinessProfileOrServicePage(rawUrl) {
   try {
     const url = new URL(rawUrl);
     const host = url.hostname.replace(/^www\./,"").toLowerCase();
-    if (["facebook.com","instagram.com","x.com","twitter.com","linkedin.com"].includes(host)) return false;
     const path = url.pathname.toLowerCase();
+    if (isDirectPublicPost(rawUrl)) return false;
+    if (host === "linkedin.com" || host.endsWith(".linkedin.com")) return /^\/company\//.test(path);
+    if (host === "facebook.com" || host.endsWith(".facebook.com")) {
+      if (/^\/(groups|events|watch|marketplace)(\/|$)/.test(path)) return false;
+      return /^\/pages\//.test(path) || /^\/profile\.php$/.test(path) || /^\/[a-z0-9._-]+\/?$/.test(path);
+    }
+    if (host === "instagram.com" || host.endsWith(".instagram.com")) return /^\/[a-z0-9._]+\/?$/.test(path);
+    if (host === "x.com" || host === "twitter.com") return /^\/[a-z0-9_]+\/?$/.test(path);
     if (/\/(category|tag|search|page|listing|listings|properties|apartments)(\/|$)/.test(path)) return false;
     return true;
   } catch { return false; }
