@@ -235,7 +235,7 @@ async function saveOpportunity(db,item,session){
   const attachment=String(input.attachmentData||"");
   const attachmentName=clean(input.attachmentName||"screenshot.png",180);
   if(!Number.isSafeInteger(id)||(!note&&!attachment))return json({error:"اكتب ملاحظة أو ارفع سكرين شوت إثبات على الأقل"},400);
-  if(attachment&&(!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(attachment)||attachment.length>4*1024*1024))return json({error:"ارفع صورة PNG أو JPG أو WEBP بحجم لا يتجاوز 3 ميجابايت"},400);
+  if(attachment&&(!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(attachment)||attachment.length>(4*1024*1024+256)))return json({error:"ارفع صورة PNG أو JPG أو WEBP بحجم لا يتجاوز 3 ميجابايت"},400);
   const owner=await db.prepare("SELECT id,category,assigned_role,assigned_employee_id,status FROM opportunities WHERE id=?").bind(id).first();
   if(!owner||owner.status!=="assigned"||owner.assigned_role!==session.role||(employee&&Number(owner.assigned_employee_id)!==Number(session.employeeId))||(target&&(owner.category!=="b2b"||owner.assigned_employee_id!==null)))return json({error:"الفرصة لم تعد ضمن فرصك الجديدة"},403);
   const result=await db.prepare("UPDATE opportunities SET status='contacted',contacted_at=CURRENT_TIMESTAMP,contact_note=?,contact_attachment_data=?,contact_attachment_name=?,contacted_by_role=?,contacted_by_employee_id=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='assigned' AND assigned_role=? AND ((?='target' AND assigned_employee_id IS NULL) OR (?='employee' AND assigned_employee_id=?))").bind(note,attachment,attachment?attachmentName:"",session.role,employee?session.employeeId:null,id,session.role,session.role,session.role,employee?session.employeeId:0).run();
