@@ -236,7 +236,7 @@ async function saveOpportunity(db,item,session){
   const input=await request.json().catch(()=>({})),id=Number(input.id),note=clean(input.note,2000);
   const attachment=String(input.attachmentData||"");
   const attachmentName=clean(input.attachmentName||"screenshot.png",180);
-  if(!Number.isSafeInteger(id)||(!note&&!attachment))return json({error:"اكتب ملاحظة أو ارفع سكرين شوت إثبات على الأقل"},400);
+  if(!Number.isSafeInteger(id)||!note||!attachment)return json({error:"لازم تكتب ملاحظات التواصل وترفع سكرين شوت للمحادثة قبل اعتماد الفرصة"},400);
   if(attachment&&(!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(attachment)||attachment.length>(4*1024*1024+256)))return json({error:"ارفع صورة PNG أو JPG أو WEBP بحجم لا يتجاوز 3 ميجابايت"},400);
   const owner=await db.prepare("SELECT id,category,assigned_role,assigned_employee_id,status FROM opportunities WHERE id=?").bind(id).first();
   if(!owner||owner.status!=="assigned"||owner.assigned_role!==session.role||(employee&&Number(owner.assigned_employee_id)!==Number(session.employeeId))||(target&&(owner.category!=="b2b"||owner.assigned_employee_id!==null)))return json({error:"الفرصة لم تعد ضمن فرصك الجديدة"},403);
