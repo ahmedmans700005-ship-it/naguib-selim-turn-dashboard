@@ -130,3 +130,19 @@ test("scope filter accepts curtain and upholstery leads but rejects clothing fab
  assert.equal(isOpportunityInScope({title:"Curtain fabric supplier",location:"Cairo"}),true);
  assert.equal(isOpportunityInScope({title:"Dress fabric supplier",location:"Cairo"}),false);
 });
+
+
+test("internal discovery import rejects requests without the one-run secret",async()=>{
+ const db=new FakeD1();
+ const request=new Request("https://example.test/api/opportunities/internal-import",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({items:[]})});
+ const response=await handleOpportunityApi(request,{DB:db,OPPORTUNITY_INGEST_TOKEN:"one-run-secret"},null,"/api/opportunities/internal-import");
+ assert.equal(response.status,401);
+});
+
+test("internal discovery import accepts only coordinate-backed OpenStreetMap B2B candidates",async()=>{
+ const db=new FakeD1();
+ const request=new Request("https://example.test/api/opportunities/internal-import",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer one-run-secret"},body:JSON.stringify({items:[{platform:"Facebook",category:"b2b",sourceUrl:"https://facebook.com/groups/1/posts/2",title:"محل ستائر",evidence:"coordinates 30,31"}]})});
+ const response=await handleOpportunityApi(request,{DB:db,OPPORTUNITY_INGEST_TOKEN:"one-run-secret"},null,"/api/opportunities/internal-import");
+ assert.equal(response.status,200);
+ assert.equal((await response.json()).invalid,1);
+});
