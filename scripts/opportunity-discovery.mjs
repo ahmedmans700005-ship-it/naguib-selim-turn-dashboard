@@ -454,6 +454,62 @@ async function searchWeb() {
   }
   return { results: all, failures };
 }
+const KOMPASS_DIRECTORIES = [
+  "https://eg.kompass.com/a/%D8%B3%D8%AA%D8%A7%D9%8A%D9%94%D8%B1-%D9%88%D8%B4%D9%8A%D8%B4/15950/",
+  "https://eg.kompass.com/a/%D9%85%D9%81%D8%B1%D9%88%D8%B4%D8%A7%D8%AA-%D8%AA%D9%86%D8%AC%D9%8A%D8%AF/15820/",
+  "https://eg.kompass.com/a/%D8%A7%D9%84%D8%A7%D9%94%D9%82%D9%85%D8%B4%D8%A9-%D9%88%D8%A7%D9%84%D8%B5%D9%88%D9%81-%D9%88%D8%A7%D9%84%D8%B4%D8%B9%D8%B1/12310/"
+];
+function kompassLocation(locality = "") {
+  const value = String(locality || "").replace(/[._]/g, " ").trim();
+  return inferEgyptLocation(value) !== "مصر - يحتاج تحديد ومراجعة"
+    ? inferEgyptLocation(value)
+    : (value ? value + "، مصر" : "مصر - يحتاج تحديد ومراجعة");
+}
+function extractKompassOrganizations(html) {
+  const results = [];
+  const scripts = [...html.matchAll(/<script[^>]*type=["']application\\/ld\\+json["'][^>]*>([\\s\\S]*?)<\\/script>/gi)];
+  for (const script of scripts) {
+    let data;
+    try { data = JSON.parse(script[1]); } catch { continue; }
+    const entries = data?.mainEntity?.itemListElement || [];
+    for (const entry of entries) {
+      const org = entry?.item || entry;
+      const title = String(org?.name || "").trim();
+      const details = String(org?.description || "").trim();
+      const sourceUrl = canonical(org?.url || "");
+      const combined = title + " " + details;
+      if (!title || !sourceUrl || !/(ستائر|ستاير|تنجيد|مفروشات|قماش تنجيد|curtain|drapery|upholstery)/i.test(combined)) continue;
+      if (/(ملابس|فساتين|ملابس جاهزة|clothing|apparel|dress fabric)/i.test(combined)) continue;
+      const location = kompassLocation(org?.address?.addressLocality || "");
+      const phone = String(org?.telephone || "").trim();
+      results.push({
+        platform: "Kompass",
+        sourceUrl,
+        title,
+        identity: title,
+        details: details + (phone ? "\\nرقم منشور بالدليل: " + phone : ""),
+        category: "b2b",
+        location,
+        publishedAt: "",
+        evidence: "ملف شركة عام على Kompass؛ النشاط والوصف والعنوان مستخرجة من بيانات الصفحة العامة",
+        confidence: "review"
+      });
+    }
+  }
+  return results;
+}
+async function searchKompassDirectories() {
+  const settled = await Promise.allSettled(KOMPASS_DIRECTORIES.map(url =>
+    fetchText(url, { headers: { accept: "text/html" } }, 2, 30000)
+  ));
+  const results = [];
+  const failures = [];
+  for (let i = 0; i < settled.length; i++) {
+    if (settled[i].status === "fulfilled") results.push(...extractKompassOrganizations(settled[i].value));
+    else failures.push({ provider: "Kompass directory", query: KOMPASS_DIRECTORIES[i], error: settled[i].reason?.message || "scrape failed" });
+  }
+  return { results, failures };
+}
 async function searchOpenStreetMap() {
   const query = '[out:json][timeout:90];area["ISO3166-1"="EG"]->.egypt;(' +
     'nwr["shop"~"curtain|upholstery"](area.egypt);' +
@@ -514,15 +570,16 @@ async function searchOpenStreetMap() {
   results.reverseGeocodingChecks = reverseGeocodingChecks;
   return results;
 }
-const [web, maps] = await Promise.all([
+const [web, maps, kompass] = await Promise.all([
   searchWeb(),
   searchOpenStreetMap().catch(error => {
     console.warn("OpenStreetMap failed:", error.message);
     return [];
-  })
+  }),
+  searchKompassDirectories()
 ]);
 const unique = new Map();
-for (const item of [...web.results, ...maps]) {
+for (const item of [...web.results, ...maps, ...kompass.results]) {
   const url = canonical(item.sourceUrl);
   if (url && !unique.has(url)) unique.set(url, { ...item, sourceUrl: url });
 }
@@ -542,6 +599,7 @@ const report = {
     googleMapsIndexedResults: web.results.filter(item => item.platform === "Google Maps (indexed)").length,
     socialAndWebResults: web.results.filter(item => item.platform !== "Google Maps (indexed)").length,
     openStreetMapBusinesses: maps.length,
+    kompassCompanies: kompass.results.length,
     reverseGeocodingChecks: maps.reverseGeocodingChecks || 0,
     b2bCandidatesNeedingAdminReview: items.filter(item => item.category === "b2b").length,
     consumerRequestCandidatesNeedingDirectPostAndDateVerification: items.filter(item => item.category === "b2c_candidate").length,
@@ -556,9 +614,9 @@ const report = {
     souqtebBuyerRequestCandidates: items.filter(item => item.platform === "souqteb.com" && item.category === "b2b").length,
     excludedUnrelatedResults: items.filter(item => item.tier === "excluded").length,
     commentsExtracted: 0,
-    failedSearches: web.failures.length
+    failedSearches: web.failures.length + kompass.failures.length
   },
-  failedSearches: web.failures,
+  failedSearches: [...web.failures, ...kompass.failures],
   limitations: [
     "Only publicly indexed search results and public OpenStreetMap records are collected.",
     "Comment threads are not crawled; comments available only inside platform pages are not extracted.",
