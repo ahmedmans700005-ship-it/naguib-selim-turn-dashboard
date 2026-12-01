@@ -12,7 +12,7 @@ function isDirectPublicPost(rawUrl) {
     const host = url.hostname.replace(/^www\./,"").toLowerCase();
     const path = url.pathname.toLowerCase();
     if (host === "facebook.com" || host.endsWith(".facebook.com")) {
-      return /\/posts\/|\/permalink\.php$|\/photo\.php$|\/videos\/|\/reel\/|\/groups\/[^/]+\/posts\//.test(path) ||
+      return /\/posts\/|\/permalink\.php$|\/photo\.php$|\/videos\/|\/reel\/|\/groups\/[^/]+\/(?:posts|permalink)\//.test(path) ||
         (path === "/" && url.searchParams.has("story_fbid"));
     }
     if (host === "instagram.com" || host.endsWith(".instagram.com")) return /^\/(p|reel|tv)\//.test(path);
@@ -93,9 +93,11 @@ export function scoreOpportunity({title="",details="",sourceUrl="",publishedAt="
   score+=15; reasons.push("تخصص ستائر أو تنجيد واضح");
   if (egyptLocation.test(location+" "+text)) {score+=10; reasons.push("موقع داخل مصر ظاهر");}
   const age=Date.parse(publishedAt);
-  const dateVerified=Number.isFinite(age)&&age<=Date.now()&&age>=Date.now()-7*86400000;
-  if(dateVerified){const days=(Date.now()-age)/86400000;score+=days<=2?10:5;reasons.push("تاريخ النشر موثق داخل آخر 7 أيام");}
-  else reasons.push("تاريخ النشر غير متحقق؛ لا يسمح بالتوزيع");
+  const requiresRecentPostDate = directPost || directMarketplacePost;
+  const dateVerified = !requiresRecentPostDate || (Number.isFinite(age) && age<=Date.now() && age>=Date.now()-3*86400000);
+  if (requiresRecentPostDate && dateVerified) { const days=(Date.now()-age)/86400000; score+=days<=2?10:5; reasons.push("تاريخ المنشور موثق داخل آخر 3 أيام"); }
+  else if (requiresRecentPostDate) reasons.push("تاريخ المنشور غير متحقق أو أقدم من 3 أيام؛ لا يسمح بالتوزيع");
+  else reasons.push("مصدر نشاط تجاري عام؛ لا ينطبق عليه شرط حداثة المنشور");
   if (directPost) {score+=5; reasons.push("رابط منشور اجتماعي مباشر");}
   if (directMarketplacePost) {score+=5; reasons.push("طلب منشور مباشر على سوق تجاري عام");}
   if (/(طبية|رعاية|فواصل سرير|medical|pvc)/i.test(text)) reasons.push("توافق نوع القماش الطبي يحتاج مراجعة قبل اعتباره فرصة لأقمشة الستائر المعتادة");
