@@ -1,5 +1,5 @@
 const norm = value => String(value || "").normalize("NFKC").toLowerCase().replace(/[أإآ]/g,"ا").replace(/[ىي]/g,"ي").replace(/[\u064B-\u065F\u0670ـ]/g,"").replace(/\s+/g," ").trim();
-const relevant = /(ستائر|ستاير|ستاره|ستارة|تنجيد|انتريه|انتريهات|مفروشات|كرانيش|بلاند|curtain|drapery|upholstery|upholsterer|upholstered|window blind|interior design)/i;
+const relevant = /(ستائر|ستاير|ستاره|ستارة|تنجيد|انتريه|انتريهات|مفروشات|كرانيش|بلاند|curtain|drapery|upholstery|upholsterer|upholstered|window blind)/i;
 const clothing = /(ملابس|فساتين|فستان|أزياء|ازياء|ملابس جاهزة|menswear|womenswear|clothing|apparel|dress fabric)/i;
 const buyerIntent = /(عايز(?:ة)?|عاوز(?:ة)?|محتاج(?:ة)?|محتاج حد|بدور على|بدور عن|مطلوب(?:ة)?(?: لي)?|مين يعرف|حد يعرف|مين يعمل|اريد|أريد|ابحث عن|looking for|need(?:ing)?|anyone know|recommend(?:ation)?)/i;
 const sellerIntent = /(مصنع|مصانع|تاجر|تجار|جملة|معرض|محل|شركة|مورد|وكيل|متخصص|نقدم|نوفر|خدمات|تصنيع|مبيعات|اتصل بنا|تواصل معنا|توريد بالجملة|توريد للمشروعات|توريد للشركات|manufacturer|wholesale|supplier|showroom|curtain shop|upholstery shop|we offer|our services)/i;
@@ -15,10 +15,20 @@ function isDirectPublicPost(rawUrl) {
     }
     if (host === "instagram.com" || host.endsWith(".instagram.com")) return /^\/(p|reel|tv)\//.test(path);
     if (host === "x.com" || host === "twitter.com") return /\/status\/\d+/.test(path);
+    if (host === "linkedin.com" || host.endsWith(".linkedin.com")) return /\/posts\/|\/feed\/update\//.test(path);
     return false;
-  } catch {
-    return false;
-  }
+  } catch { return false; }
+}
+
+function isBusinessProfileOrServicePage(rawUrl) {
+  try {
+    const url = new URL(rawUrl);
+    const host = url.hostname.replace(/^www\./,"").toLowerCase();
+    if (["facebook.com","instagram.com","x.com","twitter.com","linkedin.com"].includes(host)) return false;
+    const path = url.pathname.toLowerCase();
+    if (/\/(category|tag|search|page|listing|listings|properties|apartments)(\/|$)/.test(path)) return false;
+    return true;
+  } catch { return false; }
 }
 
 export function classifySearchResult({ title = "", details = "", sourceUrl = "" }) {
@@ -27,7 +37,7 @@ export function classifySearchResult({ title = "", details = "", sourceUrl = "" 
   const buyer = buyerIntent.test(text);
   const seller = sellerIntent.test(text);
   if (buyer && !seller && isDirectPublicPost(sourceUrl)) return "b2c_candidate";
-  if (seller) return "b2b";
+  if (seller && isBusinessProfileOrServicePage(sourceUrl)) return "b2b";
   return "review";
 }
 
@@ -36,8 +46,7 @@ export function classifyOsmBusiness(type = "", name = "") {
   const label = norm(name);
   if (clothing.test(label)) return "review";
   if (tag === "curtain" || tag === "upholstery" || tag === "upholsterer") return "b2b";
-  if (tag === "interior_design" && /(ديكور|تصميم|interior|design)/i.test(label)) return "b2b";
-  // Generic furniture/fabric/architect/textile records are not qualified leads.
+  if (tag === "interior_design" && /(ديكور|تصميم|interior|design)/i.test(label) && relevant.test(label)) return "b2b";
   return "review";
 }
 
@@ -46,26 +55,32 @@ export function isCurtainOrUpholsteryText(value = "") {
   return relevant.test(text) && !clothing.test(text);
 }
 
-
 const explicitNeed = /(محتاج|عايز|عاوز|مطلوب|بدور على|بدور عن|مين يعرف|مين يرشح|حد يرشح|حد يفصل|شقتي|فيلا|looking for|need someone|recommend)/i;
 const priceIntent = /(سعر|اسعار|تكلفة|بكام|كام|عرض سعر|معاينة|توريد|تنفيذ|price|cost|quote)/i;
 const specificNeed = /(شقة|شقتي|فيلا|بيت|غرفة|صالة|انتريه|صالون|كنب|مشروع|مكتب|فندق|apartment|villa|home|room|sofa|project)/i;
 const egyptLocation = /(القاهرة|الجيزة|الاسكندرية|الإسكندرية|الدقهلية|المنصورة|طلخا|دمياط|طنطا|الغربية|الشرقية|الزقازيق|كفر الشيخ|المنوفية|البحيرة|بني سويف|الفيوم|المنيا|اسيوط|أسيوط|سوهاج|قنا|الاقصر|الأقصر|اسوان|أسوان|بورسعيد|الاسماعيلية|الإسماعيلية|السويس|القليوبية|cairo|giza|alexandria|dakahlia|mansoura|egypt)/i;
 
-export function scoreOpportunity({title="",details="",sourceUrl="",publishedAt="",location=""}={}) {
+export function scoreOpportunity({title="",details="",sourceUrl="",publishedAt="",location="",category=""}={}) {
   const text = norm(title+" "+details);
+  const relevantLead = relevant.test(text) && !clothing.test(text);
+  const directPost = isDirectPublicPost(sourceUrl);
   const reasons=[];
   let score=0;
-  if (explicitNeed.test(text)) {score+=30; reasons.push("طلب أو احتياج صريح");}
-  if (priceIntent.test(text)) {score+=15; reasons.push("سؤال عن سعر أو تكلفة أو تنفيذ");}
+  if (!relevantLead) {
+    return {score:0,reasons:["المحتوى لا يثبت أنه عن أقمشة الستائر أو التنجيد"],tier:"excluded",dateVerified:false,eligibleForDistribution:false};
+  }
+  if (explicitNeed.test(text) && directPost) {score+=30; reasons.push("طلب شراء/خدمة صريح في منشور مباشر");}
+  if (priceIntent.test(text)) {score+=15; reasons.push("إشارة لسعر أو تكلفة أو تنفيذ");}
   if (specificNeed.test(text)) {score+=15; reasons.push("احتياج أو مشروع محدد");}
-  if (relevant.test(text) && !clothing.test(text)) {score+=15; reasons.push("تخصص ستائر أو تنجيد واضح");}
+  score+=15; reasons.push("تخصص ستائر أو تنجيد واضح");
   if (egyptLocation.test(location+" "+text)) {score+=10; reasons.push("موقع داخل مصر ظاهر");}
   const age=Date.parse(publishedAt);
   const dateVerified=Number.isFinite(age)&&age<=Date.now()&&age>=Date.now()-7*86400000;
-  if(dateVerified){const days=(Date.now()-age)/86400000;score+=days<=2?10:5;reasons.push("تاريخ داخل آخر 7 أيام");}
-  else reasons.push("تاريخ النشر غير متحقق؛ مراجعة يدوية");
-  if (isDirectPublicPost(sourceUrl)) {score+=5; reasons.push("رابط منشور اجتماعي مباشر");}
+  if(dateVerified){const days=(Date.now()-age)/86400000;score+=days<=2?10:5;reasons.push("تاريخ النشر موثق داخل آخر 7 أيام");}
+  else reasons.push("تاريخ النشر غير متحقق؛ لا يسمح بالتوزيع");
+  if (directPost) {score+=5; reasons.push("رابط منشور اجتماعي مباشر");}
   score=Math.min(100,score);
-  return {score,reasons,tier:score>=80?"strong":score>=60?"promising":score>=40?"review":"weak",dateVerified};
+  const eligibleForDistribution = dateVerified && score>=80 && (directPost || category==="b2b");
+  const tier = !dateVerified ? "unverified" : score>=80?"strong":score>=60?"promising":score>=40?"review":"weak";
+  return {score,reasons,tier,dateVerified,eligibleForDistribution};
 }
