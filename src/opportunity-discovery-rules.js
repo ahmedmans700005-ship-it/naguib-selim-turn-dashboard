@@ -1,7 +1,7 @@
 const norm = value => String(value || "").normalize("NFKC").toLowerCase().replace(/[أإآ]/g,"ا").replace(/[ىي]/g,"ي").replace(/[\u064B-\u065F\u0670ـ]/g,"").replace(/\s+/g," ").trim();
 const relevant = /(ستائر|ستاير|ستاره|ستارة|تنجيد|انتريه|انتريهات|مفروشات|كرانيش|بلاند|curtain|drapery|upholstery|upholsterer|upholstered|window blind)/i;
 const clothing = /(ملابس|فساتين|فستان|أزياء|ازياء|ملابس جاهزة|menswear|womenswear|clothing|apparel|dress fabric)/i;
-const buyerIntent = /(عايز(?:ة)?|عاوز(?:ة)?|محتاج(?:ة)?|محتاج حد|بدور على|بدور عن|مطلوب(?:ة)?(?: لي)?|مين يعرف|حد يعرف|مين يعمل|اريد|أريد|ابحث عن|looking for|need(?:ing)?|anyone know|recommend(?:ation)?)/i;
+const buyerIntent = /(عايز(?:ة)?|عاوز(?:ة)?|محتاج(?:ة)?|محتاج حد|بدور على|بدور عن|مطلوب(?:ة)?(?: لي)?|مين يعرف|حد يعرف|مين يعمل|في حد بيعمل|حد بيعمل|مين شغال|اريد|أريد|ابحث عن|looking for|need(?:ing)?|anyone know|recommend(?:ation)?)/i;
 const sellerIntent = /(مصنع|مصانع|تاجر|تجار|جملة|معرض|محل|شركة|مورد|وكيل|متخصص|نقدم|نوفر|خدمات|تصنيع|مبيعات|اتصل بنا|تواصل معنا|توريد بالجملة|توريد للمشروعات|توريد للشركات|manufacturer|wholesale|supplier|showroom|curtain shop|upholstery shop|we offer|our services)/i;
 
 function isDirectPublicPost(rawUrl) {
