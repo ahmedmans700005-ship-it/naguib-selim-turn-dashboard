@@ -52,6 +52,8 @@ export function classifyOsmBusiness(type = "", name = "") {
   if (clothing.test(label)) return "review";
   if (tag === "curtain" || tag === "upholstery" || tag === "upholsterer") return "b2b";
   if (tag === "interior_design" && /(ديكور|تصميم|interior|design)/i.test(label) && relevant.test(label)) return "b2b";
+  if (["architect","construction_company","builder","contractor"].includes(tag) &&
+      /(مكتب|شركة|مهندس|تشطيب|ديكور|architecture|architect|engineering|construction|contractor|fit.?out|interior)/i.test(label)) return "b2b";
   return "review";
 }
 
