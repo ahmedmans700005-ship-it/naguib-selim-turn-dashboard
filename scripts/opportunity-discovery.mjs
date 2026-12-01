@@ -45,13 +45,15 @@ function classify(text) {
 }
 function extractDuck(html, query) {
   const out=[];
-  const blocks=html.match(/<div class="result[^>]*>[\s\S]*?<\/div>\s*<\/div>/g)||[];
-  for (const block of blocks) {
-    const href=block.match(/class="result__a"[^>]*href="([^"]+)"/i)?.[1];
-    const title=strip(block.match(/class="result__a"[^>]*>([\s\S]*?)<\/a>/i)?.[1]||"");
-    const snippet=strip(block.match(/class="result__snippet"[^>]*>([\s\S]*?)<\/a>|class="result__snippet"[^>]*>([\s\S]*?)<\/div>/i)?.[1]||block);
-    const url=canonical(decode(href||""));
-    if(url&&title)out.push({platform:new URL(url).hostname,sourceUrl:url,title,details:snippet,category:classify(title+" "+snippet),location:"مصر",publishedAt:"",evidence:"نتيجة مفهرسة بمحرك بحث عام؛ التاريخ والطلب يحتاجان مراجعة الأدمن",confidence:"review",searchQuery:query});
+  const anchors=[...html.matchAll(/<a[^>]*class="result__a"[^>]*href="([^"]+)"[^>]*>([\\s\\S]*?)<\\/a>/gi)];
+  for (const match of anchors) {
+    let href=decode(match[1]||"");
+    try { const redirect=new URL(href,"https://duckduckgo.com"); href=redirect.searchParams.get("uddg")||href; } catch {}
+    const url=canonical(href);
+    const title=strip(match[2]||"");
+    const window=html.slice(match.index||0,(match.index||0)+2600);
+    const snippet=strip(window.match(/class="result__snippet"[^>]*>([\\s\\S]*?)<\\/div>/i)?.[1]||"");
+    if(url&&title&&/^https?:\\/\\//i.test(url))out.push({platform:new URL(url).hostname,sourceUrl:url,title,details:snippet,category:classify(title+" "+snippet),location:"مصر - يحتاج تحديد",publishedAt:"",evidence:"نتيجة مفهرسة بمحرك بحث عام؛ التاريخ والطلب يحتاجان مراجعة الأدمن",confidence:"review",searchQuery:query});
   }
   return out;
 }
