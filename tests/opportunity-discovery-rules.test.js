@@ -72,3 +72,16 @@ test("unrelated property or furniture listings cannot gain opportunity score", (
   assert.equal(result.score,0);
   assert.equal(result.tier,"excluded");
 });
+
+test("mattresses and bedding are always outside the Naguib opportunity scope", () => {
+  assert.equal(classifySearchResult({title:"محتاج منجد للمراتب القطن",details:"حد يعرف منجد؟",sourceUrl:"https://www.facebook.com/groups/123/posts/456/"}),"review");
+  assert.equal(classifySearchResult({title:"مطلوب تنجيد مرتبة طبية",details:"عايز حد يعدل المقاس",sourceUrl:"https://www.facebook.com/groups/123/posts/789/"}),"review");
+  assert.equal(isCurtainOrUpholsteryText("محتاج منجد للمراتب القطن"),false);
+  const result=scoreOpportunity({title:"محتاج منجد للمراتب القطن",sourceUrl:"https://www.facebook.com/groups/123/posts/456/",publishedAt:new Date().toISOString(),category:"b2c_candidate"});
+  assert.equal(result.eligibleForDistribution,false);
+});
+
+test("furniture-for-sale ads are not customer upholstery requests", () => {
+  assert.equal(classifySearchResult({title:"انتريه للبيع بحالة ممتازة",details:"متنجد جديد",sourceUrl:"https://www.facebook.com/groups/123/posts/456/"}),"review");
+  assert.equal(isCurtainOrUpholsteryText("انتريه للبيع متنجد جديد"),false);
+});
