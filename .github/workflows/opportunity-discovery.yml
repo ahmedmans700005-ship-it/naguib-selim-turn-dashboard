@@ -7,6 +7,7 @@ on:
     paths:
       - "scripts/opportunity-discovery.mjs"
       - "scripts/opportunity-import.mjs"
+      - "scripts/opportunity-seed-import.mjs"
       - "src/opportunities.js"
       - "src/opportunity-discovery-rules.js"
       - "tests/opportunity-discovery-rules.test.js"
