@@ -151,10 +151,10 @@ function canonical(raw) {
 function extractBingRssResults(xml, query) {
   const results = [];
   const field = (item, name) => {
-    const match = item.match(new RegExp("<" + name + ">([\\\\s\\\\S]*?)</" + name + ">", "i"));
-    return match ? decode(match[1].replace(/^<!\\[CDATA\\[/, "").replace(/\\]\\]>$/, "").trim()) : "";
+    const match = item.match(new RegExp("<" + name + ">([\\s\\S]*?)</" + name + ">", "i"));
+    return match ? decode(match[1].replace(/^<!\[CDATA\[/, "").replace(/\]\]>$/, "").trim()) : "";
   };
-  for (const match of xml.matchAll(/<item>([\\s\\S]*?)<\\/item>/gi)) {
+  for (const match of xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)) {
     const item = match[1];
     const url = canonical(field(item, "link"));
     const title = strip(field(item, "title"));
