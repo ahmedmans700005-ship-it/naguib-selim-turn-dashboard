@@ -207,7 +207,7 @@ export async function handleOpportunityApi(request,env,session,path,notify){
  if(request.method==="GET"&&path==="/api/opportunities"){
   await processOpportunityTimeouts(db,notify);
   if(admin){
-   const rows=await withSources(db,(await db.prepare("SELECT o.*,CASE WHEN o.assigned_role='target' THEN 'طارق' ELSE e.name END AS assigned_name FROM opportunities o LEFT JOIN employees e ON e.id=o.assigned_employee_id ORDER BY CASE o.status WHEN 'pending' THEN 0 WHEN 'assigned' THEN 1 ELSE 2 END,o.created_at DESC,o.id DESC").all()).results||[]);
+   const rows=await withSources(db,(await db.prepare("SELECT o.*,CASE WHEN o.assigned_role='target' THEN 'طارق' ELSE e.name END AS assigned_name FROM opportunities o LEFT JOIN employees e ON e.id=o.assigned_employee_id WHERE o.status<>'invalid' ORDER BY CASE o.status WHEN 'pending' THEN 0 WHEN 'assigned' THEN 1 ELSE 2 END,o.created_at DESC,o.id DESC").all()).results||[]);
    const events=(await db.prepare("SELECT v.*,CASE WHEN v.from_role='target' THEN 'طارق' ELSE f.name END AS from_name,CASE WHEN v.to_role='target' THEN 'طارق' ELSE t.name END AS to_name FROM opportunity_events v LEFT JOIN employees f ON f.id=v.from_employee_id LEFT JOIN employees t ON t.id=v.to_employee_id ORDER BY v.id DESC LIMIT 500").all()).results||[];
    for(const row of rows){if(row.contacted_by_role==='target')row.contacted_by_name='طارق';else if(row.contacted_by_employee_id){const owner=await db.prepare("SELECT name FROM employees WHERE id=?").bind(row.contacted_by_employee_id).first();row.contacted_by_name=owner?.name||'';}}
    return json({rows,events,counts:{pending:rows.filter(x=>x.status==="pending").length,assigned:rows.filter(x=>x.status==="assigned").length,contacted:rows.filter(x=>x.status==="contacted").length}});
@@ -238,6 +238,18 @@ async function saveOpportunity(db,item,session){
  if(Number(result.meta?.changes||0)===1)await event(db,row.id,session,"created","أضيفت إلى قائمة الأدمن دون توزيع");else await mergeDuplicateOpportunity(db,sourceKey,item,session);
  return {duplicate:Number(result.meta?.changes||0)!==1,id:Number(row.id)};
 }
+ if(request.method==="POST"&&path==="/api/opportunities/quarantine-foreign"){
+  if(!admin)return json({error:"الأدمن فقط يستبعد المصادر غير المصرية"},403);
+  const bad=(await db.prepare("SELECT DISTINCT o.id FROM opportunities o LEFT JOIN opportunity_sources s ON s.opportunity_id=o.id WHERE o.status IN ('pending','assigned') AND (lower(o.source_url) LIKE '%://%.sa/%' OR lower(o.source_url) LIKE '%://%.com.sa/%' OR lower(s.source_url) LIKE '%://%.sa/%' OR lower(s.source_url) LIKE '%://%.com.sa/%' OR lower(o.source_url) LIKE '%://muqawil.org/%' OR lower(s.source_url) LIKE '%://muqawil.org/%')").all()).results||[];
+  let quarantined=0;
+  for(const row of bad){
+   const result=await db.prepare("UPDATE opportunities SET status='invalid',updated_at=CURRENT_TIMESTAMP WHERE id=? AND status IN ('pending','assigned')").bind(row.id).run();
+   if(Number(result.meta?.changes||0)!==1)continue;
+   await event(db,row.id,session,"excluded","استبعاد إداري: مصدر أجنبي أو غير مثبت أنه مصري؛ تم إخفاء الفرصة من قوائم الموظفين مع الاحتفاظ بسجلها.");
+   quarantined++;
+  }
+  return json({ok:true,quarantined});
+ }
  if(request.method==="POST"&&path==="/api/opportunities/create"){
   if(!admin)return json({error:"الأدمن فقط يضيف الفرص"},403);
   const input=await request.json().catch(()=>({})),result=await saveOpportunity(db,input,session);
