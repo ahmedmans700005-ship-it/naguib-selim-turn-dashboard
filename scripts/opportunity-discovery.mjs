@@ -399,26 +399,31 @@ async function verifyDirectPostDates(items) {
 async function searchWeb() {
   const all = [];
   const failures = [];
-  for (const query of SEARCHES) {
-    const attempts = await Promise.allSettled([
-      fetchText("https://html.duckduckgo.com/html/?q=" + encodeURIComponent(query), {
-        headers: { accept: "text/html" }
-      }, 1, 10000),
-      fetchText("https://www.bing.com/search?format=rss&q=" + encodeURIComponent(query), {
-        headers: { accept: "application/rss+xml, application/xml, text/xml" }
-      }, 1, 10000)
-    ]);
-    if (attempts[0].status === "fulfilled") all.push(...extractSearchResults(attempts[0].value, query));
-    else {
-      failures.push({ provider: "DuckDuckGo HTML", query, error: attempts[0].reason?.message || "search failed" });
-      console.warn("DuckDuckGo search failed:", query, attempts[0].reason?.message);
+  const batchSize = 4;
+  for (let offset = 0; offset < SEARCHES.length; offset += batchSize) {
+    const batch = SEARCHES.slice(offset, offset + batchSize);
+    const settled = await Promise.all(batch.map(async query => {
+      const attempts = await Promise.allSettled([
+        fetchText("https://html.duckduckgo.com/html/?q=" + encodeURIComponent(query), {
+          headers: { accept: "text/html" }
+        }, 1, 10000),
+        fetchText("https://www.bing.com/search?format=rss&q=" + encodeURIComponent(query), {
+          headers: { accept: "application/rss+xml, application/xml, text/xml" }
+        }, 1, 10000)
+      ]);
+      const results = [];
+      const failed = [];
+      if (attempts[0].status === "fulfilled") results.push(...extractSearchResults(attempts[0].value, query));
+      else failed.push({ provider: "DuckDuckGo HTML", query, error: attempts[0].reason?.message || "search failed" });
+      if (attempts[1].status === "fulfilled") results.push(...extractBingRssResults(attempts[1].value, query));
+      else failed.push({ provider: "Bing RSS", query, error: attempts[1].reason?.message || "search failed" });
+      return { results, failures: failed };
+    }));
+    for (const item of settled) {
+      all.push(...item.results);
+      failures.push(...item.failures);
     }
-    if (attempts[1].status === "fulfilled") all.push(...extractBingRssResults(attempts[1].value, query));
-    else {
-      failures.push({ provider: "Bing RSS", query, error: attempts[1].reason?.message || "search failed" });
-      console.warn("Bing RSS search failed:", query, attempts[1].reason?.message);
-    }
-    await sleep(1200);
+    await sleep(700);
   }
   return { results: all, failures };
 }
