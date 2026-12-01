@@ -11,6 +11,7 @@ const knownEgyptAreas = /(القاهرة|الجيزة|الإسكندرية|ال�
 const excluded = /(سيناء|شرم الشيخ|دهب|نويبع|طابا|العريش|رفح|الشيخ زويد|سانت كاترين|حلايب|شلاتين|ابو رماد|الفرافرة|الداخلة|الخارجة|باريس|بلاط|سيوة|السلوم|north sinai|south sinai)/i;
 const specificEgyptArea = /(القاهرة|الجيزة|الإسكندرية|الاسكندرية|الدقهلية|الدقهليه|المنصورة|المنصوره|ميت غمر|أجا|اجا|دكرنس|شربين|بلقاس|طلخا|دمياط|طنطا|الغربية|الشرقية|الزقازيق|كفر الشيخ|المنوفية|البحيرة|بني سويف|الفيوم|المنيا|أسيوط|سوهاج|قنا|الأقصر|اسوان|أسوان|بورسعيد|الإسماعيلية|السويس|القليوبية|شبين الكوم|العاشر من رمضان|مدينة نصر|القاهرة الجديدة|cairo|giza|alexandria|dakahlia|mansoura|talkha|damietta|tanta|gharbia|sharqia|zagazig)/i;
 const foreignSignals = /(المملكة العربية السعودية|السعودي|السعودية|صفوى|المنطقة الشرقية|الرياض|جدة|الدمام|مكة المكرمة|المدينة المنورة|saudi arabia|riyadh|jeddah|dammam)/i;
+const outOfScope = /(مراتب|مرتبة|مراتب قطن|مراتب طبي|مخدات|ملايات|لحاف|بطاطين|سجاد|موكيت|تنجيد سيارات|فرش سيارات|car upholstery|mattress|bedding|carpet|rug|automotive upholstery|للبيع|انتريه للبيع|صالون للبيع|ركنة للبيع|ركنه للبيع|كنبة للبيع|كنب للبيع|معروض للبيع|مستعمل للبيع|sofa for sale)/i;
 const socialPost = url => {
   try {
     const u = new URL(url), h = u.hostname.toLowerCase().replace(/^www[.]/i, ""), p = u.pathname.toLowerCase();
@@ -23,6 +24,7 @@ const socialPost = url => {
 const items = (report.items || []).flatMap(item => {
   const category = item.category === "b2c_candidate" ? "b2c" : item.category;
   if (!["b2b", "b2c"].includes(category)) return [];
+  if (outOfScope.test([item.title,item.details,item.evidence].join(" "))) return [];
   if (!knownEgyptAreas.test(String(item.location || "")) || excluded.test(String(item.location || ""))) return [];
   if (category === "b2c" && (!item.eligibleForDistribution || !item.dateVerified || !socialPost(item.sourceUrl))) return [];
   if (category === "b2b") {
