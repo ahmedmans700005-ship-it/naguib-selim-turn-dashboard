@@ -1,8 +1,20 @@
 import { writeFile } from "node:fs/promises";
-import { classifySearchResult, classifyOsmBusiness } from "../src/opportunity-discovery-rules.js";
+import { classifySearchResult, classifyOsmBusiness, scoreOpportunity } from "../src/opportunity-discovery-rules.js";
 
 const SEARCHES = [
   "طلب ستائر تفصيل ستائر عايز ستاير مصر",
+  "محتاج ستاير لشقة جديدة المنصورة",
+  "مين يرشح محل ستائر قريب مني مصر",
+  "حد يفصل ستائر رول وبلاك اوت مصر",
+  "مطلوب منجد انتريه وكنب في الدقهلية",
+  "عايز اجدد تنجيد الصالون وعايز اسعار",
+  "طلب تنجيد كراسي سفرة وكنب مصر",
+  "مطلوب توريد ستائر لمشروع فندق او مكتب مصر",
+  "site:facebook.com/groups مطلوب ستاير شقة محتاج حد",
+  "site:facebook.com/groups تنجيد انتريه مين يرشح",
+  "site:instagram.com/p تفصيل ستائر محتاج",
+  "site:x.com ستائر محتاج حد يفصل",
+  "site:linkedin.com/posts توريد ستائر مشروع مصر",
   "محتاج حد يفصل ستائر لشقة مصر",
   "مين يعرف منجد انتريهات تنجيد صالون مصر",
   "مطلوب قماش ستائر أو قماش تنجيد مصر",
@@ -190,7 +202,7 @@ for (const item of [...web.results, ...maps]) {
   const url = canonical(item.sourceUrl);
   if (url && !unique.has(url)) unique.set(url, { ...item, sourceUrl: url });
 }
-const items = [...unique.values()];
+const items = [...unique.values()].map(item => ({...item, ...scoreOpportunity(item), commentsAvailable: false}));
 const report = {
   generatedAt: new Date().toISOString(),
   schedule: "every 3 hours (GitHub Actions UTC schedule)",
@@ -203,12 +215,12 @@ const report = {
     b2bCandidatesNeedingAdminReview: items.filter(item => item.category === "b2b").length,
     consumerRequestCandidatesNeedingDirectPostAndDateVerification: items.filter(item => item.category === "b2c_candidate").length,
     manualReviewCandidates: items.filter(item => item.category === "review").length,
-    uniqueCandidates: items.length,
+    uniqueCandidates: items.length,\n    dateVerifiedWithinSevenDays: items.filter(item => item.dateVerified).length,\n    unknownOrUnverifiedDate: items.filter(item => !item.dateVerified).length,\n    strongScoredCandidates: items.filter(item => item.tier === "strong").length,\n    commentsExtracted: 0,
     failedSearches: web.failures.length
   },
   failedSearches: web.failures,
   limitations: [
-    "Only publicly indexed search results and public OpenStreetMap records are collected.",
+    "Only publicly indexed search results and public OpenStreetMap records are collected.",\n    "Comment threads are not crawled; comments available only inside platform pages are not extracted.",\n    "Results without a verified publication timestamp are not confirmed to be within seven days.",\n    "Scores prioritize review and are not a verified probability of sale.",
     "Facebook/Instagram/X/LinkedIn private groups, non-indexed posts, comments, and logged-in content are not guaranteed to be accessible.",
     "Google Maps results are limited to listings indexed by the public search engine; this is not the paid Google Places API.",
     "Generic furniture/fabric/architect records are held for review and are not treated as curtain/upholstery leads.",
