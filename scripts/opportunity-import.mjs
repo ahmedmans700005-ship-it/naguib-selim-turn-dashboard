@@ -30,17 +30,24 @@ if (!items.length) {
   }));
 } else {
   if (items.length > 100) throw new Error("Candidate batch exceeds the safe import limit");
-  const response = await fetch(worker + "/api/opportunities/internal-import", {
-    method: "POST",
-    headers: {
-      "authorization": "Bearer " + token,
-      "content-type": "application/json",
-      "origin": new URL(worker).origin
-    },
-    body: JSON.stringify({ items })
-  });
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok || !result.ok) {
+  let response, result = {};
+  for (let attempt = 1; attempt <= 6; attempt++) {
+    response = await fetch(worker + "/api/opportunities/internal-import", {
+      method: "POST",
+      headers: {
+        "authorization": "Bearer " + token,
+        "content-type": "application/json",
+        "origin": new URL(worker).origin
+      },
+      body: JSON.stringify({ items })
+    });
+    result = await response.json().catch(() => ({}));
+    if (response.ok && result.ok) break;
+    if (response.status === 503 && attempt < 6) {
+      console.log("Worker import secret is still propagating; retry " + (attempt + 1) + "/6");
+      await new Promise(resolve => setTimeout(resolve, 2000 * attempt));
+      continue;
+    }
     throw new Error("Opportunity import failed: HTTP " + response.status + " " + JSON.stringify(result));
   }
   console.log(JSON.stringify({

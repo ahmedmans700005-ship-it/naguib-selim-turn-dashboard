@@ -123,7 +123,8 @@ export async function handleOpportunityApi(request,env,session,path){
  const admin=session?.role==="admin",employee=session?.role==="employee",target=session?.role==="target";
  if(request.method==="POST"&&path==="/api/opportunities/internal-import"){
   const supplied=request.headers.get("authorization")||"";
-  if(!env.OPPORTUNITY_INGEST_TOKEN||supplied!=="Bearer "+env.OPPORTUNITY_INGEST_TOKEN)return json({error:"غير مصرح"},401);
+  if(!env.OPPORTUNITY_INGEST_TOKEN)return json({error:"تهيئة الاستيراد لم تكتمل بعد"},503);
+  if(supplied!=="Bearer "+env.OPPORTUNITY_INGEST_TOKEN)return json({error:"غير مصرح"},401);
   await ensureOpportunityTables(db);
   const input=await request.json().catch(()=>({})),items=Array.isArray(input.items)?input.items:[];
   if(items.length>100)return json({error:"الحد الأقصى 100 فرصة في الدفعة"},400);
