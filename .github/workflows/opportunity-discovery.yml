@@ -2,12 +2,10 @@ name: Opportunity public-source discovery
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths:
-      - "scripts/opportunity-discovery.mjs"
-      - ".github/workflows/opportunity-discovery.yml"
+  workflow_run:
+    workflows: ["Deploy Turn Dashboard to Cloudflare"]
+    types: [completed]
+    branches: [main]
   schedule:
     - cron: "17 */3 * * *"
 
@@ -20,8 +18,9 @@ concurrency:
 
 jobs:
   discover:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -29,8 +28,15 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 22
-      - name: Validate collector syntax
-        run: node --check scripts/opportunity-discovery.mjs
+      - name: Install Wrangler
+        run: npm install --ignore-scripts
+      - name: Validate collector and importer syntax
+        run: |
+          node --check src/opportunity-discovery-rules.js
+          node --check scripts/opportunity-discovery.mjs
+          node --check scripts/opportunity-import.mjs
+      - name: Test opportunity discovery quality rules
+        run: node --test tests/opportunity-discovery-rules.test.js
       - name: Discover publicly indexed posts and geographic business listings
         run: node scripts/opportunity-discovery.mjs
       - name: Save discovery results for admin review
@@ -39,3 +45,24 @@ jobs:
           name: opportunity-discovery-results
           path: opportunity-discovery.json
           retention-days: 14
+      - name: Create one-run import credential
+        run: |
+          set -euo pipefail
+          token="$(openssl rand -hex 32)"
+          echo "::add-mask::$token"
+          echo "OPPORTUNITY_INGEST_TOKEN=$token" >> "$GITHUB_ENV"
+          printf '%s' "$token" | npx wrangler secret put OPPORTUNITY_INGEST_TOKEN
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Import and distribute qualified B2B map candidates
+        run: node scripts/opportunity-import.mjs
+        env:
+          OPPORTUNITY_INGEST_TOKEN: ${{ env.OPPORTUNITY_INGEST_TOKEN }}
+          OPPORTUNITY_WORKER_URL: https://naguib-selim-turn-dashboard.ahmed-mans-700005.workers.dev
+      - name: Remove one-run import credential
+        if: always()
+        run: npx wrangler secret delete OPPORTUNITY_INGEST_TOKEN || true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
