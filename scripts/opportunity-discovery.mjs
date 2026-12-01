@@ -128,7 +128,7 @@ async function searchOpenStreetMap() {
   const query = '[out:json][timeout:90];area["ISO3166-1"="EG"]->.egypt;(' +
     'nwr["shop"~"curtain|upholstery"](area.egypt);' +
     'nwr["craft"="upholsterer"](area.egypt);' +
-    'nwr["office"="interior_design"](area.egypt);' +
+    'nwr["office"~"interior_design|architect"](area.egypt);' +
     ');out center tags;';
   const raw = await fetchText(OVERPASS, {
     method: "POST",
@@ -141,10 +141,25 @@ async function searchOpenStreetMap() {
     const tags = element.tags || {};
     const name = tags.name || tags["name:ar"] || tags.brand;
     if (!name) continue;
-    const address = [tags["addr:city"], tags["addr:suburb"], tags["addr:street"], tags["addr:state"]]
+    let address = [tags["addr:city"], tags["addr:suburb"], tags["addr:street"], tags["addr:state"]]
       .filter(Boolean).join("، ");
     const latitude = element.lat ?? element.center?.lat;
     const longitude = element.lon ?? element.center?.lon;
+    if (!address && Number.isFinite(latitude) && Number.isFinite(longitude)) {
+      try {
+        const reverse = JSON.parse(await fetchText(
+          "https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=10&lat=" +
+          encodeURIComponent(latitude) + "&lon=" + encodeURIComponent(longitude),
+          { headers: { accept: "application/json" } }
+        ));
+        const a = reverse.address || {};
+        address = [a.city || a.town || a.village || a.municipality || a.county, a.state]
+          .filter(Boolean).join("، ");
+      } catch (error) {
+        console.warn("Reverse geocoding failed:", name, error.message);
+      }
+      await sleep(1100);
+    }
     const type = tags.shop || tags.craft || tags.office || "business";
     const id = element.type + "/" + element.id;
     results.push({
