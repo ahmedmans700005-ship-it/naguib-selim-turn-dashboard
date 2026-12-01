@@ -37,6 +37,9 @@ const SEARCHES = [
   "site:google.com/maps ستائر طنطا الزقازيق",
   "site:google.com/maps ستائر دمياط بورسعيد الاسماعيلية",
   "site:google.com/maps تنجيد اثاث المنوفية كفر الشيخ",
+  "site:souqteb.com/souq/l/post- ستائر مطلوب",
+  "site:souqteb.com/souq/l/post- ستاير تنجيد مطلوب",
+  "site:souqteb.com/souq?cat=furniture&type=request ستائر تنجيد",
   "site:google.com/maps ستائر بني سويف الفيوم المنيا",
   "site:google.com/maps ستائر اسيوط سوهاج قنا الاقصر اسوان"
 ];
@@ -223,6 +226,7 @@ const report = {
     strongScoredCandidates: items.filter(item => item.tier === "strong").length,
     distributionEligibleCandidates: eligibleItems.length,
     directPublicPostCandidates: directPosts.length,
+    souqtebBuyerRequestCandidates: items.filter(item => item.platform === "souqteb.com" && item.category === "b2b").length,
     excludedUnrelatedResults: items.filter(item => item.tier === "excluded").length,
     commentsExtracted: 0,
     failedSearches: web.failures.length
