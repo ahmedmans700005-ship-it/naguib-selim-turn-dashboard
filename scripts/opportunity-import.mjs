@@ -28,8 +28,9 @@ const items = (report.items || []).flatMap(item => {
   if (category === "b2b") {
     let host = "";
     try { host = new URL(item.sourceUrl).hostname.toLowerCase().replace(/^www\./, ""); } catch { return []; }
-    const locationEvidence = String(item.location || "") + " " + String(item.title || "") + " " + String(item.details || "");
-    if (!String(item.evidence || "").trim() || !specificEgyptArea.test(String(item.location || "")) || foreignSignals.test(host + " " + locationEvidence)) return [];
+    const locationEvidence = String(item.title || "") + " " + String(item.details || "") + " " + String(item.sourceUrl || "");
+    const sourceConfirmsEgypt = specificEgyptArea.test(locationEvidence) || host.endsWith(".eg") || host.endsWith(".com.eg");
+    if (!String(item.evidence || "").trim() || !specificEgyptArea.test(String(item.location || "")) || !sourceConfirmsEgypt || foreignSignals.test(host + " " + locationEvidence)) return [];
   }
   return [{ ...item, category }];
 }).sort((a,b) => (Number(b.score)||0)-(Number(a.score)||0)).slice(0,100);
