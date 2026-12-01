@@ -116,7 +116,7 @@ export async function processOpportunityTimeouts(db,notify){
  let moved=0;
  for(const row of expired){
   const next=await nextPerson(db,row.category,row.assigned_role,row.assigned_employee_id);if(!next)continue;
-  const result=await db.prepare("UPDATE opportunities SET assigned_role=?,assigned_employee_id=?,assigned_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='assigned' AND assigned_at=?").bind(next.role,next.employeeId,row.id,row.assigned_at).run();
+  const result=await db.prepare("UPDATE opportunities SET assigned_role=?,assigned_employee_id=?,assigned_at=CURRENT_TIMESTAMP,reminder_sent_at=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='assigned' AND assigned_at=?").bind(next.role,next.employeeId,row.id,row.assigned_at).run();
   if(Number(result.meta?.changes||0)!==1)continue;
   await db.prepare("INSERT INTO opportunity_events(opportunity_id,actor_role,actor_name,event_type,note,from_role,from_employee_id,to_role,to_employee_id) VALUES(?, 'system','النظام','timeout_reassigned','انتهت مهلة الساعتين دون رد',?,?,?,?)").bind(row.id,row.assigned_role,row.assigned_employee_id,next.role,next.employeeId).run();
   try{await notify?.(next.role,next.employeeId,"الفرصة انتقلت ليك","زميلك ما ردش خلال ساعتين؛ الفرصة بقت مخصصة ليك. راجعها الآن.","opportunity-"+row.id,"/");}catch{}
