@@ -467,33 +467,41 @@ function kompassLocation(locality = "") {
 }
 function extractKompassOrganizations(html) {
   const results = [];
-  const scripts = [...html.matchAll(/<script[^>]*type=["']application\\/ld\\+json["'][^>]*>([\\s\\S]*?)<\\/script>/gi)];
-  for (const script of scripts) {
+  const fragments = String(html || "").split(/<script/i).slice(1);
+  for (const fragment of fragments) {
+    const openEnd = fragment.indexOf(">");
+    const close = fragment.toLowerCase().indexOf("</script>");
+    if (openEnd < 0 || close < 0) continue;
+    const attributes = fragment.slice(0, openEnd).toLowerCase();
+    if (!attributes.includes("application/ld+json")) continue;
     let data;
-    try { data = JSON.parse(script[1]); } catch { continue; }
-    const entries = data?.mainEntity?.itemListElement || [];
-    for (const entry of entries) {
-      const org = entry?.item || entry;
-      const title = String(org?.name || "").trim();
-      const details = String(org?.description || "").trim();
-      const sourceUrl = canonical(org?.url || "");
-      const combined = title + " " + details;
-      if (!title || !sourceUrl || !/(ستائر|ستاير|تنجيد|مفروشات|قماش تنجيد|curtain|drapery|upholstery)/i.test(combined)) continue;
-      if (/(ملابس|فساتين|ملابس جاهزة|clothing|apparel|dress fabric)/i.test(combined)) continue;
-      const location = kompassLocation(org?.address?.addressLocality || "");
-      const phone = String(org?.telephone || "").trim();
-      results.push({
-        platform: "Kompass",
-        sourceUrl,
-        title,
-        identity: title,
-        details: details + (phone ? "\\nرقم منشور بالدليل: " + phone : ""),
-        category: "b2b",
-        location,
-        publishedAt: "",
-        evidence: "ملف شركة عام على Kompass؛ النشاط والوصف والعنوان مستخرجة من بيانات الصفحة العامة",
-        confidence: "review"
-      });
+    try { data = JSON.parse(fragment.slice(openEnd + 1, close)); } catch { continue; }
+    const lists = [data?.mainEntity, ...(Array.isArray(data?.["@graph"]) ? data["@graph"] : [])];
+    for (const list of lists) {
+      const entries = list?.itemListElement || [];
+      for (const entry of entries) {
+        const org = entry?.item || entry;
+        const title = String(org?.name || "").trim();
+        const details = String(org?.description || "").trim();
+        const sourceUrl = canonical(org?.url || "");
+        const combined = title + " " + details;
+        if (!title || !sourceUrl || !/(ستائر|ستاير|تنجيد|مفروشات|قماش تنجيد|curtain|drapery|upholstery)/i.test(combined)) continue;
+        if (/(ملابس|فساتين|ملابس جاهزة|clothing|apparel|dress fabric)/i.test(combined)) continue;
+        const location = kompassLocation(org?.address?.addressLocality || "");
+        const phone = String(org?.telephone || "").trim();
+        results.push({
+          platform: "Kompass",
+          sourceUrl,
+          title,
+          identity: title,
+          details: details + (phone ? "; رقم منشور بالدليل: " + phone : ""),
+          category: "b2b",
+          location,
+          publishedAt: "",
+          evidence: "ملف شركة عام على Kompass؛ النشاط والوصف والعنوان مستخرجة من بيانات الصفحة العامة",
+          confidence: "review"
+        });
+      }
     }
   }
   return results;
