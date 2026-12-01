@@ -148,6 +148,36 @@ function canonical(raw) {
     return "";
   }
 }
+function extractBingRssResults(xml, query) {
+  const results = [];
+  const field = (item, name) => {
+    const match = item.match(new RegExp("<" + name + ">([\\\\s\\\\S]*?)</" + name + ">", "i"));
+    return match ? decode(match[1].replace(/^<!\\[CDATA\\[/, "").replace(/\\]\\]>$/, "").trim()) : "";
+  };
+  for (const match of xml.matchAll(/<item>([\\s\\S]*?)<\\/item>/gi)) {
+    const item = match[1];
+    const url = canonical(field(item, "link"));
+    const title = strip(field(item, "title"));
+    const snippet = strip(field(item, "description"));
+    if (!url || !title) continue;
+    const parsed = new URL(url);
+    const googleMaps = parsed.hostname.includes("google.") && parsed.pathname.includes("/maps");
+    results.push({
+      platform: googleMaps ? "Google Maps (indexed)" : parsed.hostname,
+      searchProvider: "Bing RSS",
+      sourceUrl: url,
+      title,
+      details: snippet,
+      category: classifySearchResult({ title, details: snippet, sourceUrl: url }),
+      location: "مصر - يحتاج تحديد ومراجعة",
+      publishedAt: "",
+      evidence: "نتيجة مفهرسة من Bing RSS؛ يلزم مراجعة المصدر والتاريخ",
+      confidence: "review",
+      searchQuery: query
+    });
+  }
+  return results;
+}
 function extractSearchResults(html, query) {
   const results = [];
   const anchorPattern = new RegExp('<a[^>]*class="result__a"[^>]*href="([^"]+)"[^>]*>([\\s\\S]*?)<\\/a>', "gi");
@@ -171,6 +201,7 @@ function extractSearchResults(html, query) {
     const googleMaps = parsed.hostname.includes("google.") && parsed.pathname.includes("/maps");
     results.push({
       platform: googleMaps ? "Google Maps (indexed)" : parsed.hostname,
+      searchProvider: "DuckDuckGo HTML",
       sourceUrl: url,
       title,
       details: snippet,
@@ -232,14 +263,23 @@ async function searchWeb() {
   const all = [];
   const failures = [];
   for (const query of SEARCHES) {
-    try {
-      const html = await fetchText("https://html.duckduckgo.com/html/?q=" + encodeURIComponent(query), {
+    const attempts = await Promise.allSettled([
+      fetchText("https://html.duckduckgo.com/html/?q=" + encodeURIComponent(query), {
         headers: { accept: "text/html" }
-      });
-      all.push(...extractSearchResults(html, query));
-    } catch (error) {
-      failures.push({ query, error: error.message });
-      console.warn("Search failed:", query, error.message);
+      }),
+      fetchText("https://www.bing.com/search?format=rss&q=" + encodeURIComponent(query), {
+        headers: { accept: "application/rss+xml, application/xml, text/xml" }
+      })
+    ]);
+    if (attempts[0].status === "fulfilled") all.push(...extractSearchResults(attempts[0].value, query));
+    else {
+      failures.push({ provider: "DuckDuckGo HTML", query, error: attempts[0].reason?.message || "search failed" });
+      console.warn("DuckDuckGo search failed:", query, attempts[0].reason?.message);
+    }
+    if (attempts[1].status === "fulfilled") all.push(...extractBingRssResults(attempts[1].value, query));
+    else {
+      failures.push({ provider: "Bing RSS", query, error: attempts[1].reason?.message || "search failed" });
+      console.warn("Bing RSS search failed:", query, attempts[1].reason?.message);
     }
     await sleep(1200);
   }
@@ -322,6 +362,8 @@ const report = {
   coverage: {
     publicSearchQueries: SEARCHES.length,
     searchResults: web.results.length,
+    duckduckgoResults: web.results.filter(item => item.searchProvider === "DuckDuckGo HTML").length,
+    bingRssResults: web.results.filter(item => item.searchProvider === "Bing RSS").length,
     googleMapsIndexedResults: web.results.filter(item => item.platform === "Google Maps (indexed)").length,
     socialAndWebResults: web.results.filter(item => item.platform !== "Google Maps (indexed)").length,
     openStreetMapBusinesses: maps.length,
