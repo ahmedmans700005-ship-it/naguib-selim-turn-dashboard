@@ -9,10 +9,6 @@ on:
       - "src/opportunity-discovery-rules.js"
       - "tests/opportunity-discovery-rules.test.js"
       - ".github/workflows/opportunity-discovery.yml"
-  workflow_run:
-    workflows: ["Deploy Turn Dashboard to Cloudflare"]
-    types: [completed]
-    branches: [main]
   schedule:
     - cron: "17 */3 * * *"
 
@@ -25,7 +21,6 @@ concurrency:
 
 jobs:
   discover:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
