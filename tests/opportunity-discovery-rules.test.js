@@ -29,12 +29,14 @@ test("clothing and dress fabric is never accepted as a curtain or upholstery lea
   assert.equal(classifySearchResult({title:"مصنع أقمشة ملابس وفساتين",details:"جملة وتوريد",sourceUrl:"https://example.com/textiles"}),"review");
 });
 
-test("only exact curtain/upholstery map categories become B2B candidates", () => {
+test("curtain, upholstery, and relevant engineering map categories become B2B candidates", () => {
   assert.equal(classifyOsmBusiness("curtain","Curtain shop"),"b2b");
   assert.equal(classifyOsmBusiness("upholsterer","ورشة تنجيد"),"b2b");
   assert.equal(classifyOsmBusiness("furniture","معرض أثاث"),"review");
   assert.equal(classifyOsmBusiness("fabric","Textile shop"),"review");
-  assert.equal(classifyOsmBusiness("architect","مكتب هندسي"),"review");
+  assert.equal(classifyOsmBusiness("architect","مكتب هندسي"),"b2b");
+  assert.equal(classifyOsmBusiness("construction_company","شركة تشطيبات"),"b2b");
+  assert.equal(classifyOsmBusiness("contractor","مقاولات عامة"),"b2b");
 });
 
 test("scope recognizes curtain and upholstery terms but rejects apparel", () => {
