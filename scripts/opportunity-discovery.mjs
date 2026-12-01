@@ -1,14 +1,20 @@
 import { writeFile } from "node:fs/promises";
+import { classifySearchResult, classifyOsmBusiness } from "../src/opportunity-discovery-rules.js";
 
 const SEARCHES = [
   "طلب ستائر تفصيل ستائر عايز ستاير مصر",
-  "مطلوب تنجيد انتريه تنجيد صالون مصر",
+  "محتاج حد يفصل ستائر لشقة مصر",
+  "مين يعرف منجد انتريهات تنجيد صالون مصر",
+  "مطلوب قماش ستائر أو قماش تنجيد مصر",
   "مصنع ستائر تاجر ستائر معرض ستائر مصر",
   "ورشة تنجيد منجد تنجيد اثاث مصر",
   "مكتب تصميم داخلي مهندس ديكور ستائر مصر",
-  "site:facebook.com ستائر مطلوب مصر",
-  "site:facebook.com تنجيد انتريه مطلوب",
-  "site:instagram.com ستائر مصر",
+  "site:facebook.com/groups مطلوب ستائر مصر",
+  "site:facebook.com/groups محتاج ستائر مصر",
+  "site:facebook.com/groups مين يعمل تنجيد انتريه",
+  "site:facebook.com/posts مطلوب ستائر",
+  "site:facebook.com/posts محتاج قماش تنجيد",
+  "site:instagram.com/p ستائر مطلوب مصر",
   "site:x.com ستائر مطلوب مصر",
   "site:linkedin.com ستائر تنجيد مصر",
   "site:google.com/maps محل ستائر الدقهلية",
@@ -20,15 +26,10 @@ const SEARCHES = [
   "site:google.com/maps ستائر دمياط بورسعيد الاسماعيلية",
   "site:google.com/maps تنجيد اثاث المنوفية كفر الشيخ",
   "site:google.com/maps ستائر بني سويف الفيوم المنيا",
-  "site:google.com/maps ستائر اسيوط سوهاج قنا الاقصر اسوان",
-  "Google Maps محل ستائر المنصورة الدقهلية",
-  "خرائط جوجل تنجيد انتريه الدقهلية",
-  "Google Maps curtain shop Cairo Egypt",
-  "Google Maps upholstery shop Alexandria Egypt",
-  "خرائط جوجل مصانع ستائر مصر"
+  "site:google.com/maps ستائر اسيوط سوهاج قنا الاقصر اسوان"
 ];
 const OVERPASS = "https://overpass-api.de/api/interpreter";
-const UA = "NaguibSelimOpportunityDiscovery/1.1 (public business discovery)";
+const UA = "NaguibSelimOpportunityDiscovery/1.2 (public business discovery)";
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function fetchText(url, options = {}, retries = 3) {
@@ -58,6 +59,7 @@ function strip(value = "") {
 function canonical(raw) {
   try {
     const url = new URL(raw);
+    if (url.protocol !== "https:") return "";
     url.hash = "";
     for (const key of [...url.searchParams.keys()]) {
       if (/utm_|fbclid|gclid|ref|mibextid/i.test(key)) url.searchParams.delete(key);
@@ -67,16 +69,12 @@ function canonical(raw) {
     return "";
   }
 }
-function classify(value) {
-  const text = value.toLowerCase();
-  if (/عايز|عاوزه|محتاج|محتاجه|مطلوب لي|بدور على|حد يعرف|ترشيح.*ستاير|طلب.*ستائر|تفصيل.*ستائر/.test(text)) return "b2c_candidate";
-  if (/مصنع|تاجر|جملة|معرض|ورشة|منجد|مفروشات|مكتب هندسي|تصميم داخلي|شركة ستائر|محل ستائر/.test(text)) return "b2b";
-  return "review";
-}
 function extractSearchResults(html, query) {
   const results = [];
   const anchorPattern = new RegExp('<a[^>]*class="result__a"[^>]*href="([^"]+)"[^>]*>([\\s\\S]*?)<\\/a>', "gi");
-  for (const match of html.matchAll(anchorPattern)) {
+  const matches = [...html.matchAll(anchorPattern)];
+  for (let index = 0; index < matches.length; index++) {
+    const match = matches[index];
     let href = decode(match[1] || "");
     try {
       const redirect = new URL(href, "https://duckduckgo.com");
@@ -85,10 +83,11 @@ function extractSearchResults(html, query) {
     const url = canonical(href);
     const title = strip(match[2] || "");
     const start = match.index || 0;
-    const fragment = html.slice(start, start + 3000);
+    const end = matches[index + 1]?.index ?? html.length;
+    const fragment = html.slice(start, end);
     const snippetPattern = new RegExp('class="result__snippet"[^>]*>([\\s\\S]*?)<\\/div>', "i");
     const snippet = strip(fragment.match(snippetPattern)?.[1] || "");
-    if (!url || !title || !/^https?:\/\//i.test(url)) continue;
+    if (!url || !title) continue;
     const parsed = new URL(url);
     const googleMaps = parsed.hostname.includes("google.") && parsed.pathname.includes("/maps");
     results.push({
@@ -96,7 +95,7 @@ function extractSearchResults(html, query) {
       sourceUrl: url,
       title,
       details: snippet,
-      category: googleMaps ? "b2b" : classify(title + " " + snippet),
+      category: classifySearchResult({ title, details: snippet, sourceUrl: url }),
       location: "مصر - يحتاج تحديد ومراجعة",
       publishedAt: "",
       evidence: googleMaps
@@ -127,10 +126,9 @@ async function searchWeb() {
 }
 async function searchOpenStreetMap() {
   const query = '[out:json][timeout:90];area["ISO3166-1"="EG"]->.egypt;(' +
-    'nwr["shop"~"curtain|fabric|interior_decoration|furniture|upholstery"](area.egypt);' +
-    'nwr["craft"~"upholsterer|interior_decorator"](area.egypt);' +
-    'nwr["office"~"architect|interior_design"](area.egypt);' +
-    'nwr["industrial"~"textile|furniture"](area.egypt);' +
+    'nwr["shop"~"curtain|upholstery"](area.egypt);' +
+    'nwr["craft"="upholsterer"](area.egypt);' +
+    'nwr["office"="interior_design"](area.egypt);' +
     ');out center tags;';
   const raw = await fetchText(OVERPASS, {
     method: "POST",
@@ -147,17 +145,17 @@ async function searchOpenStreetMap() {
       .filter(Boolean).join("، ");
     const latitude = element.lat ?? element.center?.lat;
     const longitude = element.lon ?? element.center?.lon;
-    const type = tags.shop || tags.craft || tags.office || tags.industrial || "business";
+    const type = tags.shop || tags.craft || tags.office || "business";
     const id = element.type + "/" + element.id;
     results.push({
       platform: "OpenStreetMap",
       sourceUrl: "https://www.openstreetmap.org/" + id,
       title: name,
       details: "نشاط مسجل على خريطة عامة: " + type,
-      category: "b2b",
+      category: classifyOsmBusiness(type, name),
       location: address || "مصر - الموقع يحتاج تدقيق",
       publishedAt: "",
-      evidence: "OSM " + id + "; coordinates " + latitude + "," + longitude,
+      evidence: "OSM " + id + "; coordinates " + latitude + ", " + longitude,
       confidence: "review",
       latitude,
       longitude
@@ -187,8 +185,8 @@ const report = {
     googleMapsIndexedResults: web.results.filter(item => item.platform === "Google Maps (indexed)").length,
     socialAndWebResults: web.results.filter(item => item.platform !== "Google Maps (indexed)").length,
     openStreetMapBusinesses: maps.length,
-    b2bCandidates: items.filter(item => item.category === "b2b").length,
-    consumerRequestCandidatesNeedingDateVerification: items.filter(item => item.category === "b2c_candidate").length,
+    b2bCandidatesNeedingAdminReview: items.filter(item => item.category === "b2b").length,
+    consumerRequestCandidatesNeedingDirectPostAndDateVerification: items.filter(item => item.category === "b2c_candidate").length,
     manualReviewCandidates: items.filter(item => item.category === "review").length,
     uniqueCandidates: items.length,
     failedSearches: web.failures.length
@@ -198,8 +196,8 @@ const report = {
     "Only publicly indexed search results and public OpenStreetMap records are collected.",
     "Facebook/Instagram/X/LinkedIn private groups, non-indexed posts, comments, and logged-in content are not guaranteed to be accessible.",
     "Google Maps results are limited to listings indexed by the public search engine; this is not the paid Google Places API.",
-    "Map listings are commercial B2B candidates, not evidence that a consumer is requesting curtains.",
-    "Consumer candidates have no verified publication date in this stage and must not be accepted as B2C until an admin verifies the post date is within seven days.",
+    "Generic furniture/fabric/architect records are held for review and are not treated as curtain/upholstery leads.",
+    "Consumer candidates are accepted only from direct public social posts with explicit buyer intent; publication date must still be verified within seven days.",
     "No candidate is inserted into the live dashboard or assigned to employees; output is for admin review only."
   ],
   items
