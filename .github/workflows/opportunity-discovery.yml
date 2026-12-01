@@ -47,11 +47,12 @@ jobs:
           path: opportunity-discovery.json
           retention-days: 14
       - name: Import qualified leads and distribute new assignments
-        if: ${{ secrets.OPPORTUNITY_INGEST_TOKEN != '' }}
         env:
           OPPORTUNITY_INGEST_TOKEN: ${{ secrets.OPPORTUNITY_INGEST_TOKEN }}
           OPPORTUNITY_WORKER_URL: https://naguib-selim-turn-dashboard.ahmed-mans-700005.workers.dev
-        run: node scripts/opportunity-import.mjs
-      - name: Report skipped live import when token is unavailable
-        if: ${{ secrets.OPPORTUNITY_INGEST_TOKEN == '' }}
-        run: echo "OPPORTUNITY_INGEST_TOKEN is not configured; discovery artifact saved, live import and distribution skipped."
+        run: |
+          if [ -n "$OPPORTUNITY_INGEST_TOKEN" ]; then
+            node scripts/opportunity-import.mjs
+          else
+            echo "OPPORTUNITY_INGEST_TOKEN is not configured; discovery artifact saved, live import and distribution skipped."
+          fi
