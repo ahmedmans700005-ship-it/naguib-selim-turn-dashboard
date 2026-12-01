@@ -20,6 +20,10 @@ function isDirectPublicPost(rawUrl) {
   } catch { return false; }
 }
 
+function isDirectMarketplacePost(rawUrl) {
+  try { const url = new URL(rawUrl); return url.hostname.replace(/^www\./,"").toLowerCase() === "souqteb.com" && /^\/souq\/l\/post-/.test(url.pathname); } catch { return false; }
+}
+
 function isBusinessProfileOrServicePage(rawUrl) {
   try {
     const url = new URL(rawUrl);
@@ -37,6 +41,7 @@ export function classifySearchResult({ title = "", details = "", sourceUrl = "" 
   const buyer = buyerIntent.test(text);
   const seller = sellerIntent.test(text);
   if (buyer && !seller && isDirectPublicPost(sourceUrl)) return "b2c_candidate";
+  if (buyer && isDirectMarketplacePost(sourceUrl)) return "b2b";
   if (seller && isBusinessProfileOrServicePage(sourceUrl)) return "b2b";
   return "review";
 }
@@ -57,19 +62,21 @@ export function isCurtainOrUpholsteryText(value = "") {
 
 const explicitNeed = /(محتاج|عايز|عاوز|مطلوب|بدور على|بدور عن|مين يعرف|مين يرشح|حد يرشح|حد يفصل|شقتي|فيلا|looking for|need someone|recommend)/i;
 const priceIntent = /(سعر|اسعار|تكلفة|بكام|كام|عرض سعر|معاينة|توريد|تنفيذ|price|cost|quote)/i;
-const specificNeed = /(شقة|شقتي|فيلا|بيت|غرفة|صالة|انتريه|صالون|كنب|مشروع|مكتب|فندق|apartment|villa|home|room|sofa|project)/i;
+const specificNeed = /(شقة|شقتي|فيلا|بيت|غرفة|صالة|انتريه|صالون|كنب|مشروع|مكتب|فندق|سرير|رعاية|مستشفى|عيادة|apartment|villa|home|room|sofa|project)/i;
 const egyptLocation = /(القاهرة|الجيزة|الاسكندرية|الإسكندرية|الدقهلية|المنصورة|طلخا|دمياط|طنطا|الغربية|الشرقية|الزقازيق|كفر الشيخ|المنوفية|البحيرة|بني سويف|الفيوم|المنيا|اسيوط|أسيوط|سوهاج|قنا|الاقصر|الأقصر|اسوان|أسوان|بورسعيد|الاسماعيلية|الإسماعيلية|السويس|القليوبية|cairo|giza|alexandria|dakahlia|mansoura|egypt)/i;
 
 export function scoreOpportunity({title="",details="",sourceUrl="",publishedAt="",location="",category=""}={}) {
   const text = norm(title+" "+details);
   const relevantLead = relevant.test(text) && !clothing.test(text);
   const directPost = isDirectPublicPost(sourceUrl);
+  const directMarketplacePost = isDirectMarketplacePost(sourceUrl);
+  const directRequest = directPost || directMarketplacePost;
   const reasons=[];
   let score=0;
   if (!relevantLead) {
     return {score:0,reasons:["المحتوى لا يثبت أنه عن أقمشة الستائر أو التنجيد"],tier:"excluded",dateVerified:false,eligibleForDistribution:false};
   }
-  if (explicitNeed.test(text) && directPost) {score+=30; reasons.push("طلب شراء/خدمة صريح في منشور مباشر");}
+  if ((explicitNeed.test(text) || /(في حد بيعمل|حد بيعمل|مين شغال|محتاج 1000)/i.test(text)) && directRequest) {score+=30; reasons.push("طلب شراء/خدمة صريح في منشور مباشر");}
   if (priceIntent.test(text)) {score+=15; reasons.push("إشارة لسعر أو تكلفة أو تنفيذ");}
   if (specificNeed.test(text)) {score+=15; reasons.push("احتياج أو مشروع محدد");}
   score+=15; reasons.push("تخصص ستائر أو تنجيد واضح");
@@ -79,8 +86,10 @@ export function scoreOpportunity({title="",details="",sourceUrl="",publishedAt="
   if(dateVerified){const days=(Date.now()-age)/86400000;score+=days<=2?10:5;reasons.push("تاريخ النشر موثق داخل آخر 7 أيام");}
   else reasons.push("تاريخ النشر غير متحقق؛ لا يسمح بالتوزيع");
   if (directPost) {score+=5; reasons.push("رابط منشور اجتماعي مباشر");}
+  if (directMarketplacePost) {score+=5; reasons.push("طلب منشور مباشر على سوق تجاري عام");}
+  if (/(طبية|رعاية|فواصل سرير|medical|pvc)/i.test(text)) reasons.push("توافق نوع القماش الطبي يحتاج مراجعة قبل اعتباره فرصة لأقمشة الستائر المعتادة");
   score=Math.min(100,score);
-  const eligibleForDistribution = dateVerified && score>=80 && (directPost || category==="b2b");
+  const eligibleForDistribution = dateVerified && score>=80 && (directPost || directMarketplacePost || category==="b2b");
   const tier = !dateVerified ? "unverified" : score>=80?"strong":score>=60?"promising":score>=40?"review":"weak";
   return {score,reasons,tier,dateVerified,eligibleForDistribution};
 }
