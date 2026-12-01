@@ -656,7 +656,7 @@ const rawItems = [...unique.values(), ...VERIFIED_SEED_POSTS];
 const directPostDateChecks = await verifyDirectPostDates(rawItems);
 const items = rawItems.map(item => ({...item, ...scoreOpportunity(item), commentsAvailable: false}));
 const eligibleItems = items.filter(item => item.eligibleForDistribution);
-const directPosts = items.filter(item => /facebook|instagram|x.com|twitter|linkedin/i.test(item.platform) && ["/posts/","/status/","/p/","/reel/","/feed/update/"].some(part => item.sourceUrl.includes(part)));
+const directPosts = items.filter(item => /facebook|instagram|x.com|twitter|linkedin/i.test(item.platform) && ["/posts/","/permalink/","/status/","/p/","/reel/","/feed/update/"].some(part => item.sourceUrl.includes(part)));
 const report = {
   generatedAt: new Date().toISOString(),
   schedule: "every hour at minute 17 UTC (GitHub Actions schedule)",
@@ -674,7 +674,7 @@ const report = {
     consumerRequestCandidatesNeedingDirectPostAndDateVerification: items.filter(item => item.category === "b2c_candidate").length,
     manualReviewCandidates: items.filter(item => item.category === "review").length,
     uniqueCandidates: items.length,
-    dateVerifiedWithinThreeDays: items.filter(item => item.dateVerified && (item.publishedAt ? Date.now()-Date.parse(item.publishedAt)<=3*86400000 : true)).length,
+    dateVerifiedWithinThreeDays: items.filter(item => item.publishedAt && item.dateVerified && Date.now()-Date.parse(item.publishedAt)<=3*86400000).length,
     unknownOrUnverifiedDate: items.filter(item => !item.dateVerified).length,
     strongScoredCandidates: items.filter(item => item.tier === "strong").length,
     distributionEligibleCandidates: eligibleItems.length,
@@ -689,13 +689,13 @@ const report = {
   limitations: [
     "Only publicly indexed search results and public OpenStreetMap records are collected.",
     "Comment threads are not crawled; comments available only inside platform pages are not extracted.",
-    "Results without a verified publication timestamp are not confirmed to be within three days.",
+    "Social-post results without a verified publication timestamp are not confirmed to be within three days.",
     "Scores prioritize review and are not a verified probability of sale.",
     "Facebook/Instagram/X/LinkedIn private groups, non-indexed posts, comments, and logged-in content are not guaranteed to be accessible.",
     "Google Maps results are limited to listings indexed by the public search engine; this is not the paid Google Places API.",
     "Generic furniture/fabric/architect records are held for review and are not treated as curtain/upholstery leads.",
     "Consumer candidates are accepted only from direct public social posts with explicit buyer intent; publication date must still be verified within three days.",
-    "No candidate is inserted into the live dashboard or assigned to employees; output is for admin review only."
+    "This discovery step writes a verified-candidate artifact; the following workflow step imports qualified leads and distributes new assignments."
   ],
   items
 };
