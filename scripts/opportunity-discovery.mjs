@@ -285,6 +285,33 @@ function canonical(raw) {
     return "";
   }
 }
+const EGYPT_LOCATIONS = [
+  [/\\b(10th of ramadan|العاشر من رمضان)\\b/i, "العاشر من رمضان، الشرقية، مصر"],
+  [/\\b(new cairo|القاهرة الجديدة|التجمع الخامس)\\b/i, "القاهرة الجديدة، القاهرة، مصر"],
+  [/\\b(6th of october|6 أكتوبر|السادس من اكتوبر)\\b/i, "6 أكتوبر، الجيزة، مصر"],
+  [/\\b(mit ghamr|ميت غمر)\\b/i, "ميت غمر، الدقهلية، مصر"],
+  [/\\b(ag(a|a)?|أجا|اجا)\\b/i, "أجا، الدقهلية، مصر"],
+  [/\\b(dekernes|دكرنس)\\b/i, "دكرنس، الدقهلية، مصر"],
+  [/\\b(sherbin|شربين)\\b/i, "شربين، الدقهلية، مصر"],
+  [/\\b(belqas|بلقاس)\\b/i, "بلقاس، الدقهلية، مصر"],
+  [/\\b(talkha|طلخا)\\b/i, "طلخا، الدقهلية، مصر"],
+  [/\\b(mansoura|المنصورة)\\b/i, "المنصورة، الدقهلية، مصر"],
+  [/\\b(damietta|دمياط)\\b/i, "دمياط، مصر"],
+  [/\\b(tanta|طنطا)\\b/i, "طنطا، الغربية، مصر"],
+  [/\\b(zagazig|الزقازيق)\\b/i, "الزقازيق، الشرقية، مصر"],
+  [/\\b(cairo|القاهرة)\\b/i, "القاهرة، مصر"],
+  [/\\b(giza|الجيزة)\\b/i, "الجيزة، مصر"],
+  [/\\b(alexandria|اسكندرية|الإسكندرية)\\b/i, "الإسكندرية، مصر"],
+  [/\\b(ismailia|الإسماعيلية)\\b/i, "الإسماعيلية، مصر"],
+  [/\\b(port said|بورسعيد)\\b/i, "بورسعيد، مصر"],
+  [/\\b(kafr el sheikh|كفر الشيخ)\\b/i, "كفر الشيخ، مصر"],
+  [/\\b(shibin el kom|شبين الكوم)\\b/i, "شبين الكوم، المنوفية، مصر"]
+];
+function inferEgyptLocation(...values) {
+  const text = values.filter(Boolean).join(" ");
+  for (const [pattern, location] of EGYPT_LOCATIONS) if (pattern.test(text)) return location;
+  return "مصر - يحتاج تحديد ومراجعة";
+}
 function extractBingRssResults(xml, query) {
   const results = [];
   const field = (item, name) => {
@@ -306,7 +333,7 @@ function extractBingRssResults(xml, query) {
       title,
       details: snippet,
       category: classifySearchResult({ title, details: snippet, sourceUrl: url }),
-      location: "مصر - يحتاج تحديد ومراجعة",
+      location: inferEgyptLocation(title, snippet, query),
       publishedAt: "",
       evidence: "نتيجة مفهرسة من Bing RSS؛ يلزم مراجعة المصدر والتاريخ",
       confidence: "review",
