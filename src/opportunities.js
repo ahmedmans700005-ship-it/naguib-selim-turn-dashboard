@@ -4,7 +4,7 @@ const norm=s=>String(s||"").replace(/[أإآ]/g,"ا").replace(/[ىي]/g,"ي").re
 let opportunityTablesReady=false;
 async function ensureOpportunityTables(db){
  if(opportunityTablesReady)return;
- await db.prepare("CREATE TABLE IF NOT EXISTS opportunities (id INTEGER PRIMARY KEY AUTOINCREMENT, platform TEXT NOT NULL, source_url TEXT NOT NULL, source_key TEXT NOT NULL UNIQUE, title TEXT NOT NULL, details TEXT NOT NULL DEFAULT '', category TEXT NOT NULL CHECK(category IN ('b2c','b2b')), location TEXT NOT NULL DEFAULT '', published_at TEXT NOT NULL DEFAULT '', evidence TEXT NOT NULL DEFAULT '', confidence TEXT NOT NULL DEFAULT 'review', reminder_sent_at TEXT, paused_at TEXT, status TEXT NOT NULL DEFAULT 'pending', assigned_role TEXT, assigned_employee_id INTEGER, assigned_at TEXT, contacted_at TEXT, contact_note TEXT NOT NULL DEFAULT '', contacted_by_role TEXT, contacted_by_employee_id INTEGER, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+ await db.prepare("CREATE TABLE IF NOT EXISTS opportunities (id INTEGER PRIMARY KEY AUTOINCREMENT, platform TEXT NOT NULL, source_url TEXT NOT NULL, source_key TEXT NOT NULL UNIQUE, title TEXT NOT NULL, details TEXT NOT NULL DEFAULT '', category TEXT NOT NULL CHECK(category IN ('b2c','b2b')), location TEXT NOT NULL DEFAULT '', published_at TEXT NOT NULL DEFAULT '', evidence TEXT NOT NULL DEFAULT '', confidence TEXT NOT NULL DEFAULT 'review', reminder_sent_at TEXT, paused_at TEXT, status TEXT NOT NULL DEFAULT 'pending', assigned_role TEXT, assigned_employee_id INTEGER, assigned_at TEXT, contacted_at TEXT, contact_note TEXT NOT NULL DEFAULT '', contact_attachment_data TEXT NOT NULL DEFAULT '', contact_attachment_name TEXT NOT NULL DEFAULT '', contacted_by_role TEXT, contacted_by_employee_id INTEGER, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
  await db.prepare("CREATE INDEX IF NOT EXISTS idx_opportunities_queue ON opportunities(status,category,created_at,id)").run();
  await db.prepare("CREATE INDEX IF NOT EXISTS idx_opportunities_owner ON opportunities(assigned_role,assigned_employee_id,status)").run();
  await db.prepare("CREATE TABLE IF NOT EXISTS opportunity_events (id INTEGER PRIMARY KEY AUTOINCREMENT, opportunity_id INTEGER NOT NULL, actor_role TEXT NOT NULL, actor_employee_id INTEGER, actor_name TEXT NOT NULL DEFAULT '', event_type TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', from_role TEXT, from_employee_id INTEGER, to_role TEXT, to_employee_id INTEGER, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
@@ -14,7 +14,7 @@ async function ensureOpportunityTables(db){
  await db.prepare("INSERT OR IGNORE INTO opportunity_sources(opportunity_id,platform,source_url,canonical_url) SELECT id,platform,source_url,source_url FROM opportunities").run();
  await db.prepare("CREATE TABLE IF NOT EXISTS opportunity_settings (category TEXT PRIMARY KEY, cursor_index INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
  await db.prepare("INSERT OR IGNORE INTO opportunity_settings(category,cursor_index) VALUES('b2c',0),('b2b',0)").run();
- for(const column of ["reminder_sent_at","paused_at"]){try{await db.prepare("ALTER TABLE opportunities ADD COLUMN "+column+" TEXT").run();}catch(error){if(!String(error?.message||error).toLowerCase().includes("duplicate column"))throw error;}}
+ for(const column of ["reminder_sent_at","paused_at","contact_attachment_data","contact_attachment_name"]){try{await db.prepare("ALTER TABLE opportunities ADD COLUMN "+column+" TEXT").run();}catch(error){if(!String(error?.message||error).toLowerCase().includes("duplicate column"))throw error;}}
  opportunityTablesReady=true;
 }
 function cairoWorkWindowOpen(){
@@ -181,6 +181,7 @@ export async function handleOpportunityApi(request,env,session,path,notify){
   if(admin){
    const rows=await withSources(db,(await db.prepare("SELECT o.*,CASE WHEN o.assigned_role='target' THEN 'طارق' ELSE e.name END AS assigned_name FROM opportunities o LEFT JOIN employees e ON e.id=o.assigned_employee_id ORDER BY CASE o.status WHEN 'pending' THEN 0 WHEN 'assigned' THEN 1 ELSE 2 END,o.created_at DESC,o.id DESC").all()).results||[]);
    const events=(await db.prepare("SELECT v.*,CASE WHEN v.from_role='target' THEN 'طارق' ELSE f.name END AS from_name,CASE WHEN v.to_role='target' THEN 'طارق' ELSE t.name END AS to_name FROM opportunity_events v LEFT JOIN employees f ON f.id=v.from_employee_id LEFT JOIN employees t ON t.id=v.to_employee_id ORDER BY v.id DESC LIMIT 500").all()).results||[];
+   for(const row of rows){if(row.contacted_by_role==='target')row.contacted_by_name='طارق';else if(row.contacted_by_employee_id){const owner=await db.prepare("SELECT name FROM employees WHERE id=?").bind(row.contacted_by_employee_id).first();row.contacted_by_name=owner?.name||'';}}
    return json({rows,events,counts:{pending:rows.filter(x=>x.status==="pending").length,assigned:rows.filter(x=>x.status==="assigned").length,contacted:rows.filter(x=>x.status==="contacted").length}});
   }
   if(!employee&&!target)return json({error:"غير مصرح"},403);
@@ -231,13 +232,16 @@ async function saveOpportunity(db,item,session){
   if(!employee&&!target)return json({error:"غير مصرح"},403);
   await processOpportunityTimeouts(db);
   const input=await request.json().catch(()=>({})),id=Number(input.id),note=clean(input.note,2000);
-  if(!Number.isSafeInteger(id)||!note)return json({error:"اكتب ملاحظة التواصل أولًا"},400);
+  const attachment=String(input.attachmentData||"");
+  const attachmentName=clean(input.attachmentName||"screenshot.png",180);
+  if(!Number.isSafeInteger(id)||(!note&&!attachment))return json({error:"اكتب ملاحظة أو ارفع سكرين شوت إثبات على الأقل"},400);
+  if(attachment&&(!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(attachment)||attachment.length>4*1024*1024))return json({error:"ارفع صورة PNG أو JPG أو WEBP بحجم لا يتجاوز 3 ميجابايت"},400);
   const owner=await db.prepare("SELECT id,category,assigned_role,assigned_employee_id,status FROM opportunities WHERE id=?").bind(id).first();
   if(!owner||owner.status!=="assigned"||owner.assigned_role!==session.role||(employee&&Number(owner.assigned_employee_id)!==Number(session.employeeId))||(target&&(owner.category!=="b2b"||owner.assigned_employee_id!==null)))return json({error:"الفرصة لم تعد ضمن فرصك الجديدة"},403);
-  const result=await db.prepare("UPDATE opportunities SET status='contacted',contacted_at=CURRENT_TIMESTAMP,contact_note=?,contacted_by_role=?,contacted_by_employee_id=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='assigned' AND assigned_role=? AND ((?='target' AND assigned_employee_id IS NULL) OR (?='employee' AND assigned_employee_id=?))").bind(note,session.role,employee?session.employeeId:null,id,session.role,session.role,session.role,employee?session.employeeId:0).run();
-  if(Number(result.meta?.changes||0)!==1)return json({error:"تم سحب الفرصة أو الرد عليها بالفعل"},409);
-  await event(db,id,session,"contacted",note);
-  return json({ok:true});
+  const result=await db.prepare("UPDATE opportunities SET status='contacted',contacted_at=CURRENT_TIMESTAMP,contact_note=?,contact_attachment_data=?,contact_attachment_name=?,contacted_by_role=?,contacted_by_employee_id=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='assigned' AND assigned_role=? AND ((?='target' AND assigned_employee_id IS NULL) OR (?='employee' AND assigned_employee_id=?))").bind(note,attachment,attachment?attachmentName:"",session.role,employee?session.employeeId:null,id,session.role,session.role,session.role,employee?session.employeeId:0).run();
+  if(Number(result.meta?.changes||0)!==1)return json({error:"تم سحب الفرصة أو اعتمادها بالفعل"},409);
+  await event(db,id,session,"approved",note||"تم اعتماد الفرصة بإرفاق إثبات المحادثة");
+  return json({ok:true,approved:true});
  }
  return json({error:"مسار الفرص غير معروف"},404);
 }
