@@ -102,6 +102,30 @@ export async function assignQueued(db,session,notify){
  await syncOpportunityWorkClock(db);
  return assigned;
 }
+async function assignSpecificQueued(db,session,ids,notify){
+ await syncOpportunityWorkClock(db);
+ const selected=[...new Set((ids||[]).map(Number).filter(Number.isSafeInteger))];
+ if(!selected.length)return 0;
+ const currentId=await currentTurnEmployeeId(db);let assigned=0;
+ for(const category of ["b2c","b2b"]){
+  const people=await roster(db,category);if(!people.length)continue;
+  const start=await startAtLiveTurn(db,people,currentId);if(start<0)continue;
+  const ordered=[...people.slice(start),...people.slice(0,start)];
+  const marks=selected.map(()=>"?").join(",");
+  const queue=(await db.prepare("SELECT id FROM opportunities WHERE id IN ("+marks+") AND category=? AND status='pending' ORDER BY created_at,id").bind(...selected,category).all()).results||[];
+  let offset=0;
+  for(const item of queue){
+   const person=ordered[offset%ordered.length];
+   const result=await db.prepare("UPDATE opportunities SET status='assigned',assigned_role=?,assigned_employee_id=?,assigned_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(person.role,person.employeeId,item.id).run();
+   if(Number(result.meta?.changes||0)!==1)continue;
+   await event(db,item.id,session,"assigned","توزيع الفرص الجديدة بعد تشغيل البحث؛ وطارق للفرص التجارية فقط",null,person);
+   try{await notify?.(person.role,person.employeeId,"فرصة جديدة اتخصصت ليك","اتضافت لك فرصة جديدة من البحث العام. افتح تبويب الفرص وراجع التفاصيل.","opportunity-"+item.id,"/");}catch{}
+   assigned++;offset++;
+  }
+ }
+ await syncOpportunityWorkClock(db);
+ return assigned;
+}
 async function nextPerson(db,category,currentRole,currentId){
  const people=await roster(db,category);if(!people.length)return null;
  let current=people.findIndex(p=>p.role===currentRole&&Number(p.employeeId||0)===Number(currentId||0));
@@ -162,18 +186,20 @@ export async function handleOpportunityApi(request,env,session,path,notify){
   const input=await request.json().catch(()=>({})),items=Array.isArray(input.items)?input.items:[];
   if(items.length>100)return json({error:"الحد الأقصى 100 فرصة في الدفعة"},400);
   const internalAdmin={role:"admin"};
-  let created=0,duplicates=0,invalid=0;
+  const egypt=/(القاهرة|الجيزة|الإسكندرية|الاسكندرية|الدقهلية|المنصورة|طلخا|دمياط|طنطا|الغربية|الشرقية|الزقازيق|كفر الشيخ|المنوفية|البحيرة|بني سويف|الفيوم|المنيا|أسيوط|سوهاج|قنا|الأقصر|اسوان|أسوان|بورسعيد|الإسماعيلية|السويس|القليوبية|شبين الكوم|العاشر من رمضان|مدينة نصر|القاهرة الجديدة|cairo|giza|alexandria|dakahlia|mansoura|talkha|damietta|tanta|gharbia|sharqia|zagazig|egypt)/i;
+  const excluded=/(سيناء|شرم الشيخ|دهب|نويبع|طابا|العريش|رفح|الشيخ زويد|سانت كاترين|حلايب|شلاتين|ابو رماد|الفرافرة|الداخلة|الخارجة|باريس|بلاط|سيوة|السلوم|north sinai|south sinai)/i;
+  const socialPost=url=>{try{const u=new URL(url),h=u.hostname.replace(/^www\\./i,"").toLowerCase(),p=u.pathname.toLowerCase();return ((h==="facebook.com"||h.endsWith(".facebook.com"))&&(/\\/posts\\/|\\/permalink\\.php$|\\/photo\\.php$|\\/videos\\/|\\/reel\\//.test(p)))||((h==="instagram.com"||h.endsWith(".instagram.com"))&&/^\\/(p|reel|tv)\\//.test(p))||((h==="x.com"||h==="twitter.com")&&/\\/status\\/\\d+/.test(p))||((h==="linkedin.com"||h.endsWith(".linkedin.com"))&&(/\\/posts\\/|\\/feed\\/update\\//.test(p)));}catch{return false;}};
+  let created=0,duplicates=0,invalid=0;const createdIds=[];
   for(const item of items){
-   const source=String(item?.sourceUrl||"");
-   const validSource=source.startsWith("https://www.openstreetmap.org/")&&/(node|way|relation)\/\d+$/.test(source);
-   if(item?.platform!=="OpenStreetMap"||item?.category!=="b2b"||!validSource||!String(item?.evidence||"").includes("coordinates")){invalid++;continue;}
+   const source=String(item?.sourceUrl||""),category=item?.category;
+   let valid=false;try{valid=new URL(source).protocol==="https:";}catch{}
+   const location=String(item?.location||"");
+   if(!valid||!["b2b","b2c"].includes(category)||!String(item?.evidence||"").trim()||!egypt.test(location)||excluded.test(location)||(category==="b2c"&&(!socialPost(source)||!validConsumerDate(item?.publishedAt)))){invalid++;continue;}
    const result=await saveOpportunity(db,item,internalAdmin);
-   if(result.invalid)invalid++;else if(result.duplicate)duplicates++;else created++;
+   if(result.invalid)invalid++;else if(result.duplicate)duplicates++;else{created++;createdIds.push(result.id);}
   }
-  // Discovery imports are admin-review only. Never expose newly collected data to employees automatically.
-  // Live assignment remains a separate, explicit admin action after quality review.
-  const assigned=0;
-  return json({ok:true,created,duplicates,invalid,assigned,pending:created});
+  const assigned=input.distribute===true?await assignSpecificQueued(db,internalAdmin,createdIds,notify):0;
+  return json({ok:true,created,duplicates,invalid,assigned,pending:created-assigned});
  }
  if(!session)return json({error:"سجل الدخول أولًا"},401);
  await ensureOpportunityTables(db);
