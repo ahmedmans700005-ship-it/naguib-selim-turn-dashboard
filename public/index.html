@@ -510,7 +510,9 @@ function opportunityDirectSourceUrl(value){
   const host=u.hostname.toLowerCase().replace(/^www\./,"");
   if(host==="facebook.com"||host==="m.facebook.com"){
    u.hostname="m.facebook.com";
-   const groupPost=u.pathname.match(/^\/groups\/([^/]+)\/posts\/([^/]+)\/?$/i);\n   if(groupPost)u.pathname="/groups/"+groupPost[1]+"/permalink/"+groupPost[2]+"/";\n   else if(/^\/groups\/[^/]+\/permalink\/[^/]+$/i.test(u.pathname))u.pathname+="/";
+   const groupPost=u.pathname.match(/^\/groups\/([^/]+)\/posts\/([^/]+)\/?$/i);
+   if(groupPost)u.pathname="/groups/"+groupPost[1]+"/permalink/"+groupPost[2]+"/";
+   else if(/^\/groups\/[^/]+\/permalink\/[^/]+$/i.test(u.pathname))u.pathname+="/";
   }else if(host==="instagram.com"){
    u.hostname="www.instagram.com";
    if(/^\/(p|reel|tv)\/[^/]+$/i.test(u.pathname))u.pathname+="/";
