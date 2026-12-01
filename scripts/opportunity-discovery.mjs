@@ -111,12 +111,13 @@ const OVERPASS = "https://overpass-api.de/api/interpreter";
 const UA = "NaguibSelimOpportunityDiscovery/1.2 (public business discovery)";
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-async function fetchText(url, options = {}, retries = 3) {
+async function fetchText(url, options = {}, retries = 3, timeoutMs = 15000) {
   let lastError;
   for (let attempt = 0; attempt < retries; attempt++) {
     try {
       const response = await fetch(url, {
         ...options,
+        signal: AbortSignal.timeout(timeoutMs),
         headers: { "user-agent": UA, ...options.headers }
       });
       if (!response.ok) throw new Error("HTTP " + response.status);
@@ -244,7 +245,7 @@ async function verifyDirectPostDates(items) {
   });
   for (const item of candidates) {
     try {
-      const html = await fetchText(item.sourceUrl, { headers: { accept: "text/html" } }, 1);
+      const html = await fetchText(item.sourceUrl, { headers: { accept: "text/html" } }, 1, 12000);
       const publishedAt = extractPublishedAt(html);
       if (publishedAt) {
         item.publishedAt = publishedAt;
@@ -266,10 +267,10 @@ async function searchWeb() {
     const attempts = await Promise.allSettled([
       fetchText("https://html.duckduckgo.com/html/?q=" + encodeURIComponent(query), {
         headers: { accept: "text/html" }
-      }),
+      }, 1, 10000),
       fetchText("https://www.bing.com/search?format=rss&q=" + encodeURIComponent(query), {
         headers: { accept: "application/rss+xml, application/xml, text/xml" }
-      })
+      }, 1, 10000)
     ]);
     if (attempts[0].status === "fulfilled") all.push(...extractSearchResults(attempts[0].value, query));
     else {
@@ -295,7 +296,7 @@ async function searchOpenStreetMap() {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: "data=" + encodeURIComponent(query)
-  });
+  }, 2, 120000);
   const data = JSON.parse(raw);
   const results = [];
   for (const element of data.elements || []) {
@@ -311,7 +312,7 @@ async function searchOpenStreetMap() {
         const reverse = JSON.parse(await fetchText(
           "https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=10&lat=" +
           encodeURIComponent(latitude) + "&lon=" + encodeURIComponent(longitude),
-          { headers: { accept: "application/json" } }
+          { headers: { accept: "application/json" } }, 2, 15000
         ));
         const a = reverse.address || {};
         address = [a.city || a.town || a.village || a.municipality || a.county, a.state]
