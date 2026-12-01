@@ -32,6 +32,7 @@ jobs:
         run: |
           node --check src/worker.js
           node --check src/opportunities.js
+          node --check scripts/opportunity-discovery.mjs
           node --check src/chat.js
           node --check public/chat.js
           node --check public/domino.js

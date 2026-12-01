@@ -2,6 +2,12 @@ name: Opportunity public-source discovery
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "scripts/opportunity-discovery.mjs"
+      - ".github/workflows/opportunity-discovery.yml"
   schedule:
     - cron: "17 */3 * * *"
 
