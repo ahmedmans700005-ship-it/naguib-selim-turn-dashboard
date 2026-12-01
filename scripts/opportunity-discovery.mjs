@@ -204,7 +204,7 @@ for (const item of [...web.results, ...maps]) {
 }
 const items = [...unique.values()].map(item => ({...item, ...scoreOpportunity(item), commentsAvailable: false}));
 const eligibleItems = items.filter(item => item.eligibleForDistribution);
-const directPosts = items.filter(item => /facebook|instagram|x\\.com|twitter|linkedin/i.test(item.platform) && /posts|status|\\/p\\//i.test(item.sourceUrl));
+const directPosts = items.filter(item => /facebook|instagram|x.com|twitter|linkedin/i.test(item.platform) && ["/posts/","/status/","/p/","/reel/","/feed/update/"].some(part => item.sourceUrl.includes(part)));
 const report = {
   generatedAt: new Date().toISOString(),
   schedule: "every 3 hours (GitHub Actions UTC schedule)",
