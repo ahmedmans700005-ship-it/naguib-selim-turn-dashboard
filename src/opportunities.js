@@ -4,7 +4,7 @@ const norm=s=>String(s||"").replace(/[أإآ]/g,"ا").replace(/[ىي]/g,"ي").re
 let opportunityTablesReady=false;
 async function ensureOpportunityTables(db){
  if(opportunityTablesReady)return;
- await db.prepare("CREATE TABLE IF NOT EXISTS opportunities (id INTEGER PRIMARY KEY AUTOINCREMENT, platform TEXT NOT NULL, source_url TEXT NOT NULL, source_key TEXT NOT NULL UNIQUE, title TEXT NOT NULL, details TEXT NOT NULL DEFAULT '', category TEXT NOT NULL CHECK(category IN ('b2c','b2b')), location TEXT NOT NULL DEFAULT '', published_at TEXT NOT NULL DEFAULT '', evidence TEXT NOT NULL DEFAULT '', confidence TEXT NOT NULL DEFAULT 'review', status TEXT NOT NULL DEFAULT 'pending', assigned_role TEXT, assigned_employee_id INTEGER, assigned_at TEXT, contacted_at TEXT, contact_note TEXT NOT NULL DEFAULT '', contacted_by_role TEXT, contacted_by_employee_id INTEGER, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+ await db.prepare("CREATE TABLE IF NOT EXISTS opportunities (id INTEGER PRIMARY KEY AUTOINCREMENT, platform TEXT NOT NULL, source_url TEXT NOT NULL, source_key TEXT NOT NULL UNIQUE, title TEXT NOT NULL, details TEXT NOT NULL DEFAULT '', category TEXT NOT NULL CHECK(category IN ('b2c','b2b')), location TEXT NOT NULL DEFAULT '', published_at TEXT NOT NULL DEFAULT '', evidence TEXT NOT NULL DEFAULT '', confidence TEXT NOT NULL DEFAULT 'review', reminder_sent_at TEXT, status TEXT NOT NULL DEFAULT 'pending', assigned_role TEXT, assigned_employee_id INTEGER, assigned_at TEXT, contacted_at TEXT, contact_note TEXT NOT NULL DEFAULT '', contacted_by_role TEXT, contacted_by_employee_id INTEGER, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
  await db.prepare("CREATE INDEX IF NOT EXISTS idx_opportunities_queue ON opportunities(status,category,created_at,id)").run();
  await db.prepare("CREATE INDEX IF NOT EXISTS idx_opportunities_owner ON opportunities(assigned_role,assigned_employee_id,status)").run();
  await db.prepare("CREATE TABLE IF NOT EXISTS opportunity_events (id INTEGER PRIMARY KEY AUTOINCREMENT, opportunity_id INTEGER NOT NULL, actor_role TEXT NOT NULL, actor_employee_id INTEGER, actor_name TEXT NOT NULL DEFAULT '', event_type TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', from_role TEXT, from_employee_id INTEGER, to_role TEXT, to_employee_id INTEGER, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
@@ -14,6 +14,7 @@ async function ensureOpportunityTables(db){
  await db.prepare("INSERT OR IGNORE INTO opportunity_sources(opportunity_id,platform,source_url,canonical_url) SELECT id,platform,source_url,source_url FROM opportunities").run();
  await db.prepare("CREATE TABLE IF NOT EXISTS opportunity_settings (category TEXT PRIMARY KEY, cursor_index INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
  await db.prepare("INSERT OR IGNORE INTO opportunity_settings(category,cursor_index) VALUES('b2c',0),('b2b',0)").run();
+ try{await db.prepare("ALTER TABLE opportunities ADD COLUMN reminder_sent_at TEXT").run();}catch(error){if(!String(error?.message||error).toLowerCase().includes("duplicate column"))throw error;}
  opportunityTablesReady=true;
 }
 async function actorName(db,session){if(session?.role==="target")return "طارق";if(session?.role==="admin")return "الأدمن";if(session?.role==="employee"){const row=await db.prepare("SELECT name FROM employees WHERE id=?").bind(session.employeeId).first();return row?.name||"موظف";}return "النظام";}
@@ -70,7 +71,7 @@ async function startAtLiveTurn(db,people,currentId){
  if(anchor){const next=people.findIndex(p=>p.role==="employee"&&p.sortOrder>Number(anchor.sort_order));if(next>=0)return next;}
  return 0;
 }
-export async function assignQueued(db,session){
+export async function assignQueued(db,session,notify){
  let assigned=0;const currentId=await currentTurnEmployeeId(db);if(currentId==null)return 0;
  for(const category of ["b2c","b2b"]){
   const people=await roster(db,category);if(!people.length)continue;
@@ -78,7 +79,9 @@ export async function assignQueued(db,session){
   const ordered=[...people.slice(start),...people.slice(0,start)];
   const queue=(await db.prepare("SELECT id FROM opportunities WHERE category=? AND status='pending' ORDER BY created_at,id").bind(category).all()).results||[];
   let offset=0;
-  for(const item of queue){const person=ordered[offset%ordered.length];const result=await db.prepare("UPDATE opportunities SET status='assigned',assigned_role=?,assigned_employee_id=?,assigned_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(person.role,person.employeeId,item.id).run();if(Number(result.meta?.changes||0)!==1)continue;await event(db,item.id,session,"assigned","توزيع وفق ترتيب الدور الحي، مع استبعاد غير المسجلين اليوم ومحمد",null,person);assigned++;offset++;}
+  for(const item of queue){const person=ordered[offset%ordered.length];const result=await db.prepare("UPDATE opportunities SET status='assigned',assigned_role=?,assigned_employee_id=?,assigned_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(person.role,person.employeeId,item.id).run();if(Number(result.meta?.changes||0)!==1)continue;await event(db,item.id,session,"assigned","توزيع وفق ترتيب الدور الحي، مع استبعاد غير المسجلين اليوم ومحمد",null,person);
+  try{await notify?.(person.role,person.employeeId,"فرصة جديدة اتخصصت ليك","اتضافت لك فرصة جديدة. افتح تبويب الفرص وراجع التفاصيل قبل انتهاء مهلة الساعتين.","opportunity-"+item.id,"/");}catch{}
+  assigned++;offset++;}
  }
  return assigned;
 }
@@ -90,7 +93,7 @@ async function nextPerson(db,category,currentRole,currentId){
  if(next.role===currentRole&&Number(next.employeeId||0)===Number(currentId||0))return null;
  return next;
 }
-export async function processOpportunityTimeouts(db){
+export async function processOpportunityTimeouts(db,notify){
  await ensureOpportunityTables(db);
  const expired=(await db.prepare("SELECT id,category,assigned_role,assigned_employee_id,assigned_at FROM opportunities WHERE status='assigned' AND assigned_at<=datetime('now','-2 hours') ORDER BY assigned_at,id LIMIT 100").all()).results||[];
  let moved=0;
@@ -99,6 +102,7 @@ export async function processOpportunityTimeouts(db){
   const result=await db.prepare("UPDATE opportunities SET assigned_role=?,assigned_employee_id=?,assigned_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='assigned' AND assigned_at=?").bind(next.role,next.employeeId,row.id,row.assigned_at).run();
   if(Number(result.meta?.changes||0)!==1)continue;
   await db.prepare("INSERT INTO opportunity_events(opportunity_id,actor_role,actor_name,event_type,note,from_role,from_employee_id,to_role,to_employee_id) VALUES(?, 'system','النظام','timeout_reassigned','انتهت مهلة الساعتين دون رد',?,?,?,?)").bind(row.id,row.assigned_role,row.assigned_employee_id,next.role,next.employeeId).run();
+  try{await notify?.(next.role,next.employeeId,"الفرصة انتقلت ليك","زميلك ما ردش خلال ساعتين؛ الفرصة بقت مخصصة ليك. راجعها الآن.","opportunity-"+row.id,"/");}catch{}
   moved++;
  }
  return moved;
@@ -118,7 +122,19 @@ async function rowsFor(db,session,archive=false){
  sql+=" ORDER BY "+(archive?"o.contacted_at DESC":"o.assigned_at ASC");
  return withSources(db,(await db.prepare(sql).bind(...binds).all()).results||[]);
 }
-export async function handleOpportunityApi(request,env,session,path){
+export async function processOpportunityReminders(db,notify){
+ await ensureOpportunityTables(db);
+ const due=(await db.prepare("SELECT id,assigned_role,assigned_employee_id FROM opportunities WHERE status='assigned' AND reminder_sent_at IS NULL AND assigned_at<=datetime('now','-105 minutes') ORDER BY assigned_at,id LIMIT 100").all()).results||[];
+ let sent=0;
+ for(const row of due){
+  const marked=await db.prepare("UPDATE opportunities SET reminder_sent_at=CURRENT_TIMESTAMP WHERE id=? AND status='assigned' AND reminder_sent_at IS NULL").bind(row.id).run();
+  if(Number(marked.meta?.changes||0)!==1)continue;
+  try{await notify?.(row.assigned_role,row.assigned_employee_id,"فاضل 15 دقيقة على انتهاء مهلة الفرصة","لسه ما سجلتش استجابة للفرصة. فاضل 15 دقيقة قبل انتقالها تلقائيًا لزميلك.","opportunity-reminder-"+row.id,"/");}catch{}
+  sent++;
+ }
+ return sent;
+}
+export async function handleOpportunityApi(request,env,session,path,notify){
  const db=env.DB;
  const admin=session?.role==="admin",employee=session?.role==="employee",target=session?.role==="target";
  if(request.method==="POST"&&path==="/api/opportunities/internal-import"){
@@ -137,14 +153,14 @@ export async function handleOpportunityApi(request,env,session,path){
    const result=await saveOpportunity(db,item,internalAdmin);
    if(result.invalid)invalid++;else if(result.duplicate)duplicates++;else created++;
   }
-  const assigned=await assignQueued(db,internalAdmin);
+  const assigned=await assignQueued(db,internalAdmin,notify);
   return json({ok:true,created,duplicates,invalid,assigned,pending:created-assigned});
  }
  if(!session)return json({error:"سجل الدخول أولًا"},401);
  await ensureOpportunityTables(db);
  if(employee&&!await employeeCanUseOpportunities(db,session.employeeId))return json({error:"تبويب الفرص غير متاح لهذا الحساب"},403);
  if(request.method==="GET"&&path==="/api/opportunities"){
-  await processOpportunityTimeouts(db);
+  await processOpportunityTimeouts(db,notify);
   if(admin){
    const rows=await withSources(db,(await db.prepare("SELECT o.*,CASE WHEN o.assigned_role='target' THEN 'طارق' ELSE e.name END AS assigned_name FROM opportunities o LEFT JOIN employees e ON e.id=o.assigned_employee_id ORDER BY CASE o.status WHEN 'pending' THEN 0 WHEN 'assigned' THEN 1 ELSE 2 END,o.created_at DESC,o.id DESC").all()).results||[]);
    const events=(await db.prepare("SELECT v.*,CASE WHEN v.from_role='target' THEN 'طارق' ELSE f.name END AS from_name,CASE WHEN v.to_role='target' THEN 'طارق' ELSE t.name END AS to_name FROM opportunity_events v LEFT JOIN employees f ON f.id=v.from_employee_id LEFT JOIN employees t ON t.id=v.to_employee_id ORDER BY v.id DESC LIMIT 500").all()).results||[];
@@ -192,7 +208,7 @@ async function saveOpportunity(db,item,session){
  }
  if(request.method==="POST"&&path==="/api/opportunities/distribute"){
   if(!admin)return json({error:"الأدمن فقط يبدأ التوزيع"},403);
-  const count=await assignQueued(db,session);return json({ok:true,assigned:count});
+  const count=await assignQueued(db,session,notify);return json({ok:true,assigned:count});
  }
  if(request.method==="POST"&&path==="/api/opportunities/respond"){
   if(!employee&&!target)return json({error:"غير مصرح"},403);
