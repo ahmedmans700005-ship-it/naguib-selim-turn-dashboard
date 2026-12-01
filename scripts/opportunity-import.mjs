@@ -7,20 +7,25 @@ const worker = process.env.OPPORTUNITY_WORKER_URL ||
 
 if (!token) throw new Error("Missing one-run opportunity import token");
 
-const knownEgyptAreas = /(القاهرة|الجيزة|الإسكندرية|الاسكندرية|الدقهلية|المنصورة|طلخا|دمياط|طنطا|الغربية|الشرقية|الزقازيق|كفر الشيخ|المنوفية|البحيرة|بني سويف|الفيوم|المنيا|أسيوط|سوهاج|قنا|الأقصر|اسوان|أسوان|بورسعيد|الإسماعيلية|السويس|القليوبية|شبين الكوم|العاشر من رمضان|مدينة نصر|القاهرة الجديدة|6th of october|cairo|giza|alexandria|dakahlia|mansoura|talkha|damietta|tanta|gharbia|sharqia|zagazig|kafr el sheikh|menoufia|beheira|beni suef|fayoum|minya|assiut|sohag|qena|luxor|aswan|port said|ismailia|suez|qalyubia|shibin el kom|10th of ramadan)/i;
-const excluded = /(سيناء|شرم الشيخ|دهب|نويبع|طابا|العريش|رفح|الشيخ زويد|سانت كاترين|حلايب|شلاتين|ابو رماد|الفرافرة|الداخلة|الخارجة|باريس|بلاط|سيوة|السلوم|north sinai|south sinai|siwa|farafra|dakhla|kharga|halayeb|shalateen|el arish)/i;
-
-const items = (report.items || []).filter(item => {
-  if (item.platform !== "OpenStreetMap" || item.category !== "b2b") return false;
-  if (!String(item.sourceUrl || "").startsWith("https://www.openstreetmap.org/")) return false;
-  if (!String(item.evidence || "").includes("coordinates")) return false;
-  const location = String(item.location || "");
-  return knownEgyptAreas.test(location) && !excluded.test(location);
-}).map(item => ({
-  ...item,
-  identity: String(item.title || "").trim()
-}));
-
+const knownEgyptAreas = /(القاهرة|الجيزة|الإسكندرية|الاسكندرية|الدقهلية|المنصورة|طلخا|دمياط|طنطا|الغربية|الشرقية|الزقازيق|كفر الشيخ|المنوفية|البحيرة|بني سويف|الفيوم|المنيا|أسيوط|سوهاج|قنا|الأقصر|اسوان|أسوان|بورسعيد|الإسماعيلية|السويس|القليوبية|شبين الكوم|العاشر من رمضان|مدينة نصر|القاهرة الجديدة|cairo|giza|alexandria|dakahlia|mansoura|talkha|damietta|tanta|gharbia|sharqia|zagazig|egypt)/i;
+const excluded = /(سيناء|شرم الشيخ|دهب|نويبع|طابا|العريش|رفح|الشيخ زويد|سانت كاترين|حلايب|شلاتين|ابو رماد|الفرافرة|الداخلة|الخارجة|باريس|بلاط|سيوة|السلوم|north sinai|south sinai)/i;
+const socialPost = url => {
+  try {
+    const u = new URL(url), h = u.hostname.replace(/^www\\./i, "").toLowerCase(), p = u.pathname.toLowerCase();
+    return ((h === "facebook.com" || h.endsWith(".facebook.com")) && /\\/posts\\/|\\/permalink\\.php$|\\/photo\\.php$|\\/videos\\/|\\/reel\\//.test(p)) ||
+      ((h === "instagram.com" || h.endsWith(".instagram.com")) && /^\\/(p|reel|tv)\\//.test(p)) ||
+      ((h === "x.com" || h === "twitter.com") && /\\/status\\/\\d+/.test(p)) ||
+      ((h === "linkedin.com" || h.endsWith(".linkedin.com")) && /\\/posts\\/|\\/feed\\/update\\//.test(p));
+  } catch { return false; }
+};
+const items = (report.items || []).flatMap(item => {
+  const category = item.category === "b2c_candidate" ? "b2c" : item.category;
+  if (!["b2b", "b2c"].includes(category)) return [];
+  if (!knownEgyptAreas.test(String(item.location || "")) || excluded.test(String(item.location || ""))) return [];
+  if (category === "b2c" && (!item.eligibleForDistribution || !item.dateVerified || !socialPost(item.sourceUrl))) return [];
+  if (category === "b2b" && !String(item.evidence || "").trim()) return [];
+  return [{ ...item, category }];
+}).sort((a,b) => (Number(b.score)||0)-(Number(a.score)||0)).slice(0,100);
 if (!items.length) {
   console.log(JSON.stringify({
     imported: 0,
@@ -39,7 +44,7 @@ if (!items.length) {
         "content-type": "application/json",
         "origin": new URL(worker).origin
       },
-      body: JSON.stringify({ items })
+      body: JSON.stringify({ items, distribute: true })
     });
     result = await response.json().catch(() => ({}));
     if (response.ok && result.ok) break;
