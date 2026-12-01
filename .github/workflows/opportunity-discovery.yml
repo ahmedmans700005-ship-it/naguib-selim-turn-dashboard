@@ -45,24 +45,4 @@ jobs:
           name: opportunity-discovery-results
           path: opportunity-discovery.json
           retention-days: 14
-      - name: Create one-run import credential
-        run: |
-          set -euo pipefail
-          token="$(openssl rand -hex 32)"
-          echo "::add-mask::$token"
-          echo "OPPORTUNITY_INGEST_TOKEN=$token" >> "$GITHUB_ENV"
-          printf '%s' "$token" | npx wrangler secret put OPPORTUNITY_INGEST_TOKEN
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      - name: Import and distribute qualified B2B map candidates
-        run: node scripts/opportunity-import.mjs
-        env:
-          OPPORTUNITY_INGEST_TOKEN: ${{ env.OPPORTUNITY_INGEST_TOKEN }}
-          OPPORTUNITY_WORKER_URL: https://naguib-selim-turn-dashboard.ahmed-mans-700005.workers.dev
-      - name: Remove one-run import credential
-        if: always()
-        run: npx wrangler secret delete OPPORTUNITY_INGEST_TOKEN || true
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Confirm dry-run only\n        run: echo "Discovery report uploaded for admin review. Live import and employee distribution are disabled."\n
