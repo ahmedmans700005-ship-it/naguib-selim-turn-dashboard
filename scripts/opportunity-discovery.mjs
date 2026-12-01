@@ -643,7 +643,8 @@ const VERIFIED_SEED_POSTS = [
     confidence: "verified_public_post"
   }
 ];
-\nconst rawItems = [...unique.values(), ...VERIFIED_SEED_POSTS];
+
+const rawItems = [...unique.values(), ...VERIFIED_SEED_POSTS];
 const directPostDateChecks = await verifyDirectPostDates(rawItems);
 const items = rawItems.map(item => ({...item, ...scoreOpportunity(item), commentsAvailable: false}));
 const eligibleItems = items.filter(item => item.eligibleForDistribution);
