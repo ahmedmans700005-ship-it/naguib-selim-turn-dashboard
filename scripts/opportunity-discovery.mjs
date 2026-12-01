@@ -203,6 +203,8 @@ for (const item of [...web.results, ...maps]) {
   if (url && !unique.has(url)) unique.set(url, { ...item, sourceUrl: url });
 }
 const items = [...unique.values()].map(item => ({...item, ...scoreOpportunity(item), commentsAvailable: false}));
+const eligibleItems = items.filter(item => item.eligibleForDistribution);
+const directPosts = items.filter(item => /facebook|instagram|x\\.com|twitter|linkedin/i.test(item.platform) && /posts|status|\\/p\\//i.test(item.sourceUrl));
 const report = {
   generatedAt: new Date().toISOString(),
   schedule: "every 3 hours (GitHub Actions UTC schedule)",
@@ -219,6 +221,9 @@ const report = {
     dateVerifiedWithinSevenDays: items.filter(item => item.dateVerified).length,
     unknownOrUnverifiedDate: items.filter(item => !item.dateVerified).length,
     strongScoredCandidates: items.filter(item => item.tier === "strong").length,
+    distributionEligibleCandidates: eligibleItems.length,
+    directPublicPostCandidates: directPosts.length,
+    excludedUnrelatedResults: items.filter(item => item.tier === "excluded").length,
     commentsExtracted: 0,
     failedSearches: web.failures.length
   },
