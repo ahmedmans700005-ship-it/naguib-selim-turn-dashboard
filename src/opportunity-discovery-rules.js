@@ -1,6 +1,6 @@
 const norm = value => String(value || "").normalize("NFKC").toLowerCase().replace(/[أإآ]/g,"ا").replace(/[ىي]/g,"ي").replace(/[\u064B-\u065F\u0670ـ]/g,"").replace(/\s+/g," ").trim();
 const relevant = /(ستائر|ستاير|ستاره|ستارة|تنجيد|انتريه|انتريهات|ركنه|ركنة|صالون|منجد|مفروشات|كرانيش|بلاند|اكسسوارات ستاير|اكسسوارات ستائر|بلاك ?اوت|blackout|سيلفا|چيرمان|جيرمان|ورلد|كتان|قطيفه|قطيفة|اقمشة ستاير|اقمشه ستاير|اقمشة تنجيد|اقمشه تنجيد|قماش ستائر|قماش تنجيد|curtain|drapery|upholstery|upholsterer|upholstered|window blind|curtain accessories|blackout fabric|linen fabric|velvet fabric|مكاتب? هندسي|مكتب هندسي|مقاولات|مقاول تشطيب|تشطيب شقق|تشطيبات|تشطيب داخلي|مكتب ديكور|ديكور داخلي|تصميم داخلي|fit ?out|interior design|engineering office|construction company|apartment finishing|residential finishing)/i;
-const clothing = /(ملابس|فساتين|فستان|أزياء|ازياء|ملابس جاهزة|menswear|womenswear|clothing|apparel|dress fabric)/i;
+const clothing = /(ملابس|فساتين|فستان|أزياء|ازياء|ملابس جاهزة|menswear|womenswear|clothing|apparel|dress fabric)/i;\nconst outOfScope = /(مراتب|مرتبة|مراتب قطن|مراتب طبي|مرتبه|مراتب|مخدات|ملايات|لحاف|بطاطين|سجاد|موكيت|تنجيد سيارات|فرش سيارات|كراسي سيارات|car upholstery|mattress|mattresses|bedding|carpet|rug|automotive upholstery)/i;\nconst furnitureSale = /(للبيع|بيع انتريه|انتريه للبيع|صالون للبيع|ركنة للبيع|ركنه للبيع|كنبة للبيع|كنب للبيع|معروض للبيع|مستعمل للبيع|used sofa|sofa for sale)/i;
 const buyerIntent = /(عايز(?:ة)?|عاوز(?:ة)?|محتاج(?:ة)?|محتاج حد|بدور على|بدور عن|مطلوب(?:ة)?(?: لي)?|مين يعرف|حد يعرف|مين يعمل|في حد بيعمل|حد بيعمل|مين شغال|اريد|أريد|ابحث عن|looking for|need(?:ing)?|anyone know|recommend(?:ation)?)/i;
 const sellerIntent = /(مصنع|مصانع|تاجر|تجار|جملة|معرض|محل|شركة|مورد|وكيل|متخصص|نقدم|نوفر|خدمات|تصنيع|مبيعات|اتصل بنا|تواصل معنا|توريد بالجملة|توريد للمشروعات|توريد للشركات|manufacturer|wholesale|supplier|showroom|curtain shop|upholstery shop|we offer|our services)/i;
 
@@ -44,7 +44,7 @@ function isBusinessProfileOrServicePage(rawUrl) {
 
 export function classifySearchResult({ title = "", details = "", sourceUrl = "" }) {
   const text = norm(title + " " + details);
-  if (!relevant.test(text) || clothing.test(text)) return "review";
+  if (!relevant.test(text) || clothing.test(text) || outOfScope.test(text) || furnitureSale.test(text)) return "review";
   const buyer = buyerIntent.test(text);
   const seller = sellerIntent.test(text);
   if (buyer && !seller && isDirectPublicPost(sourceUrl)) return "b2c_candidate";
@@ -66,7 +66,7 @@ export function classifyOsmBusiness(type = "", name = "") {
 
 export function isCurtainOrUpholsteryText(value = "") {
   const text = norm(value);
-  return relevant.test(text) && !clothing.test(text);
+  return relevant.test(text) && !clothing.test(text) && !outOfScope.test(text) && !furnitureSale.test(text);
 }
 
 const explicitNeed = /(محتاج|عايز|عاوز|مطلوب|بدور على|بدور عن|مين يعرف|مين يرشح|حد يرشح|حد يفصل|شقتي|فيلا|looking for|need someone|recommend)/i;
@@ -76,7 +76,7 @@ const egyptLocation = /(القاهرة|الجيزة|الاسكندرية|الإ�
 
 export function scoreOpportunity({title="",details="",sourceUrl="",publishedAt="",location="",category=""}={}) {
   const text = norm(title+" "+details);
-  const relevantLead = relevant.test(text) && !clothing.test(text);
+  const relevantLead = relevant.test(text) && !clothing.test(text) && !outOfScope.test(text) && !furnitureSale.test(text);
   const directPost = isDirectPublicPost(sourceUrl);
   const directMarketplacePost = isDirectMarketplacePost(sourceUrl);
   const directRequest = directPost || directMarketplacePost;
