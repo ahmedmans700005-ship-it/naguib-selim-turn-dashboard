@@ -53,7 +53,7 @@ test("B2C and B2B opportunity assignment follows the live turn order and include
  for(let id=7;id<=13;id++)db.opportunities.push({id,category:"b2b",status:"pending"});
  assert.equal(await assignQueued(db,{role:"admin"}),13);
  assert.deepEqual(db.opportunities.filter(x=>x.category==="b2c").map(x=>x.assigned_employee_id),[4,5,1,2,3,4]);
- assert.deepEqual(db.opportunities.filter(x=>x.category==="b2b").map(x=>x.assigned_role==="target"?"طارق":x.assigned_employee_id),[4,5,1,2,3,"طارق",4]);
+ assert.deepEqual(db.opportunities.filter(x=>x.category==="b2b").map(x=>x.assigned_role==="target"?"طارق":x.assigned_employee_id),[4,5,"طارق",1,2,3,4]);
  assert.equal(db.opportunities.some(x=>x.assigned_employee_id===5),true);
 });
 test("employees who did not log in today remain eligible for opportunities",async()=>{
