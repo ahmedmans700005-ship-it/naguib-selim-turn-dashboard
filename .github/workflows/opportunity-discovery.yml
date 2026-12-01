@@ -1,0 +1,33 @@
+name: Opportunity public-source discovery
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 */3 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: opportunity-public-source-discovery
+  cancel-in-progress: false
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Discover publicly indexed posts and geographic business listings
+        run: node scripts/opportunity-discovery.mjs
+      - name: Save discovery results for admin review
+        uses: actions/upload-artifact@v4
+        with:
+          name: opportunity-discovery-${{ github.run_number }}
+          path: opportunity-discovery.json
+          retention-days: 14
