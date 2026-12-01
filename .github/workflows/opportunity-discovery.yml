@@ -2,6 +2,13 @@ name: Opportunity public-source discovery
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/opportunity-discovery.mjs"
+      - "src/opportunity-discovery-rules.js"
+      - "tests/opportunity-discovery-rules.test.js"
+      - ".github/workflows/opportunity-discovery.yml"
   workflow_run:
     workflows: ["Deploy Turn Dashboard to Cloudflare"]
     types: [completed]
