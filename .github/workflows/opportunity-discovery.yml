@@ -38,6 +38,11 @@ jobs:
           node --check scripts/opportunity-discovery.mjs
       - name: Test opportunity discovery quality rules
         run: node --test tests/opportunity-discovery-rules.test.js
+      - name: Immediately import and distribute previously verified fresh buyer posts
+        env:
+          OPPORTUNITY_INGEST_TOKEN: ${{ secrets.OPPORTUNITY_INGEST_TOKEN }}
+          OPPORTUNITY_WORKER_URL: https://naguib-selim-turn-dashboard.ahmed-mans-700005.workers.dev
+        run: node scripts/opportunity-seed-import.mjs
       - name: Discover publicly indexed posts and geographic business listings
         run: node scripts/opportunity-discovery.mjs
       - name: Save discovery results for admin review
