@@ -67,7 +67,9 @@ export function opportunitySourceKey(item,category,canonical){
 }
 export function validConsumerDate(value){const time=Date.parse(String(value||""));return Number.isFinite(time)&&time<=Date.now()&&time>=Date.now()-7*86400000;}
 export function isOpportunityInScope(item){
- const content=norm([item.title,item.details,item.evidence].join(" "));
+ const rawContent=[item.title,item.details,item.evidence].join(" ");
+ if(/مراتب|مرتبة|مخدات|ملايات|لحاف|بطاطين|سجاد|موكيت|تنجيد سيارات|فرش سيارات|mattress|bedding|carpet|rug|automotive upholstery|انتريه للبيع|صالون للبيع|ركنة للبيع|ركنه للبيع|كنبة للبيع|كنب للبيع|sofa for sale/i.test(rawContent))return false;
+ const content=norm(rawContent);
  const specialist=/(ستائر|ستاير|ستاره|ستارة|تنجيد|انتريه|انتريهات|مفروشات|كرانيش|بلاند|مكتبهنـدسي|مكتبمهندس|مقاولات|مقاول|تشطيب|تشطيبات|مكتبديكور|ديكورداخلي|تصميمداخلي|مهندس|curtain|drapery|upholstery|upholsterer|interiordesign|interiordecorator|engineeringoffice|construction_company|constructioncompany|contractor|architect|fit.?out|finishing)/.test(content);
  const clothing=/(ملابس|فساتين|فستان|ازياء|ملابسجاهزة|clothing|apparel|dress\s*fabric|womenswear|menswear)/.test(content);
  if(!specialist||clothing)return false;
