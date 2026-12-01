@@ -21,6 +21,11 @@ test("public marketplace buyer requests are B2B review candidates until date and
   assert.ok(result.reasons.some(x=>x.includes("مراجعة قبل اعتباره")));
 });
 
+test("public social business pages can qualify as B2B prospects while posts remain distinct", () => {
+  assert.equal(classifySearchResult({title:"The Fixer Design",details:"شركة تشطيبات وتصميم داخلي ومشروعات سكنية",sourceUrl:"https://www.linkedin.com/company/thefixerdesign/"}),"b2b");
+  assert.equal(classifySearchResult({title:"AZOUZ For Building & Decoration",details:"شركة تشطيبات وديكور داخلي",sourceUrl:"https://www.facebook.com/AZOUZForBuildingDecoration/"}),"b2b");
+  assert.equal(classifySearchResult({title:"محتاج ستائر لشقتي",details:"مطلوب حد يفصل ستاير",sourceUrl:"https://www.facebook.com/groups/123/posts/456/"}),"b2c_candidate");
+});
 test("a buyer phrase on a company website is not a consumer lead", () => {
   assert.equal(classifySearchResult({title:"لو انت محتاج ستاير لشقتك اتواصل معانا",details:"أرقي موديلات الستائر وأقل الأسعار",sourceUrl:"https://example.com/curtains"}),"review");
 });
