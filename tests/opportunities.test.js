@@ -16,12 +16,13 @@ class FakeD1{
   async run(){
    if(sql.startsWith("UPDATE opportunities SET status='assigned'")){const [role,employeeId,id]=args;const row=db.opportunities.find(x=>x.id===id&&x.status==="pending");if(row)Object.assign(row,{status:"assigned",assigned_role:role,assigned_employee_id:employeeId,assigned_at:"2026-12-01 10:00:00"});return{meta:{changes:row?1:0}};}
    if(sql.startsWith("UPDATE opportunities SET assigned_role")){const [role,employeeId,id,oldTime]=args;const row=db.opportunities.find(x=>x.id===id&&x.status==="assigned"&&x.assigned_at===oldTime);if(row)Object.assign(row,{assigned_role:role,assigned_employee_id:employeeId,assigned_at:"2026-12-01 10:00:00"});return{meta:{changes:row?1:0}};}
+   if(sql.startsWith("UPDATE opportunities SET status='contacted'")){const [contact_note,contact_attachment_data,contact_attachment_name,contacted_by_role,contacted_by_employee_id,id]=args;const row=db.opportunities.find(x=>x.id===id&&x.status==="assigned");if(row)Object.assign(row,{status:"contacted",contact_note,contact_attachment_data,contact_attachment_name,contacted_by_role,contacted_by_employee_id});return{meta:{changes:row?1:0}};}
    if(sql.startsWith("UPDATE opportunities SET details=")){const [details,evidence,id]=args;const row=db.opportunities.find(x=>x.id===id);if(row)Object.assign(row,{details,evidence});return{meta:{changes:row?1:0}};}
    if(sql.startsWith("INSERT INTO opportunity_events")){db.events.push({sql,args});return{meta:{changes:1}};}
    return{meta:{changes:0}};
   },
   async all(){
-   if(sql.startsWith("SELECT e.id,e.name,e.sort_order FROM employees e JOIN employee_day_sessions"))return{results:db.employees.filter(x=>x.loggedToday&&x.active&&!x.frozen).map(({id,name,sort_order})=>({id,name,sort_order}))};
+   if(sql.startsWith("SELECT id,name,sort_order FROM employees WHERE active=1 AND frozen=0"))return{results:db.employees.filter(x=>x.active&&!x.frozen).map(({id,name,sort_order})=>({id,name,sort_order}))};
    if(sql.startsWith("SELECT id FROM opportunities")){const category=args[0];return{results:db.opportunities.filter(x=>x.category===category&&x.status==="pending").sort((a,b)=>a.id-b.id).map(x=>({id:x.id}))};}
    if(sql.startsWith("SELECT id,category,assigned_role"))return{results:db.opportunities.filter(x=>x.expired&&x.status==="assigned")};
    if(sql.startsWith("SELECT o.*,CASE WHEN o.assigned_role")){
@@ -35,6 +36,7 @@ class FakeD1{
    if(sql.includes("FROM shifts s JOIN employees e")&&sql.includes("resolved_at IS NULL"))return db.currentTurnEmployeeId==null?null:{employee_id:db.currentTurnEmployeeId};
    if(sql==="SELECT sort_order FROM employees WHERE id=?"){const row=db.employees.find(x=>x.id===args[0]);return row?{sort_order:row.sort_order}:null;}
    if(sql==="SELECT last_seen FROM target_presence WHERE id=1")return{last_seen:db.targetLastSeen};
+   if(sql==="SELECT name,active,frozen FROM employees WHERE id=?"){const row=db.employees.find(x=>x.id===args[0]);return row?{name:row.name,active:row.active,frozen:row.frozen}:null;}
    if(sql==="SELECT name FROM employees WHERE id=?"){const row=db.employees.find(x=>x.id===args[0]);return row?{name:row.name}:null;}
    if(sql.startsWith("SELECT id,category,assigned_role"))return db.opportunities.find(x=>x.id===args[0])||null;
    if(sql.startsWith("SELECT source_key FROM opportunities"))return db.opportunities.find(x=>x.id===args[0])||null;
@@ -45,38 +47,38 @@ class FakeD1{
   }
  };}
 }
-test("B2C and B2B assignment follows the live turn order, excludes Mohamed, and includes Tarek only in B2B",async()=>{
+test("B2C and B2B opportunity assignment follows the live turn order and includes Tarek only in B2B",async()=>{
  const db=new FakeD1();
  for(let id=1;id<=6;id++)db.opportunities.push({id,category:"b2c",status:"pending"});
  for(let id=7;id<=13;id++)db.opportunities.push({id,category:"b2b",status:"pending"});
  assert.equal(await assignQueued(db,{role:"admin"}),13);
- assert.deepEqual(db.opportunities.filter(x=>x.category==="b2c").map(x=>x.assigned_employee_id),[4,1,2,3,4,1]);
- assert.deepEqual(db.opportunities.filter(x=>x.category==="b2b").map(x=>x.assigned_role==="target"?"طارق":x.assigned_employee_id),[4,"طارق",1,2,3,4,"طارق"]);
- assert.equal(db.opportunities.some(x=>x.assigned_employee_id===5),false);
+ assert.deepEqual(db.opportunities.filter(x=>x.category==="b2c").map(x=>x.assigned_employee_id),[4,5,1,2,3,4]);
+ assert.deepEqual(db.opportunities.filter(x=>x.category==="b2b").map(x=>x.assigned_role==="target"?"طارق":x.assigned_employee_id),[4,5,1,2,3,"طارق",4]);
+ assert.equal(db.opportunities.some(x=>x.assigned_employee_id===5),true);
 });
-test("employees who did not log in today are not eligible",async()=>{
+test("employees who did not log in today remain eligible for opportunities",async()=>{
  const db=new FakeD1();db.employees.find(x=>x.id===1).loggedToday=false;db.currentTurnEmployeeId=1;
- for(let id=1;id<=3;id++)db.opportunities.push({id,category:"b2c",status:"pending"});
- assert.equal(await assignQueued(db,{role:"admin"}),3);
- assert.deepEqual(db.opportunities.map(x=>x.assigned_employee_id),[2,3,4]);
+ for(let id=1;id<=4;id++)db.opportunities.push({id,category:"b2c",status:"pending"});
+ assert.equal(await assignQueued(db,{role:"admin"}),4);
+ assert.deepEqual(db.opportunities.map(x=>x.assigned_employee_id),[2,3,4,1]);
 });
-test("if Mohamed holds the live turn, assignment starts with the next eligible employee",async()=>{
+test("if Mohamed holds the live turn, he remains eligible in the opportunities rotation",async()=>{
  const db=new FakeD1();db.currentTurnEmployeeId=5;db.opportunities.push({id:1,category:"b2c",status:"pending"});
  assert.equal(await assignQueued(db,{role:"admin"}),1);
- assert.equal(db.opportunities[0].assigned_employee_id,1);
+ assert.equal(db.opportunities[0].assigned_employee_id,5);
 });
-test("distribution stops safely when there is no live turn holder or no logged-in staff",async()=>{
+test("distribution starts from the first eligible employee even without a live turn holder",async()=>{
  const db=new FakeD1();db.currentTurnEmployeeId=null;db.opportunities.push({id:1,category:"b2c",status:"pending"});
- assert.equal(await assignQueued(db,{role:"admin"}),0);assert.equal(db.opportunities[0].status,"pending");
- db.currentTurnEmployeeId=4;db.employees.forEach(x=>x.loggedToday=false);
+ assert.equal(await assignQueued(db,{role:"admin"}),1);assert.equal(db.opportunities[0].assigned_employee_id,1);
+ db.employees.forEach(x=>x.active=0);db.opportunities.push({id:2,category:"b2c",status:"pending"});
  assert.equal(await assignQueued(db,{role:"admin"}),0);
 });
-test("Tarek is not assigned commercial opportunities when his target session is offline",async()=>{
+test("Tarek remains eligible for commercial opportunities while offline",async()=>{
  const db=new FakeD1();db.currentTurnEmployeeId=4;db.targetLastSeen=0;
  for(let id=1;id<=6;id++)db.opportunities.push({id,category:"b2b",status:"pending"});
  await assignQueued(db,{role:"admin"});
- assert.equal(db.opportunities.some(x=>x.assigned_role==="target"),false);
- assert.equal(db.opportunities.some(x=>x.assigned_employee_id===5),false);
+ assert.equal(db.opportunities.some(x=>x.assigned_role==="target"),true);
+ assert.equal(db.opportunities.some(x=>x.assigned_employee_id===5),true);
 });
 test("same identified lead and locality deduplicates across platforms even when titles differ",()=>{
  const facebook=opportunitySourceKey({identity:"ورشة النور",title:"طلب أقمشة ستائر",location:"المنصورة"},"b2b","https://facebook.com/post/1");
@@ -104,9 +106,9 @@ test("duplicate comments are appended once to one opportunity",async()=>{
  assert.equal((db.opportunities[0].details.match(/تعليق يطلب سعر الجملة/g)||[]).length,1);
  assert.match(db.opportunities[0].evidence,/تعليق إضافي من نفس المنشور/);
 });
-test("Mohamed cannot read the opportunities API",async()=>{
+test("an active employee can read opportunities",async()=>{
  const db=new FakeD1();const response=await handleOpportunityApi(new Request("https://example.test/api/opportunities"),{DB:db},{role:"employee",employeeId:5},"/api/opportunities");
- assert.equal(response.status,403);
+ assert.equal(response.status,200);
 });
 test("employee API results are restricted to the exact assigned owner",async()=>{
  const db=new FakeD1();
@@ -152,4 +154,27 @@ test("internal discovery import accepts only coordinate-backed OpenStreetMap B2B
  const response=await handleOpportunityApi(request,{DB:db,OPPORTUNITY_INGEST_TOKEN:"one-run-secret"},null,"/api/opportunities/internal-import");
  assert.equal(response.status,200);
  assert.equal((await response.json()).invalid,1);
+});
+
+
+test("opportunity approval requires either a note or a screenshot proof",async()=>{
+ const db=new FakeD1();db.opportunities.push({id:91,category:"b2c",status:"assigned",assigned_role:"employee",assigned_employee_id:1});
+ const request=new Request("https://example.test/api/opportunities/respond",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({id:91})});
+ const response=await handleOpportunityApi(request,{DB:db},{role:"employee",employeeId:1},"/api/opportunities/respond");
+ assert.equal(response.status,400);assert.equal(db.opportunities[0].status,"assigned");
+});
+
+test("employee can approve an opportunity with a note and it is archived with the note",async()=>{
+ const db=new FakeD1();db.opportunities.push({id:92,category:"b2c",status:"assigned",assigned_role:"employee",assigned_employee_id:1});
+ const request=new Request("https://example.test/api/opportunities/respond",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({id:92,note:"تم التواصل والعميل طلب عينة"})});
+ const response=await handleOpportunityApi(request,{DB:db},{role:"employee",employeeId:1},"/api/opportunities/respond");
+ assert.equal(response.status,200);assert.equal(db.opportunities[0].status,"contacted");assert.equal(db.opportunities[0].contact_note,"تم التواصل والعميل طلب عينة");
+});
+
+test("employee can approve an opportunity with a screenshot without a note",async()=>{
+ const db=new FakeD1();db.opportunities.push({id:93,category:"b2c",status:"assigned",assigned_role:"employee",assigned_employee_id:1});
+ const attachmentData="data:image/png;base64,aGVsbG8=";
+ const request=new Request("https://example.test/api/opportunities/respond",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({id:93,attachmentData,attachmentName:"conversation.png"})});
+ const response=await handleOpportunityApi(request,{DB:db},{role:"employee",employeeId:1},"/api/opportunities/respond");
+ assert.equal(response.status,200);assert.equal(db.opportunities[0].status,"contacted");assert.equal(db.opportunities[0].contact_attachment_data,attachmentData);assert.equal(db.opportunities[0].contact_attachment_name,"conversation.png");
 });
