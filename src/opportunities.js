@@ -121,6 +121,24 @@ async function rowsFor(db,session,archive=false){
 export async function handleOpportunityApi(request,env,session,path){
  const db=env.DB;
  const admin=session?.role==="admin",employee=session?.role==="employee",target=session?.role==="target";
+ if(request.method==="POST"&&path==="/api/opportunities/internal-import"){
+  const supplied=request.headers.get("authorization")||"";
+  if(!env.OPPORTUNITY_INGEST_TOKEN||supplied!=="Bearer "+env.OPPORTUNITY_INGEST_TOKEN)return json({error:"غير مصرح"},401);
+  await ensureOpportunityTables(db);
+  const input=await request.json().catch(()=>({})),items=Array.isArray(input.items)?input.items:[];
+  if(items.length>100)return json({error:"الحد الأقصى 100 فرصة في الدفعة"},400);
+  const internalAdmin={role:"admin"};
+  let created=0,duplicates=0,invalid=0;
+  for(const item of items){
+   const source=String(item?.sourceUrl||"");
+   const validSource=source.startsWith("https://www.openstreetmap.org/")&&/(node|way|relation)\/\d+$/.test(source);
+   if(item?.platform!=="OpenStreetMap"||item?.category!=="b2b"||!validSource||!String(item?.evidence||"").includes("coordinates")){invalid++;continue;}
+   const result=await saveOpportunity(db,item,internalAdmin);
+   if(result.invalid)invalid++;else if(result.duplicate)duplicates++;else created++;
+  }
+  const assigned=await assignQueued(db,internalAdmin);
+  return json({ok:true,created,duplicates,invalid,assigned,pending:created-assigned});
+ }
  if(!session)return json({error:"سجل الدخول أولًا"},401);
  await ensureOpportunityTables(db);
  if(employee&&!await employeeCanUseOpportunities(db,session.employeeId))return json({error:"تبويب الفرص غير متاح لهذا الحساب"},403);
