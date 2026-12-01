@@ -12,6 +12,14 @@ test("only explicit buyer intent on a direct public social post becomes a B2C ca
   assert.equal(classifySearchResult({title:"محتاج ستائر لشقتي",details:"مين يعرف؟",sourceUrl:"https://example.com/search?q=curtains"}),"review");
 });
 
+test("public marketplace buyer requests are B2B review candidates until date and material are verified", () => {
+  assert.equal(classifySearchResult({title:"مطلوب: مين شغال في الستاير دي بتاعت الرعاية محتاج 1000",details:"منذ أسبوع",sourceUrl:"https://souqteb.com/souq/l/post-vj6vwn4mco"}),"b2b");
+  const result=scoreOpportunity({title:"محتاج 1000 ستائر رعاية مركزة",sourceUrl:"https://souqteb.com/souq/l/post-vj6vwn4mco",category:"b2b"});
+  assert.equal(result.dateVerified,false);
+  assert.equal(result.eligibleForDistribution,false);
+  assert.ok(result.reasons.some(x=>x.includes("مراجعة قبل اعتباره")));
+});
+
 test("a buyer phrase on a company website is not a consumer lead", () => {
   assert.equal(classifySearchResult({title:"لو انت محتاج ستاير لشقتك اتواصل معانا",details:"أرقي موديلات الستائر وأقل الأسعار",sourceUrl:"https://example.com/curtains"}),"review");
 });
