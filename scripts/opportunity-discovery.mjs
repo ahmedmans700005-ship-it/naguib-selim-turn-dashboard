@@ -145,7 +145,7 @@ async function searchOpenStreetMap() {
       .filter(Boolean).join("، ");
     const latitude = element.lat ?? element.center?.lat;
     const longitude = element.lon ?? element.center?.lon;
-    if (!address && Number.isFinite(latitude) && Number.isFinite(longitude)) {
+    if (!tags["addr:city"] && !tags["addr:suburb"] && !tags["addr:state"] && Number.isFinite(latitude) && Number.isFinite(longitude)) {
       try {
         const reverse = JSON.parse(await fetchText(
           "https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=10&lat=" +
