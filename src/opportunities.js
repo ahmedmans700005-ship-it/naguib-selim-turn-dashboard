@@ -4,7 +4,7 @@ const norm=s=>String(s||"").replace(/[أإآ]/g,"ا").replace(/[ىي]/g,"ي").re
 let opportunityTablesReady=false;
 async function ensureOpportunityTables(db){
  if(opportunityTablesReady)return;
- await db.prepare("CREATE TABLE IF NOT EXISTS opportunities (id INTEGER PRIMARY KEY AUTOINCREMENT, platform TEXT NOT NULL, source_url TEXT NOT NULL, source_key TEXT NOT NULL UNIQUE, title TEXT NOT NULL, details TEXT NOT NULL DEFAULT '', category TEXT NOT NULL CHECK(category IN ('b2c','b2b')), location TEXT NOT NULL DEFAULT '', published_at TEXT NOT NULL DEFAULT '', evidence TEXT NOT NULL DEFAULT '', confidence TEXT NOT NULL DEFAULT 'review', reminder_sent_at TEXT, status TEXT NOT NULL DEFAULT 'pending', assigned_role TEXT, assigned_employee_id INTEGER, assigned_at TEXT, contacted_at TEXT, contact_note TEXT NOT NULL DEFAULT '', contacted_by_role TEXT, contacted_by_employee_id INTEGER, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+ await db.prepare("CREATE TABLE IF NOT EXISTS opportunities (id INTEGER PRIMARY KEY AUTOINCREMENT, platform TEXT NOT NULL, source_url TEXT NOT NULL, source_key TEXT NOT NULL UNIQUE, title TEXT NOT NULL, details TEXT NOT NULL DEFAULT '', category TEXT NOT NULL CHECK(category IN ('b2c','b2b')), location TEXT NOT NULL DEFAULT '', published_at TEXT NOT NULL DEFAULT '', evidence TEXT NOT NULL DEFAULT '', confidence TEXT NOT NULL DEFAULT 'review', reminder_sent_at TEXT, paused_at TEXT, status TEXT NOT NULL DEFAULT 'pending', assigned_role TEXT, assigned_employee_id INTEGER, assigned_at TEXT, contacted_at TEXT, contact_note TEXT NOT NULL DEFAULT '', contacted_by_role TEXT, contacted_by_employee_id INTEGER, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
  await db.prepare("CREATE INDEX IF NOT EXISTS idx_opportunities_queue ON opportunities(status,category,created_at,id)").run();
  await db.prepare("CREATE INDEX IF NOT EXISTS idx_opportunities_owner ON opportunities(assigned_role,assigned_employee_id,status)").run();
  await db.prepare("CREATE TABLE IF NOT EXISTS opportunity_events (id INTEGER PRIMARY KEY AUTOINCREMENT, opportunity_id INTEGER NOT NULL, actor_role TEXT NOT NULL, actor_employee_id INTEGER, actor_name TEXT NOT NULL DEFAULT '', event_type TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', from_role TEXT, from_employee_id INTEGER, to_role TEXT, to_employee_id INTEGER, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
@@ -14,8 +14,21 @@ async function ensureOpportunityTables(db){
  await db.prepare("INSERT OR IGNORE INTO opportunity_sources(opportunity_id,platform,source_url,canonical_url) SELECT id,platform,source_url,source_url FROM opportunities").run();
  await db.prepare("CREATE TABLE IF NOT EXISTS opportunity_settings (category TEXT PRIMARY KEY, cursor_index INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
  await db.prepare("INSERT OR IGNORE INTO opportunity_settings(category,cursor_index) VALUES('b2c',0),('b2b',0)").run();
- try{await db.prepare("ALTER TABLE opportunities ADD COLUMN reminder_sent_at TEXT").run();}catch(error){if(!String(error?.message||error).toLowerCase().includes("duplicate column"))throw error;}
+ for(const column of ["reminder_sent_at","paused_at"]){try{await db.prepare("ALTER TABLE opportunities ADD COLUMN "+column+" TEXT").run();}catch(error){if(!String(error?.message||error).toLowerCase().includes("duplicate column"))throw error;}}
  opportunityTablesReady=true;
+}
+function cairoWorkWindowOpen(){
+ const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Cairo",hour:"2-digit",hourCycle:"h23"}).formatToParts(new Date());
+ const hour=Number(parts.find(part=>part.type==="hour")?.value||0);
+ return hour>=10&&hour<24;
+}
+async function syncOpportunityWorkClock(db){
+ await ensureOpportunityTables(db);
+ if(cairoWorkWindowOpen()){
+  await db.prepare("UPDATE opportunities SET assigned_at=datetime(assigned_at,'+'||CAST((julianday('now')-julianday(paused_at))*86400 AS INTEGER)||' seconds'),paused_at=NULL,updated_at=CURRENT_TIMESTAMP WHERE status='assigned' AND paused_at IS NOT NULL").run();
+ }else{
+  await db.prepare("UPDATE opportunities SET paused_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE status='assigned' AND paused_at IS NULL").run();
+ }
 }
 async function actorName(db,session){if(session?.role==="target")return "طارق";if(session?.role==="admin")return "الأدمن";if(session?.role==="employee"){const row=await db.prepare("SELECT name FROM employees WHERE id=?").bind(session.employeeId).first();return row?.name||"موظف";}return "النظام";}
 async function employeeCanUseOpportunities(db,employeeId){const row=await db.prepare("SELECT name FROM employees WHERE id=?").bind(employeeId).first();return !!row&&norm(row.name)!=="محمد"&&norm(row.name)!=="طارق";}
@@ -72,6 +85,7 @@ async function startAtLiveTurn(db,people,currentId){
  return 0;
 }
 export async function assignQueued(db,session,notify){
+ await syncOpportunityWorkClock(db);
  let assigned=0;const currentId=await currentTurnEmployeeId(db);if(currentId==null)return 0;
  for(const category of ["b2c","b2b"]){
   const people=await roster(db,category);if(!people.length)continue;
@@ -83,6 +97,7 @@ export async function assignQueued(db,session,notify){
   try{await notify?.(person.role,person.employeeId,"فرصة جديدة اتخصصت ليك","اتضافت لك فرصة جديدة. افتح تبويب الفرص وراجع التفاصيل قبل انتهاء مهلة الساعتين.","opportunity-"+item.id,"/");}catch{}
   assigned++;offset++;}
  }
+ await syncOpportunityWorkClock(db);
  return assigned;
 }
 async function nextPerson(db,category,currentRole,currentId){
@@ -94,8 +109,8 @@ async function nextPerson(db,category,currentRole,currentId){
  return next;
 }
 export async function processOpportunityTimeouts(db,notify){
- await ensureOpportunityTables(db);
- const expired=(await db.prepare("SELECT id,category,assigned_role,assigned_employee_id,assigned_at FROM opportunities WHERE status='assigned' AND assigned_at<=datetime('now','-2 hours') ORDER BY assigned_at,id LIMIT 100").all()).results||[];
+ await syncOpportunityWorkClock(db);
+ const expired=(await db.prepare("SELECT id,category,assigned_role,assigned_employee_id,assigned_at FROM opportunities WHERE status='assigned' AND paused_at IS NULL AND assigned_at<=datetime('now','-2 hours') ORDER BY assigned_at,id LIMIT 100").all()).results||[];
  let moved=0;
  for(const row of expired){
   const next=await nextPerson(db,row.category,row.assigned_role,row.assigned_employee_id);if(!next)continue;
@@ -123,8 +138,8 @@ async function rowsFor(db,session,archive=false){
  return withSources(db,(await db.prepare(sql).bind(...binds).all()).results||[]);
 }
 export async function processOpportunityReminders(db,notify){
- await ensureOpportunityTables(db);
- const due=(await db.prepare("SELECT id,assigned_role,assigned_employee_id FROM opportunities WHERE status='assigned' AND reminder_sent_at IS NULL AND assigned_at<=datetime('now','-105 minutes') ORDER BY assigned_at,id LIMIT 100").all()).results||[];
+ await syncOpportunityWorkClock(db);
+ const due=(await db.prepare("SELECT id,assigned_role,assigned_employee_id FROM opportunities WHERE status='assigned' AND paused_at IS NULL AND reminder_sent_at IS NULL AND assigned_at<=datetime('now','-105 minutes') ORDER BY assigned_at,id LIMIT 100").all()).results||[];
  let sent=0;
  for(const row of due){
   const marked=await db.prepare("UPDATE opportunities SET reminder_sent_at=CURRENT_TIMESTAMP WHERE id=? AND status='assigned' AND reminder_sent_at IS NULL").bind(row.id).run();
