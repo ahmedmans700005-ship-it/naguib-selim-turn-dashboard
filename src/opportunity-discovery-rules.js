@@ -45,3 +45,27 @@ export function isCurtainOrUpholsteryText(value = "") {
   const text = norm(value);
   return relevant.test(text) && !clothing.test(text);
 }
+
+
+const explicitNeed = /(محتاج|عايز|عاوز|مطلوب|بدور على|بدور عن|مين يعرف|مين يرشح|حد يرشح|حد يفصل|شقتي|فيلا|looking for|need someone|recommend)/i;
+const priceIntent = /(سعر|اسعار|تكلفة|بكام|كام|عرض سعر|معاينة|توريد|تنفيذ|price|cost|quote)/i;
+const specificNeed = /(شقة|شقتي|فيلا|بيت|غرفة|صالة|انتريه|صالون|كنب|مشروع|مكتب|فندق|apartment|villa|home|room|sofa|project)/i;
+const egyptLocation = /(القاهرة|الجيزة|الاسكندرية|الإسكندرية|الدقهلية|المنصورة|طلخا|دمياط|طنطا|الغربية|الشرقية|الزقازيق|كفر الشيخ|المنوفية|البحيرة|بني سويف|الفيوم|المنيا|اسيوط|أسيوط|سوهاج|قنا|الاقصر|الأقصر|اسوان|أسوان|بورسعيد|الاسماعيلية|الإسماعيلية|السويس|القليوبية|cairo|giza|alexandria|dakahlia|mansoura|egypt)/i;
+
+export function scoreOpportunity({title="",details="",sourceUrl="",publishedAt="",location=""}={}) {
+  const text = norm(title+" "+details);
+  const reasons=[];
+  let score=0;
+  if (explicitNeed.test(text)) {score+=30; reasons.push("طلب أو احتياج صريح");}
+  if (priceIntent.test(text)) {score+=15; reasons.push("سؤال عن سعر أو تكلفة أو تنفيذ");}
+  if (specificNeed.test(text)) {score+=15; reasons.push("احتياج أو مشروع محدد");}
+  if (relevant.test(text) && !clothing.test(text)) {score+=15; reasons.push("تخصص ستائر أو تنجيد واضح");}
+  if (egyptLocation.test(location+" "+text)) {score+=10; reasons.push("موقع داخل مصر ظاهر");}
+  const age=Date.parse(publishedAt);
+  const dateVerified=Number.isFinite(age)&&age<=Date.now()&&age>=Date.now()-7*86400000;
+  if(dateVerified){const days=(Date.now()-age)/86400000;score+=days<=2?10:5;reasons.push("تاريخ داخل آخر 7 أيام");}
+  else reasons.push("تاريخ النشر غير متحقق؛ مراجعة يدوية");
+  if (isDirectPublicPost(sourceUrl)) {score+=5; reasons.push("رابط منشور اجتماعي مباشر");}
+  score=Math.min(100,score);
+  return {score,reasons,tier:score>=80?"strong":score>=60?"promising":score>=40?"review":"weak",dateVerified};
+}
