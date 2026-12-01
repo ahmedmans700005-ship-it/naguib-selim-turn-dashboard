@@ -1,5 +1,5 @@
 import { handleChatApi } from "./chat.js";
-import { handleOpportunityApi, processOpportunityTimeouts } from "./opportunities.js";
+import { handleOpportunityApi, processOpportunityTimeouts, processOpportunityReminders } from "./opportunities.js";
 import { getDominoIceServers } from "./ice.js";
 import { generateVapidKeys } from "@mmmike/web-push/vapid";
 import { sendPushNotification, isPushServiceEndpoint } from "@mmmike/web-push/send";
@@ -1010,7 +1010,7 @@ async function handleApi(request, env) {
   const adminOnly = () => session?.role === "admin";
 
   const employeeOnly = () => session?.role === "employee";
-  if (path.startsWith("/api/opportunities")) return await handleOpportunityApi(request,env,session,path);
+  if (path.startsWith("/api/opportunities")) return await handleOpportunityApi(request,env,session,path,(role,employeeId,title,message,tag,targetUrl)=>pushToRecipient(env.DB,env,role,employeeId,title,message,tag,targetUrl));
   if (path.startsWith("/api/domino/")) return await handleDominoApi(request,env,session,path);
   if (path.startsWith("/api/chat/")) return await handleChatApi(request,env,session,(role,employeeId,title,message,tag,targetUrl)=>pushToRecipient(env.DB,env,role,employeeId,title,message,tag,targetUrl));
 
@@ -1801,7 +1801,8 @@ export default {
     // Run every minute; ensureActiveDay compares the Cairo date and rolls over once.
     await ensureSeed(env.DB);
     await ensureActiveDay(env.DB,env);
-    await processOpportunityTimeouts(env.DB);
+    await processOpportunityTimeouts(env.DB,(role,employeeId,title,message,tag,targetUrl)=>pushToRecipient(env.DB,env,role,employeeId,title,message,tag,targetUrl));
+    await processOpportunityReminders(env.DB,(role,employeeId,title,message,tag,targetUrl)=>pushToRecipient(env.DB,env,role,employeeId,title,message,tag,targetUrl));
   },
   async fetch(request, env) {
     const url = new URL(request.url);
