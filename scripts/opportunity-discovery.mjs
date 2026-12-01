@@ -299,6 +299,7 @@ async function searchOpenStreetMap() {
   }, 2, 120000);
   const data = JSON.parse(raw);
   const results = [];
+  let reverseGeocodingChecks = 0;
   for (const element of data.elements || []) {
     const tags = element.tags || {};
     const name = tags.name || tags["name:ar"] || tags.brand;
@@ -307,7 +308,8 @@ async function searchOpenStreetMap() {
       .filter(Boolean).join("، ");
     const latitude = element.lat ?? element.center?.lat;
     const longitude = element.lon ?? element.center?.lon;
-    if (!tags["addr:city"] && !tags["addr:suburb"] && !tags["addr:state"] && Number.isFinite(latitude) && Number.isFinite(longitude)) {
+    if (!tags["addr:city"] && !tags["addr:suburb"] && !tags["addr:state"] && Number.isFinite(latitude) && Number.isFinite(longitude) && reverseGeocodingChecks < 40) {
+      reverseGeocodingChecks++;
       try {
         const reverse = JSON.parse(await fetchText(
           "https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=10&lat=" +
@@ -322,6 +324,7 @@ async function searchOpenStreetMap() {
       }
       await sleep(1100);
     }
+    if (!address && Number.isFinite(latitude) && Number.isFinite(longitude)) address = "مصر - يحتاج تحديد ومراجعة";
     const type = tags.shop || tags.craft || tags.office || "business";
     const id = element.type + "/" + element.id;
     results.push({
@@ -338,6 +341,7 @@ async function searchOpenStreetMap() {
       longitude
     });
   }
+  results.reverseGeocodingChecks = reverseGeocodingChecks;
   return results;
 }
 const [web, maps] = await Promise.all([
@@ -368,6 +372,7 @@ const report = {
     googleMapsIndexedResults: web.results.filter(item => item.platform === "Google Maps (indexed)").length,
     socialAndWebResults: web.results.filter(item => item.platform !== "Google Maps (indexed)").length,
     openStreetMapBusinesses: maps.length,
+    reverseGeocodingChecks: maps.reverseGeocodingChecks || 0,
     b2bCandidatesNeedingAdminReview: items.filter(item => item.category === "b2b").length,
     consumerRequestCandidatesNeedingDirectPostAndDateVerification: items.filter(item => item.category === "b2c_candidate").length,
     manualReviewCandidates: items.filter(item => item.category === "review").length,
