@@ -68,7 +68,7 @@ export function opportunitySourceKey(item,category,canonical){
 export function validConsumerDate(value){const time=Date.parse(String(value||""));return Number.isFinite(time)&&time<=Date.now()&&time>=Date.now()-7*86400000;}
 export function isOpportunityInScope(item){
  const content=norm([item.title,item.details,item.evidence].join(" "));
- const specialist=/(ستائر|ستاير|ستاره|ستارة|تنجيد|انتريه|انتريهات|مفروشات|كرانيش|بلاند|مكتبهنـدسي|مكتب\s*هندسي|مقاولات|مقاول|تشطيب|تشطيبات|مكتب ديكور|ديكور داخلي|تصميمداخلي|مهندس|curtain|drapery|upholstery|upholsterer|interior\s*design|interior\s*decorator|engineering office|construction company|contractor|architect|fit.?out|finishing)/.test(content);
+ const specialist=/(ستائر|ستاير|ستاره|ستارة|تنجيد|انتريه|انتريهات|مفروشات|كرانيش|بلاند|مكتبهنـدسي|مكتبمهندس|مقاولات|مقاول|تشطيب|تشطيبات|مكتبديكور|ديكورداخلي|تصميمداخلي|مهندس|curtain|drapery|upholstery|upholsterer|interiordesign|interiordecorator|engineeringoffice|construction_company|constructioncompany|contractor|architect|fit.?out|finishing)/.test(content);
  const clothing=/(ملابس|فساتين|فستان|ازياء|ملابسجاهزة|clothing|apparel|dress\s*fabric|womenswear|menswear)/.test(content);
  if(!specialist||clothing)return false;
  const place=norm(item.location||"");
