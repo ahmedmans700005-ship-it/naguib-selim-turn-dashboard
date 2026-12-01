@@ -95,7 +95,7 @@ export async function assignQueued(db,session,notify){
   const ordered=[...people.slice(start),...people.slice(0,start)];
   const queue=(await db.prepare("SELECT id FROM opportunities WHERE category=? AND status='pending' ORDER BY created_at,id").bind(category).all()).results||[];
   let offset=0;
-  for(const item of queue){const person=ordered[offset%ordered.length];const result=await db.prepare("UPDATE opportunities SET status='assigned',assigned_role=?,assigned_employee_id=?,assigned_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(person.role,person.employeeId,item.id).run();if(Number(result.meta?.changes||0)!==1)continue;await event(db,item.id,session,"assigned","توزيع وفق ترتيب الدور الحي، مع استبعاد غير المسجلين اليوم ومحمد",null,person);
+  for(const item of queue){const person=ordered[offset%ordered.length];const result=await db.prepare("UPDATE opportunities SET status='assigned',assigned_role=?,assigned_employee_id=?,assigned_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(person.role,person.employeeId,item.id).run();if(Number(result.meta?.changes||0)!==1)continue;await event(db,item.id,session,"assigned","توزيع مستقل على الموظفين النشطين حتى لو لم يسجلوا دخولًا؛ وطارق للفرص التجارية فقط",null,person);
   try{await notify?.(person.role,person.employeeId,"فرصة جديدة اتخصصت ليك","اتضافت لك فرصة جديدة. افتح تبويب الفرص وراجع التفاصيل قبل انتهاء مهلة الساعتين.","opportunity-"+item.id,"/");}catch{}
   assigned++;offset++;}
  }
