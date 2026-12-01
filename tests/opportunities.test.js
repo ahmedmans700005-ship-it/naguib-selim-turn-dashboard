@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assignQueued, processOpportunityTimeouts, mergeDuplicateOpportunity, opportunitySourceKey, isOpportunityInScope, handleOpportunityApi } from "../src/opportunities.js";
+import { assignQueued, processOpportunityTimeouts, processOpportunityReminders, mergeDuplicateOpportunity, opportunitySourceKey, isOpportunityInScope, handleOpportunityApi } from "../src/opportunities.js";
 
 const staff=[
  {id:1,name:"أحمد",sort_order:0,active:1,frozen:0,loggedToday:true},
@@ -17,6 +17,7 @@ class FakeD1{
    if(sql.startsWith("UPDATE opportunities SET status='assigned'")){const [role,employeeId,id]=args;const row=db.opportunities.find(x=>x.id===id&&x.status==="pending");if(row)Object.assign(row,{status:"assigned",assigned_role:role,assigned_employee_id:employeeId,assigned_at:"2026-12-01 10:00:00"});return{meta:{changes:row?1:0}};}
    if(sql.startsWith("UPDATE opportunities SET assigned_role")){const [role,employeeId,id,oldTime]=args;const row=db.opportunities.find(x=>x.id===id&&x.status==="assigned"&&x.assigned_at===oldTime);if(row)Object.assign(row,{assigned_role:role,assigned_employee_id:employeeId,assigned_at:"2026-12-01 10:00:00"});return{meta:{changes:row?1:0}};}
    if(sql.startsWith("UPDATE opportunities SET status='contacted'")){const [contact_note,contact_attachment_data,contact_attachment_name,contacted_by_role,contacted_by_employee_id,id]=args;const row=db.opportunities.find(x=>x.id===id&&x.status==="assigned");if(row)Object.assign(row,{status:"contacted",contact_note,contact_attachment_data,contact_attachment_name,contacted_by_role,contacted_by_employee_id});return{meta:{changes:row?1:0}};}
+   if(sql.startsWith("UPDATE opportunities SET reminder_sent_at=")){const [id]=args;const row=db.opportunities.find(x=>x.id===id&&x.status==="assigned"&&!x.reminder_sent_at);if(row)row.reminder_sent_at="2026-12-01 11:45:00";return{meta:{changes:row?1:0}};}
    if(sql.startsWith("UPDATE opportunities SET details=")){const [details,evidence,id]=args;const row=db.opportunities.find(x=>x.id===id);if(row)Object.assign(row,{details,evidence});return{meta:{changes:row?1:0}};}
    if(sql.startsWith("INSERT INTO opportunity_events")){db.events.push({sql,args});return{meta:{changes:1}};}
    return{meta:{changes:0}};
@@ -25,6 +26,7 @@ class FakeD1{
    if(sql.startsWith("SELECT id,name,sort_order FROM employees WHERE active=1 AND frozen=0"))return{results:db.employees.filter(x=>x.active&&!x.frozen).map(({id,name,sort_order})=>({id,name,sort_order}))};
    if(sql.startsWith("SELECT id FROM opportunities")){const category=args[0];return{results:db.opportunities.filter(x=>x.category===category&&x.status==="pending").sort((a,b)=>a.id-b.id).map(x=>({id:x.id}))};}
    if(sql.startsWith("SELECT id,category,assigned_role"))return{results:db.opportunities.filter(x=>x.expired&&x.status==="assigned")};
+   if(sql.includes("reminder_sent_at IS NULL"))return{results:db.opportunities.filter(x=>x.reminderDue&&x.status==="assigned"&&!x.reminder_sent_at).map(x=>({id:x.id,assigned_role:x.assigned_role,assigned_employee_id:x.assigned_employee_id}))};
    if(sql.startsWith("SELECT o.*,CASE WHEN o.assigned_role")){
     if(args.length===0)return{results:db.opportunities.map(x=>({...x,assigned_name:""}))};
     const [status,role,, ,employeeId]=args;
@@ -90,6 +92,18 @@ test("without a stable identity, different platform URLs remain separate to avoi
  const facebook=opportunitySourceKey({title:"مطلوب ستائر",location:"المنصورة"},"b2c","https://facebook.com/post/1");
  const instagram=opportunitySourceKey({title:"مطلوب ستائر",location:"المنصورة"},"b2c","https://instagram.com/p/2");
  assert.notEqual(facebook,instagram);
+});
+test("the 105-minute opportunity reminder is sent once to the assigned employee",async()=>{
+ const db=new FakeD1();db.opportunities.push({id:19,category:"b2c",status:"assigned",assigned_role:"employee",assigned_employee_id:3,reminderDue:true});
+ const sent=[];assert.equal(await processOpportunityReminders(db,async(...args)=>sent.push(args)),1);
+ assert.equal(db.opportunities[0].reminder_sent_at,"2026-12-01 11:45:00");
+ assert.equal(sent.length,1);assert.equal(sent[0][0],"employee");assert.equal(sent[0][1],3);assert.match(sent[0][2],/15 دقيقة/);
+ assert.equal(await processOpportunityReminders(db,async(...args)=>sent.push(args)),0);assert.equal(sent.length,1);
+});
+test("an opportunity timeout notifies the next employee after reassignment",async()=>{
+ const db=new FakeD1();db.opportunities.push({id:18,category:"b2b",status:"assigned",assigned_role:"employee",assigned_employee_id:1,assigned_at:"2026-11-30 13:00:00",expired:true});
+ const sent=[];assert.equal(await processOpportunityTimeouts(db,async(...args)=>sent.push(args)),1);
+ assert.equal(sent.length,1);assert.equal(sent[0][0],"employee");assert.equal(sent[0][1],2);assert.match(sent[0][2],/انتقلت ليك/);
 });
 test("an expired opportunity moves to the next eligible employee",async()=>{
  const db=new FakeD1();db.opportunities.push({id:20,category:"b2b",status:"assigned",assigned_role:"employee",assigned_employee_id:1,assigned_at:"2026-11-30 13:00:00",expired:true});
