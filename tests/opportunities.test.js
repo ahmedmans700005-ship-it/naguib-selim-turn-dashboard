@@ -163,6 +163,17 @@ test("internal discovery import rejects requests without the one-run secret",asy
  assert.equal(response.status,401);
 });
 
+test("internal discovery import never distributes opportunities before admin approval",async()=>{
+ const db=new FakeD1();
+ db.opportunities.push({id:700,category:"b2b",status:"pending"});
+ const request=new Request("https://example.test/api/opportunities/internal-import",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer one-run-secret"},body:JSON.stringify({items:[]})});
+ const response=await handleOpportunityApi(request,{DB:db,OPPORTUNITY_INGEST_TOKEN:"one-run-secret"},null,"/api/opportunities/internal-import");
+ const data=await response.json();
+ assert.equal(response.status,200);
+ assert.equal(data.assigned,0);
+ assert.equal(db.opportunities[0].status,"pending");
+});
+
 test("internal discovery import accepts only coordinate-backed OpenStreetMap B2B candidates",async()=>{
  const db=new FakeD1();
  const request=new Request("https://example.test/api/opportunities/internal-import",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer one-run-secret"},body:JSON.stringify({items:[{platform:"Facebook",category:"b2b",sourceUrl:"https://facebook.com/groups/1/posts/2",title:"محل ستائر",evidence:"coordinates 30,31"}]})});
