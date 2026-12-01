@@ -16,7 +16,7 @@ const furnitureSale = /(?:(?:انتريه|ركنه|ركنة|صالون|كنبة|
 const socialPost = url => {
   try {
     const u = new URL(url), h = u.hostname.toLowerCase().replace(/^www[.]/i, ""), p = u.pathname.toLowerCase();
-    return ((h === "facebook.com" || h.endsWith(".facebook.com")) && (p.includes("/posts/") || p.endsWith("/permalink.php") || p.endsWith("/photo.php") || p.includes("/videos/") || p.includes("/reel/"))) ||
+    return ((h === "facebook.com" || h.endsWith(".facebook.com")) && (p.includes("/posts/") || /\/groups\/[^/]+\/permalink\//.test(p) || p.endsWith("/permalink.php") || p.endsWith("/photo.php") || p.includes("/videos/") || p.includes("/reel/"))) ||
       ((h === "instagram.com" || h.endsWith(".instagram.com")) && (p.startsWith("/p/") || p.startsWith("/reel/") || p.startsWith("/tv/"))) ||
       ((h === "x.com" || h === "twitter.com") && p.includes("/status/")) ||
       ((h === "linkedin.com" || h.endsWith(".linkedin.com")) && (p.includes("/posts/") || p.includes("/feed/update/")));
