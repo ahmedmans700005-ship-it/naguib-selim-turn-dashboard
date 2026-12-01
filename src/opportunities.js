@@ -52,8 +52,9 @@ export function opportunitySourceKey(item,category,canonical){
 function validConsumerDate(value){const time=Date.parse(String(value||""));return Number.isFinite(time)&&time<=Date.now()+86400000&&time>=Date.now()-7*86400000;}
 export function isOpportunityInScope(item){
  const content=norm([item.title,item.details,item.evidence].join(" "));
- const specialist=/(ستائر|ستاير|ستاره|ستارة|تنجيد|انتريه|انتريهات|مفروشات|كرانيش|بلاند|مكتبهنـدسي|مكتب\s*هندسي|تصميمداخلي)/.test(content);
- if(!specialist)return false;
+ const specialist=/(ستائر|ستاير|ستاره|ستارة|تنجيد|انتريه|انتريهات|مفروشات|كرانيش|بلاند|مكتبهنـدسي|مكتب\s*هندسي|تصميمداخلي|curtain|drapery|upholstery|upholsterer|interior\s*design|interior\s*decorator)/.test(content);
+ const clothing=/(ملابس|فساتين|فستان|ازياء|ملابسجاهزة|clothing|apparel|dress\s*fabric|womenswear|menswear)/.test(content);
+ if(!specialist||clothing)return false;
  const place=norm(item.location||"");
  if(/سيناء|شرمالشيخ|دهب|نويبع|طابا|العريش|رفح|الشيخزويد|سانتكاترين|حلايب|شلاتين|ابورماد|الفرافرة|الداخلة|الخارجة|باريس|بلاط|سيوة|السلوم/.test(place))return false;
  return true;
