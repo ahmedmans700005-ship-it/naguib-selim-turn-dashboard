@@ -167,7 +167,7 @@ test('domino room controls and voice UI work against isolated simulated APIs', a
   console.log('DOMINO MOBILE SIMULATOR ' + JSON.stringify(tableLayout));
   await expect(page.locator('[data-voice-mic]')).toBeVisible();
   await expect(page.locator('[data-voice-mute]')).toBeVisible();
-  await expect(page.locator('[data-voice-status]')).toContainText('اتصال صوت مباشر مجاني جاهز');
+  await expect(page.locator('[data-voice-status]')).toContainText('المايك مقفول والسماعة مكتومة');
 
   // The fake peer connection and fake microphone keep this test fully simulated.
   console.log('SIM DEBUG ' + JSON.stringify({ apiCalls, voiceSignals, peerCreated: await page.evaluate(() => window.__simulatedPeerCreated || 0), offerCreated: await page.evaluate(() => window.__simulatedOfferCreated || 0), browserErrors }));
