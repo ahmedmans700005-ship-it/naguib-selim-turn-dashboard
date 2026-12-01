@@ -31,11 +31,13 @@ async function syncOpportunityWorkClock(db){
  }
 }
 async function actorName(db,session){if(session?.role==="target")return "طارق";if(session?.role==="admin")return "الأدمن";if(session?.role==="employee"){const row=await db.prepare("SELECT name FROM employees WHERE id=?").bind(session.employeeId).first();return row?.name||"موظف";}return "النظام";}
-async function employeeCanUseOpportunities(db,employeeId){const row=await db.prepare("SELECT name FROM employees WHERE id=?").bind(employeeId).first();return !!row&&norm(row.name)!=="محمد"&&norm(row.name)!=="طارق";}
+async function employeeCanUseOpportunities(db,employeeId){const row=await db.prepare("SELECT name,active,frozen FROM employees WHERE id=?").bind(employeeId).first();return !!row&&Number(row.active)===1&&Number(row.frozen)===0&&norm(row.name)!=="طارق";}
 async function roster(db,category){
- const rows=(await db.prepare("SELECT e.id,e.name,e.sort_order FROM employees e JOIN employee_day_sessions d ON d.employee_id=e.id AND d.day_key=(SELECT day_key FROM active_day WHERE id=1) LEFT JOIN employee_access_state x ON x.employee_id=e.id AND x.day_key=(SELECT day_key FROM active_day WHERE id=1) WHERE e.active=1 AND e.frozen=0 AND (x.status IS NULL OR x.status='active') ORDER BY e.sort_order,e.id").all()).results||[];
- const list=rows.filter(r=>norm(r.name)!=="محمد"&&norm(r.name)!=="طارق").map(r=>({role:"employee",employeeId:Number(r.id),name:r.name,sortOrder:Number(r.sort_order)}));
- if(category==="b2b"){const presence=await db.prepare("SELECT last_seen FROM target_presence WHERE id=1").first().catch(()=>null);if(Number(presence?.last_seen||0)>Date.now()-120000)list.push({role:"target",employeeId:null,name:"طارق",sortOrder:Number.MAX_SAFE_INTEGER});}
+ // Assignment does not depend on login or today's attendance session.
+ const rows=(await db.prepare("SELECT id,name,sort_order FROM employees WHERE active=1 AND frozen=0 ORDER BY sort_order,id").all()).results||[];
+ const list=rows.filter(r=>norm(r.name)!=="طارق").map(r=>({role:"employee",employeeId:Number(r.id),name:r.name,sortOrder:Number(r.sort_order)}));
+ // Tarek receives B2B opportunities even while offline.
+ if(category==="b2b")list.push({role:"target",employeeId:null,name:"طارق",sortOrder:Number.MAX_SAFE_INTEGER});
  return list;
 }
 export async function mergeDuplicateOpportunity(db,sourceKey,item,session){
@@ -86,7 +88,7 @@ async function startAtLiveTurn(db,people,currentId){
 }
 export async function assignQueued(db,session,notify){
  await syncOpportunityWorkClock(db);
- let assigned=0;const currentId=await currentTurnEmployeeId(db);if(currentId==null)return 0;
+ let assigned=0;const currentId=await currentTurnEmployeeId(db);
  for(const category of ["b2c","b2b"]){
   const people=await roster(db,category);if(!people.length)continue;
   const start=await startAtLiveTurn(db,people,currentId);if(start<0)continue;
