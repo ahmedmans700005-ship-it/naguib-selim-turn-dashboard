@@ -11,11 +11,11 @@ const knownEgyptAreas = /(القاهرة|الجيزة|الإسكندرية|ال�
 const excluded = /(سيناء|شرم الشيخ|دهب|نويبع|طابا|العريش|رفح|الشيخ زويد|سانت كاترين|حلايب|شلاتين|ابو رماد|الفرافرة|الداخلة|الخارجة|باريس|بلاط|سيوة|السلوم|north sinai|south sinai)/i;
 const socialPost = url => {
   try {
-    const u = new URL(url), h = u.hostname.replace(/^www\\./i, "").toLowerCase(), p = u.pathname.toLowerCase();
-    return ((h === "facebook.com" || h.endsWith(".facebook.com")) && /\\/posts\\/|\\/permalink\\.php$|\\/photo\\.php$|\\/videos\\/|\\/reel\\//.test(p)) ||
-      ((h === "instagram.com" || h.endsWith(".instagram.com")) && /^\\/(p|reel|tv)\\//.test(p)) ||
-      ((h === "x.com" || h === "twitter.com") && /\\/status\\/\\d+/.test(p)) ||
-      ((h === "linkedin.com" || h.endsWith(".linkedin.com")) && /\\/posts\\/|\\/feed\\/update\\//.test(p));
+    const u = new URL(url), h = u.hostname.toLowerCase().replace(/^www[.]/i, ""), p = u.pathname.toLowerCase();
+    return ((h === "facebook.com" || h.endsWith(".facebook.com")) && (p.includes("/posts/") || p.endsWith("/permalink.php") || p.endsWith("/photo.php") || p.includes("/videos/") || p.includes("/reel/"))) ||
+      ((h === "instagram.com" || h.endsWith(".instagram.com")) && (p.startsWith("/p/") || p.startsWith("/reel/") || p.startsWith("/tv/"))) ||
+      ((h === "x.com" || h === "twitter.com") && p.includes("/status/")) ||
+      ((h === "linkedin.com" || h.endsWith(".linkedin.com")) && (p.includes("/posts/") || p.includes("/feed/update/"));
   } catch { return false; }
 };
 const items = (report.items || []).flatMap(item => {
@@ -30,7 +30,7 @@ if (!items.length) {
   console.log(JSON.stringify({
     imported: 0,
     assigned: 0,
-    reason: "No coordinate-backed curtain/upholstery business had a recognized, non-excluded city/governorate. Nothing was inserted or distributed.",
+    reason: "No qualified Egypt-based curtain/upholstery or finishing prospect passed the source and location checks. Nothing was inserted or distributed.",
     scannedCandidates: (report.items || []).length
   }));
 } else {
