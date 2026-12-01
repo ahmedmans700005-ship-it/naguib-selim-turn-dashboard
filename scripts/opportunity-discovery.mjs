@@ -242,6 +242,18 @@ const SEARCHES = [
   "site:facebook.com \"تفصيل ستائر\" \"شقة\" \"محتاج\" مصر",
   "site:x.com \"مطلوب ستائر\" OR \"محتاج ستاير\" Egypt",
   "site:instagram.com \"مطلوب تنجيد\" OR \"محتاج منجد\" Egypt",
+  "site:facebook.com/groups/ ستاير عايز حد يفصل ستاير شقة مصر",
+  "site:facebook.com/groups/ حد يعرف منجد ركنة انتريه صالون مصر",
+  "site:facebook.com/groups/ محتاج قماش ستائر تقيل خفيف اجيب منين مصر",
+  "site:facebook.com/groups/ مين يرشح محل قماش ستائر او تنجيد مصر",
+  "site:facebook.com/posts/ عايز افصل ستاير شقة حد يرشح مصر",
+  "site:facebook.com/posts/ محتاج منجد شاطر انتريه ركنة صالون مصر",
+  "site:facebook.com/posts/ بدور على قماش ستائر بلاك اوت مصر",
+  "site:facebook.com/posts/ حد يعرف مكان قماش تنجيد انتريهات مصر",
+  "site:instagram.com/p/ محتاج ستائر تفصيل ستاير مصر",
+  "site:x.com/status/ محتاج ستاير او منجد انتريه مصر",
+  "site:facebook.com/groups/ مكتب هندسي تشطيب شقة ديكور داخلي المنصورة الدقهلية",
+  "site:facebook.com/groups/ شركة مقاولات تشطيب شقق ستائر تنجيد مصر",
 ];
 const OVERPASS = "https://overpass-api.de/api/interpreter";
 const UA = "NaguibSelimOpportunityDiscovery/1.2 (public business discovery)";
