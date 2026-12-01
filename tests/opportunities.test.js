@@ -26,6 +26,7 @@ class FakeD1{
    if(sql.startsWith("SELECT id FROM opportunities")){const category=args[0];return{results:db.opportunities.filter(x=>x.category===category&&x.status==="pending").sort((a,b)=>a.id-b.id).map(x=>({id:x.id}))};}
    if(sql.startsWith("SELECT id,category,assigned_role"))return{results:db.opportunities.filter(x=>x.expired&&x.status==="assigned")};
    if(sql.startsWith("SELECT o.*,CASE WHEN o.assigned_role")){
+    if(args.length===0)return{results:db.opportunities.map(x=>({...x,assigned_name:""}))};
     const [status,role,, ,employeeId]=args;
     return{results:db.opportunities.filter(x=>x.status===status&&x.assigned_role===role&&(role==="target"?(x.assigned_employee_id==null&&x.category==="b2b"):x.assigned_employee_id===employeeId)).map(x=>({...x,assigned_name:""}))};
    }
@@ -177,4 +178,13 @@ test("employee can approve an opportunity with a screenshot without a note",asyn
  const request=new Request("https://example.test/api/opportunities/respond",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({id:93,attachmentData,attachmentName:"conversation.png"})});
  const response=await handleOpportunityApi(request,{DB:db},{role:"employee",employeeId:1},"/api/opportunities/respond");
  assert.equal(response.status,200);assert.equal(db.opportunities[0].status,"contacted");assert.equal(db.opportunities[0].contact_attachment_data,attachmentData);assert.equal(db.opportunities[0].contact_attachment_name,"conversation.png");
+});
+
+
+test("admin archive includes the approval note, screenshot and employee identity",async()=>{
+ const db=new FakeD1();
+ db.opportunities.push({id:94,category:"b2b",status:"contacted",assigned_role:"employee",assigned_employee_id:1,contacted_by_role:"employee",contacted_by_employee_id:1,contact_note:"طلب عرض سعر",contact_attachment_data:"data:image/png;base64,aGVsbG8=",contact_attachment_name:"proof.png"});
+ const response=await handleOpportunityApi(new Request("https://example.test/api/opportunities"),{DB:db},{role:"admin"},"/api/opportunities");
+ const data=await response.json();
+ assert.equal(response.status,200);assert.equal(data.rows[0].contact_note,"طلب عرض سعر");assert.equal(data.rows[0].contact_attachment_name,"proof.png");assert.equal(data.rows[0].contacted_by_name,"أحمد");
 });
