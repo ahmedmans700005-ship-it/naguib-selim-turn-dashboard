@@ -13,7 +13,7 @@ test("only explicit buyer intent on a direct public social post becomes a B2C ca
 });
 
 test("a buyer phrase on a company website is not a consumer lead", () => {
-  assert.equal(classifySearchResult({title:"لو انت محتاج ستاير لشقتك اتواصل معانا",details:"أرقي موديلات الستائر وأقل الأسعار",sourceUrl:"https://example.com/curtains"}),"b2b");
+  assert.equal(classifySearchResult({title:"لو انت محتاج ستاير لشقتك اتواصل معانا",details:"أرقي موديلات الستائر وأقل الأسعار",sourceUrl:"https://example.com/curtains"}),"review");
 });
 
 test("clothing and dress fabric is never accepted as a curtain or upholstery lead", () => {
