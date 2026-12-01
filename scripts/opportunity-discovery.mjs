@@ -20,7 +20,12 @@ const SEARCHES = [
   "site:google.com/maps ستائر دمياط بورسعيد الاسماعيلية",
   "site:google.com/maps تنجيد اثاث المنوفية كفر الشيخ",
   "site:google.com/maps ستائر بني سويف الفيوم المنيا",
-  "site:google.com/maps ستائر اسيوط سوهاج قنا الاقصر اسوان"
+  "site:google.com/maps ستائر اسيوط سوهاج قنا الاقصر اسوان",
+  "Google Maps محل ستائر المنصورة الدقهلية",
+  "خرائط جوجل تنجيد انتريه الدقهلية",
+  "Google Maps curtain shop Cairo Egypt",
+  "Google Maps upholstery shop Alexandria Egypt",
+  "خرائط جوجل مصانع ستائر مصر"
 ];
 const OVERPASS = "https://overpass-api.de/api/interpreter";
 const UA = "NaguibSelimOpportunityDiscovery/1.1 (public business discovery)";

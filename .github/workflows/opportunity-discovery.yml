@@ -36,6 +36,6 @@ jobs:
       - name: Save discovery results for admin review
         uses: actions/upload-artifact@v4
         with:
-          name: opportunity-discovery-\${{ github.run_number }}
+          name: opportunity-discovery-results
           path: opportunity-discovery.json
           retention-days: 14
