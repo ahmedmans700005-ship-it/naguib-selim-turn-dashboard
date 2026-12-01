@@ -16,6 +16,11 @@ test("an explicit buyer request on a direct public social post is a B2C candidat
     details: "مين يقدر يرشح حد كويس في المنصورة؟",
     sourceUrl: "https://www.facebook.com/groups/123/posts/456/"
   }), "b2c_candidate");
+  assert.equal(classifySearchResult({
+    title: "مطلوب ستائر تفصيل لشقة في المنصورة",
+    details: "يا جماعة مين يرشح حد كويس؟",
+    sourceUrl: "https://www.facebook.com/groups/123/posts/789/"
+  }), "b2c_candidate");
 });
 
 test("a buyer phrase on a company website is not a consumer lead", () => {
