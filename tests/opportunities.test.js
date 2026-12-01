@@ -1,116 +1,123 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assignQueued, processOpportunityTimeouts, mergeDuplicateOpportunity, opportunitySourceKey } from "../src/opportunities.js";
+import { assignQueued, processOpportunityTimeouts, mergeDuplicateOpportunity, opportunitySourceKey, handleOpportunityApi } from "../src/opportunities.js";
 
-const staff = [
-  ["أحمد", 1], ["عبدالله", 2], ["عبدالرحمن", 3], ["إبراهيم", 4], ["محمد", 5]
-].map(([name, id], sort_order) => ({ id, name, sort_order, active: 1, frozen: 0 }));
-
-class FakeD1 {
-  constructor() {
-    this.employees = staff.map(x => ({ ...x }));
-    this.opportunities = [];
-    this.events = [];
-    this.settings = { b2c: 0, b2b: 0 };
-    this.now = "2026-11-30 16:00:00";
-    this.currentTurnEmployeeId = 4;
+const staff=[
+ {id:1,name:"أحمد",sort_order:0,active:1,frozen:0,loggedToday:true},
+ {id:2,name:"عبدالله",sort_order:1,active:1,frozen:0,loggedToday:true},
+ {id:3,name:"عبدالرحمن",sort_order:2,active:1,frozen:0,loggedToday:true},
+ {id:4,name:"إبراهيم",sort_order:3,active:1,frozen:0,loggedToday:true},
+ {id:5,name:"محمد",sort_order:4,active:1,frozen:0,loggedToday:true}
+];
+class FakeD1{
+ constructor(){this.employees=staff.map(x=>({...x}));this.opportunities=[];this.events=[];this.currentTurnEmployeeId=4;this.targetLastSeen=Date.now();}
+ prepare(sql){const db=this;let args=[];return{
+  bind(...values){args=values;return this;},
+  async run(){
+   if(sql.startsWith("UPDATE opportunities SET status='assigned'")){const [role,employeeId,id]=args;const row=db.opportunities.find(x=>x.id===id&&x.status==="pending");if(row)Object.assign(row,{status:"assigned",assigned_role:role,assigned_employee_id:employeeId,assigned_at:"2026-12-01 10:00:00"});return{meta:{changes:row?1:0}};}
+   if(sql.startsWith("UPDATE opportunities SET assigned_role")){const [role,employeeId,id,oldTime]=args;const row=db.opportunities.find(x=>x.id===id&&x.status==="assigned"&&x.assigned_at===oldTime);if(row)Object.assign(row,{assigned_role:role,assigned_employee_id:employeeId,assigned_at:"2026-12-01 10:00:00"});return{meta:{changes:row?1:0}};}
+   if(sql.startsWith("UPDATE opportunities SET details=")){const [details,evidence,id]=args;const row=db.opportunities.find(x=>x.id===id);if(row)Object.assign(row,{details,evidence});return{meta:{changes:row?1:0}};}
+   if(sql.startsWith("INSERT INTO opportunity_events")){db.events.push({sql,args});return{meta:{changes:1}};}
+   return{meta:{changes:0}};
+  },
+  async all(){
+   if(sql.startsWith("SELECT e.id,e.name,e.sort_order FROM employees e JOIN employee_day_sessions"))return{results:db.employees.filter(x=>x.loggedToday&&x.active&&!x.frozen).map(({id,name,sort_order})=>({id,name,sort_order}))};
+   if(sql.startsWith("SELECT id FROM opportunities")){const category=args[0];return{results:db.opportunities.filter(x=>x.category===category&&x.status==="pending").sort((a,b)=>a.id-b.id).map(x=>({id:x.id}))};}
+   if(sql.startsWith("SELECT id,category,assigned_role"))return{results:db.opportunities.filter(x=>x.expired&&x.status==="assigned")};
+   if(sql.startsWith("SELECT o.*,CASE WHEN o.assigned_role")){
+    const [status,role,, ,employeeId]=args;
+    return{results:db.opportunities.filter(x=>x.status===status&&x.assigned_role===role&&(role==="target"?(x.assigned_employee_id==null&&x.category==="b2b"):x.assigned_employee_id===employeeId)).map(x=>({...x,assigned_name:""}))};
+   }
+   if(sql.startsWith("SELECT opportunity_id,platform,source_url"))return{results:[]};
+   return{results:[]};
+  },
+  async first(){
+   if(sql.includes("FROM shifts s JOIN employees e")&&sql.includes("resolved_at IS NULL"))return db.currentTurnEmployeeId==null?null:{employee_id:db.currentTurnEmployeeId};
+   if(sql==="SELECT sort_order FROM employees WHERE id=?"){const row=db.employees.find(x=>x.id===args[0]);return row?{sort_order:row.sort_order}:null;}
+   if(sql==="SELECT last_seen FROM target_presence WHERE id=1")return{last_seen:db.targetLastSeen};
+   if(sql==="SELECT name FROM employees WHERE id=?"){const row=db.employees.find(x=>x.id===args[0]);return row?{name:row.name}:null;}
+   if(sql.startsWith("SELECT id,category,assigned_role"))return db.opportunities.find(x=>x.id===args[0])||null;
+   if(sql.startsWith("SELECT source_key FROM opportunities"))return db.opportunities.find(x=>x.id===args[0])||null;
+   if(sql.startsWith("SELECT id,details,evidence"))return db.opportunities.find(x=>x.source_key===args[0])||null;
+   if(sql.startsWith("SELECT opportunity_id AS id"))return null;
+   if(sql.startsWith("SELECT id FROM opportunities WHERE source_key"))return db.opportunities.find(x=>x.source_key===args[0])||null;
+   return null;
   }
-  prepare(sql) {
-    const db = this;
-    let args = [];
-    return {
-      bind(...values) { args = values; return this; },
-      async run() {
-        if (sql.startsWith("UPDATE opportunities SET status='assigned'")) {
-          const [role, employeeId, id] = args;
-          const row = db.opportunities.find(x => x.id === id && x.status === "pending");
-          if (row) Object.assign(row, { status: "assigned", assigned_role: role, assigned_employee_id: employeeId, assigned_at: db.now });
-          return { meta: { changes: row ? 1 : 0 } };
-        }
-        if (sql.startsWith("UPDATE opportunity_settings")) {
-          db.settings[args[1]] = args[0];
-          return { meta: { changes: 1 } };
-        }
-        if (sql.startsWith("UPDATE opportunities SET assigned_role")) {
-          const [role, employeeId, id, oldTime] = args;
-          const row = db.opportunities.find(x => x.id === id && x.status === "assigned" && x.assigned_at === oldTime);
-          if (row) Object.assign(row, { assigned_role: role, assigned_employee_id: employeeId, assigned_at: db.now });
-          return { meta: { changes: row ? 1 : 0 } };
-        }
-        if (sql.startsWith("UPDATE opportunities SET details=")) {
-          const [details, evidence, id] = args;
-          const row = db.opportunities.find(x => x.id === id);
-          if (row) Object.assign(row, { details, evidence });
-          return { meta: { changes: row ? 1 : 0 } };
-        }
-        if (sql.startsWith("INSERT INTO opportunity_events")) {
-          db.events.push({ sql, args });
-          return { meta: { changes: 1 } };
-        }
-        return { meta: { changes: 0 } };
-      },
-      async all() {
-        if (sql.startsWith("SELECT id,name,sort_order FROM employees")) return { results: db.employees };
-        if (sql.startsWith("SELECT id FROM opportunities")) {
-          const category = args[0];
-          return { results: db.opportunities.filter(x => x.category === category && x.status === "pending").sort((a,b) => a.id-b.id).map(x => ({ id: x.id })) };
-        }
-        if (sql.startsWith("SELECT id,category,assigned_role")) return { results: db.opportunities.filter(x => x.expired && x.status === "assigned") };
-        return { results: [] };
-      },
-      async first() {
-        if (sql.includes("FROM shifts s JOIN employees e") && sql.includes("resolved_at IS NULL")) return db.currentTurnEmployeeId == null ? null : { employee_id: db.currentTurnEmployeeId };
-        if (sql.startsWith("SELECT cursor_index")) return { cursor_index: db.settings[args[0]] };
-        if (sql.startsWith("SELECT id,details,evidence")) return db.opportunities.find(x => x.source_key === args[0]) || null;
-        return null;
-      }
-    };
-  }
+ };}
 }
-
-test("B2C and B2B assignments start with the live turn holder and follow board order", async () => {
-  const db = new FakeD1();
-  db.currentTurnEmployeeId = 4; // إبراهيم is currently on turn in the live board.
-  for (let id = 1; id <= 6; id++) db.opportunities.push({ id, category: "b2c", status: "pending" });
-  for (let id = 7; id <= 13; id++) db.opportunities.push({ id, category: "b2b", status: "pending" });
-  const count = await assignQueued(db, { role: "admin" });
-  assert.equal(count, 13);
-  assert.deepEqual(db.opportunities.filter(x => x.category === "b2c").map(x => x.assigned_employee_id), [4,5,1,2,3,4]);
-  assert.deepEqual(db.opportunities.filter(x => x.category === "b2b").map(x => x.assigned_role === "target" ? "طارق" : x.assigned_employee_id), [4,5,"طارق",1,2,3,4]);
-  assert.equal(db.opportunities.filter(x => x.category === "b2c" && x.assigned_role === "target").length, 0);
-  assert.equal(db.opportunities.filter(x => x.category === "b2b" && x.assigned_role === "target").length, 1);
+test("B2C and B2B assignment follows the live turn order, excludes Mohamed, and includes Tarek only in B2B",async()=>{
+ const db=new FakeD1();
+ for(let id=1;id<=6;id++)db.opportunities.push({id,category:"b2c",status:"pending"});
+ for(let id=7;id<=13;id++)db.opportunities.push({id,category:"b2b",status:"pending"});
+ assert.equal(await assignQueued(db,{role:"admin"}),13);
+ assert.deepEqual(db.opportunities.filter(x=>x.category==="b2c").map(x=>x.assigned_employee_id),[4,1,2,3,4,1]);
+ assert.deepEqual(db.opportunities.filter(x=>x.category==="b2b").map(x=>x.assigned_role==="target"?"طارق":x.assigned_employee_id),[4,"طارق",1,2,3,4,"طارق"]);
+ assert.equal(db.opportunities.some(x=>x.assigned_employee_id===5),false);
 });
-
-test("distribution stops safely when the live board has no current turn holder", async () => {
-  const db = new FakeD1();
-  db.currentTurnEmployeeId = null;
-  db.opportunities.push({ id: 30, category: "b2c", status: "pending" });
-  assert.equal(await assignQueued(db, { role: "admin" }), 0);
-  assert.equal(db.opportunities[0].status, "pending");
+test("employees who did not log in today are not eligible",async()=>{
+ const db=new FakeD1();db.employees.find(x=>x.id===1).loggedToday=false;db.currentTurnEmployeeId=1;
+ for(let id=1;id<=3;id++)db.opportunities.push({id,category:"b2c",status:"pending"});
+ assert.equal(await assignQueued(db,{role:"admin"}),3);
+ assert.deepEqual(db.opportunities.map(x=>x.assigned_employee_id),[2,3,4]);
 });
-
-test("the same explicitly identified lead and request deduplicates across platforms", () => {
-  const facebook = opportunitySourceKey({ identity: "ورشة النور", title: "مطلوب أقمشة ستائر", location: "المنصورة" }, "b2b", "https://facebook.com/post/1");
-  const instagram = opportunitySourceKey({ identity: "ورشة النور", title: "مطلوب أقمشة ستائر", location: "المنصورة" }, "b2b", "https://instagram.com/p/2");
-  assert.equal(facebook, instagram);
+test("if Mohamed holds the live turn, assignment starts with the next eligible employee",async()=>{
+ const db=new FakeD1();db.currentTurnEmployeeId=5;db.opportunities.push({id:1,category:"b2c",status:"pending"});
+ assert.equal(await assignQueued(db,{role:"admin"}),1);
+ assert.equal(db.opportunities[0].assigned_employee_id,1);
 });
-
-test("an expired opportunity moves from Ahmed to the next employee", async () => {
-  const db = new FakeD1();
-  db.opportunities.push({ id: 20, category: "b2b", status: "assigned", assigned_role: "employee", assigned_employee_id: 1, assigned_at: "2026-11-30 13:00:00", expired: true });
-  const moved = await processOpportunityTimeouts(db);
-  assert.equal(moved, 1);
-  assert.equal(db.opportunities[0].assigned_employee_id, 2);
-  assert.equal(db.opportunities[0].assigned_role, "employee");
+test("distribution stops safely when there is no live turn holder or no logged-in staff",async()=>{
+ const db=new FakeD1();db.currentTurnEmployeeId=null;db.opportunities.push({id:1,category:"b2c",status:"pending"});
+ assert.equal(await assignQueued(db,{role:"admin"}),0);assert.equal(db.opportunities[0].status,"pending");
+ db.currentTurnEmployeeId=4;db.employees.forEach(x=>x.loggedToday=false);
+ assert.equal(await assignQueued(db,{role:"admin"}),0);
 });
-
-test("duplicate post comments are appended to one opportunity without repeating text", async () => {
-  const db = new FakeD1();
-  db.opportunities.push({ id: 42, source_key: "Facebook|post42", details: "طلب ستائر", evidence: "تعليق يطلب السعر" });
-  const item = { details: "تعليق يطلب سعر الجملة", evidence: "تعليق إضافي من نفس المنشور" };
-  await mergeDuplicateOpportunity(db, "Facebook|post42", item, { role: "admin" });
-  await mergeDuplicateOpportunity(db, "Facebook|post42", item, { role: "admin" });
-  assert.match(db.opportunities[0].details, /طلب ستائر[\s\S]*تعليق يطلب سعر الجملة/);
-  assert.equal((db.opportunities[0].details.match(/تعليق يطلب سعر الجملة/g) || []).length, 1);
-  assert.match(db.opportunities[0].evidence, /تعليق إضافي من نفس المنشور/);
+test("Tarek is not assigned commercial opportunities when his target session is offline",async()=>{
+ const db=new FakeD1();db.currentTurnEmployeeId=4;db.targetLastSeen=0;
+ for(let id=1;id<=6;id++)db.opportunities.push({id,category:"b2b",status:"pending"});
+ await assignQueued(db,{role:"admin"});
+ assert.equal(db.opportunities.some(x=>x.assigned_role==="target"),false);
+ assert.equal(db.opportunities.some(x=>x.assigned_employee_id===5),false);
+});
+test("same identified lead and locality deduplicates across platforms even when titles differ",()=>{
+ const facebook=opportunitySourceKey({identity:"ورشة النور",title:"طلب أقمشة ستائر",location:"المنصورة"},"b2b","https://facebook.com/post/1");
+ const instagram=opportunitySourceKey({identity:"ورشة النور",title:"مصنع ستائر وتنجيد",location:"المنصورة"},"b2b","https://instagram.com/p/2");
+ assert.equal(facebook,instagram);
+});
+test("without a stable identity, different platform URLs remain separate to avoid false merges",()=>{
+ const facebook=opportunitySourceKey({title:"مطلوب ستائر",location:"المنصورة"},"b2c","https://facebook.com/post/1");
+ const instagram=opportunitySourceKey({title:"مطلوب ستائر",location:"المنصورة"},"b2c","https://instagram.com/p/2");
+ assert.notEqual(facebook,instagram);
+});
+test("an expired opportunity moves to the next eligible employee",async()=>{
+ const db=new FakeD1();db.opportunities.push({id:20,category:"b2b",status:"assigned",assigned_role:"employee",assigned_employee_id:1,assigned_at:"2026-11-30 13:00:00",expired:true});
+ assert.equal(await processOpportunityTimeouts(db),1);assert.equal(db.opportunities[0].assigned_employee_id,2);
+});
+test("an expired opportunity assigned to Tarek moves to the first eligible employee",async()=>{
+ const db=new FakeD1();db.opportunities.push({id:21,category:"b2b",status:"assigned",assigned_role:"target",assigned_employee_id:null,assigned_at:"2026-11-30 13:00:00",expired:true});
+ assert.equal(await processOpportunityTimeouts(db),1);assert.equal(db.opportunities[0].assigned_role,"employee");assert.equal(db.opportunities[0].assigned_employee_id,1);
+});
+test("duplicate comments are appended once to one opportunity",async()=>{
+ const db=new FakeD1();db.opportunities.push({id:42,source_key:"Facebook|post42",details:"طلب ستائر",evidence:"تعليق يطلب السعر"});
+ const item={details:"تعليق يطلب سعر الجملة",evidence:"تعليق إضافي من نفس المنشور"};
+ await mergeDuplicateOpportunity(db,"Facebook|post42",item,{role:"admin"});await mergeDuplicateOpportunity(db,"Facebook|post42",item,{role:"admin"});
+ assert.match(db.opportunities[0].details,/طلب ستائر[\s\S]*تعليق يطلب سعر الجملة/);
+ assert.equal((db.opportunities[0].details.match(/تعليق يطلب سعر الجملة/g)||[]).length,1);
+ assert.match(db.opportunities[0].evidence,/تعليق إضافي من نفس المنشور/);
+});
+test("Mohamed cannot read the opportunities API",async()=>{
+ const db=new FakeD1();const response=await handleOpportunityApi(new Request("https://example.test/api/opportunities"),{DB:db},{role:"employee",employeeId:5},"/api/opportunities");
+ assert.equal(response.status,403);
+});
+test("employee API results are restricted to the exact assigned owner",async()=>{
+ const db=new FakeD1();
+ db.opportunities.push({id:51,category:"b2c",status:"assigned",assigned_role:"employee",assigned_employee_id:1},{id:52,category:"b2c",status:"assigned",assigned_role:"employee",assigned_employee_id:2});
+ const one=await handleOpportunityApi(new Request("https://example.test/api/opportunities"),{DB:db},{role:"employee",employeeId:1},"/api/opportunities");
+ const two=await handleOpportunityApi(new Request("https://example.test/api/opportunities"),{DB:db},{role:"employee",employeeId:2},"/api/opportunities");
+ assert.deepEqual((await one.json()).rows.map(x=>x.id),[51]);assert.deepEqual((await two.json()).rows.map(x=>x.id),[52]);
+});
+test("Tarek sees only B2B assignments",async()=>{
+ const db=new FakeD1();
+ db.opportunities.push({id:61,category:"b2b",status:"assigned",assigned_role:"target",assigned_employee_id:null},{id:62,category:"b2c",status:"assigned",assigned_role:"target",assigned_employee_id:null});
+ const response=await handleOpportunityApi(new Request("https://example.test/api/opportunities"),{DB:db},{role:"target",employeeId:null},"/api/opportunities");
+ assert.deepEqual((await response.json()).rows.map(x=>x.id),[61]);
 });
