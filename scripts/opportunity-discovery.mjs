@@ -122,6 +122,48 @@ function extractSearchResults(html, query) {
   }
   return results;
 }
+function extractPublishedAt(html = "") {
+  const patterns = [
+    /<meta[^>]+(?:property|name)=["'](?:article:published_time|og:published_time|datePublished|pubdate|date)["'][^>]+content=["']([^"']+)["']/i,
+    /<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["'](?:article:published_time|og:published_time|datePublished|pubdate|date)["']/i,
+    /<time[^>]+datetime=["']([^"']+)["']/i,
+    /["']datePublished["']\\s*:\\s*["']([^"']+)["']/i
+  ];
+  for (const pattern of patterns) {
+    const value = html.match(pattern)?.[1];
+    if (!value) continue;
+    const timestamp = Date.parse(value);
+    if (Number.isFinite(timestamp) && timestamp <= Date.now()) return new Date(timestamp).toISOString();
+  }
+  return "";
+}
+async function verifyDirectPostDates(items) {
+  const candidates = items.filter(item => {
+    try {
+      const url = new URL(item.sourceUrl);
+      const host = url.hostname.replace(/^www\\./,"").toLowerCase();
+      const social = ["facebook.com","instagram.com","x.com","twitter.com","linkedin.com"].some(domain => host === domain || host.endsWith("." + domain));
+      const marketplace = host === "souqteb.com" && url.pathname.startsWith("/souq/l/post-");
+      return (social || marketplace) && !item.publishedAt;
+    } catch { return false; }
+  });
+  for (const item of candidates) {
+    try {
+      const html = await fetchText(item.sourceUrl, { headers: { accept: "text/html" } }, 1);
+      const publishedAt = extractPublishedAt(html);
+      if (publishedAt) {
+        item.publishedAt = publishedAt;
+        item.evidence += "; publication timestamp extracted from public page metadata";
+      } else {
+        item.evidence += "; direct page checked, no reliable publication timestamp exposed";
+      }
+    } catch (error) {
+      item.evidence += "; direct page date check unavailable: " + error.message;
+    }
+    await sleep(900);
+  }
+  return candidates.length;
+}
 async function searchWeb() {
   const all = [];
   const failures = [];
@@ -205,7 +247,9 @@ for (const item of [...web.results, ...maps]) {
   const url = canonical(item.sourceUrl);
   if (url && !unique.has(url)) unique.set(url, { ...item, sourceUrl: url });
 }
-const items = [...unique.values()].map(item => ({...item, ...scoreOpportunity(item), commentsAvailable: false}));
+const rawItems = [...unique.values()];
+const directPostDateChecks = await verifyDirectPostDates(rawItems);
+const items = rawItems.map(item => ({...item, ...scoreOpportunity(item), commentsAvailable: false}));
 const eligibleItems = items.filter(item => item.eligibleForDistribution);
 const directPosts = items.filter(item => /facebook|instagram|x.com|twitter|linkedin/i.test(item.platform) && ["/posts/","/status/","/p/","/reel/","/feed/update/"].some(part => item.sourceUrl.includes(part)));
 const report = {
@@ -226,6 +270,7 @@ const report = {
     strongScoredCandidates: items.filter(item => item.tier === "strong").length,
     distributionEligibleCandidates: eligibleItems.length,
     directPublicPostCandidates: directPosts.length,
+    directPostDateChecks,
     souqtebBuyerRequestCandidates: items.filter(item => item.platform === "souqteb.com" && item.category === "b2b").length,
     excludedUnrelatedResults: items.filter(item => item.tier === "excluded").length,
     commentsExtracted: 0,
