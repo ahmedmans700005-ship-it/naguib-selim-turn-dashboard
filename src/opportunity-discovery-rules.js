@@ -2,7 +2,7 @@ const norm = value => String(value || "").normalize("NFKC").toLowerCase().replac
 const relevant = /(ستائر|ستاير|ستاره|ستارة|تنجيد|انتريه|انتريهات|مفروشات|كرانيش|بلاند|curtain|drapery|upholstery|upholsterer|upholstered|window blind|interior design)/i;
 const clothing = /(ملابس|فساتين|فستان|أزياء|ازياء|ملابس جاهزة|menswear|womenswear|clothing|apparel|dress fabric)/i;
 const buyerIntent = /(عايز(?:ة)?|عاوز(?:ة)?|محتاج(?:ة)?|محتاج حد|بدور على|بدور عن|مطلوب(?:ة)?(?: لي)?|مين يعرف|حد يعرف|مين يعمل|اريد|أريد|ابحث عن|looking for|need(?:ing)?|anyone know|recommend(?:ation)?)/i;
-const sellerIntent = /(مصنع|مصانع|تاجر|تجار|جملة|معرض|محل|شركة|مورد|توريد|وكيل|متخصص|نقدم|نوفر|خدمات|تركيب|تفصيل|تصنيع|مبيعات|اتصل بنا|تواصل معنا|manufacturer|wholesale|supplier|showroom|curtain shop|upholstery shop|we offer|our services)/i;
+const sellerIntent = /(مصنع|مصانع|تاجر|تجار|جملة|معرض|محل|شركة|مورد|وكيل|متخصص|نقدم|نوفر|خدمات|تصنيع|مبيعات|اتصل بنا|تواصل معنا|توريد بالجملة|توريد للمشروعات|توريد للشركات|manufacturer|wholesale|supplier|showroom|curtain shop|upholstery shop|we offer|our services)/i;
 
 function isDirectPublicPost(rawUrl) {
   try {
