@@ -132,6 +132,13 @@ test("scope filter accepts curtain and upholstery leads but rejects clothing fab
 });
 
 
+test("internal discovery import reports a not-yet-propagated secret as retryable",async()=>{
+ const db=new FakeD1();
+ const request=new Request("https://example.test/api/opportunities/internal-import",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({items:[]})});
+ const response=await handleOpportunityApi(request,{DB:db},null,"/api/opportunities/internal-import");
+ assert.equal(response.status,503);
+});
+
 test("internal discovery import rejects requests without the one-run secret",async()=>{
  const db=new FakeD1();
  const request=new Request("https://example.test/api/opportunities/internal-import",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({items:[]})});
