@@ -57,6 +57,23 @@ test("a recent explicit buyer post can qualify only when its publication date is
   assert.equal(result.eligibleForDistribution,true);
 });
 
+
+test("the mobile-friendly Facebook group permalink is still recognized as a direct public post", () => {
+  const url = "https://m.facebook.com/groups/123/permalink/456/";
+  assert.equal(classifySearchResult({title:"محتاج حد يفصل ستائر لشقتي",details:"مين يعرف حد كويس؟",sourceUrl:url}),"b2c_candidate");
+  const result = scoreOpportunity({title:"محتاج حد يفصل ستائر لشقتي في المنصورة",details:"ممكن أعرف السعر؟",sourceUrl:url,publishedAt:new Date(Date.now()-86400000).toISOString(),location:"المنصورة",category:"b2c_candidate"});
+  assert.equal(result.dateVerified,true);
+  assert.equal(result.eligibleForDistribution,true);
+});
+
+test("direct public posts must be dated within three days, while static business listings are not post-dated", () => {
+  const fourDaysOld = scoreOpportunity({title:"محتاج ستائر لشقتي",sourceUrl:"https://www.facebook.com/groups/123/posts/456/",publishedAt:new Date(Date.now()-4*86400000).toISOString(),category:"b2c_candidate"});
+  assert.equal(fourDaysOld.dateVerified,false);
+  assert.equal(fourDaysOld.eligibleForDistribution,false);
+  const currentBusiness = scoreOpportunity({title:"محل ستائر في المنصورة",sourceUrl:"https://www.openstreetmap.org/node/123",location:"المنصورة",category:"b2b"});
+  assert.equal(currentBusiness.dateVerified,true);
+});
+
 test("unknown or old publication dates are never eligible for distribution", () => {
   const unknown=scoreOpportunity({title:"محتاج ستائر لشقتي",sourceUrl:"https://www.facebook.com/groups/123/posts/456/"});
   assert.equal(unknown.dateVerified,false);
