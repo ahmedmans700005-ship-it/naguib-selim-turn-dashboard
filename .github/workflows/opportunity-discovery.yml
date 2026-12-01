@@ -28,13 +28,10 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 22
-      - name: Install Wrangler
-        run: npm install --ignore-scripts
-      - name: Validate collector and importer syntax
+      - name: Validate collector and rules syntax
         run: |
           node --check src/opportunity-discovery-rules.js
           node --check scripts/opportunity-discovery.mjs
-          node --check scripts/opportunity-import.mjs
       - name: Test opportunity discovery quality rules
         run: node --test tests/opportunity-discovery-rules.test.js
       - name: Discover publicly indexed posts and geographic business listings
@@ -45,4 +42,5 @@ jobs:
           name: opportunity-discovery-results
           path: opportunity-discovery.json
           retention-days: 14
-      - name: Confirm dry-run only\n        run: echo "Discovery report uploaded for admin review. Live import and employee distribution are disabled."\n
+      - name: Confirm dry-run only
+        run: echo "Discovery report uploaded for admin review. Live import and employee distribution are disabled."
