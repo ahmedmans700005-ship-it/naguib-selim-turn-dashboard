@@ -31,6 +31,7 @@ jobs:
       - name: Check Worker and browser scripts
         run: |
           node --check src/worker.js
+          node --check src/opportunities.js
           node --check src/chat.js
           node --check public/chat.js
           node --check public/domino.js

@@ -1,0 +1,190 @@
+const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
+const clean=(v,n=1000)=>String(v??"").trim().slice(0,n);
+const norm=s=>String(s||"").replace(/[أإآ]/g,"ا").replace(/[ىي]/g,"ي").replace(/[\u064B-\u065F\u0670ـ]/g,"").replace(/\s+/g,"").toLowerCase();
+let opportunityTablesReady=false;
+async function ensureOpportunityTables(db){
+ if(opportunityTablesReady)return;
+ await db.prepare("CREATE TABLE IF NOT EXISTS opportunities (id INTEGER PRIMARY KEY AUTOINCREMENT, platform TEXT NOT NULL, source_url TEXT NOT NULL, source_key TEXT NOT NULL UNIQUE, title TEXT NOT NULL, details TEXT NOT NULL DEFAULT '', category TEXT NOT NULL CHECK(category IN ('b2c','b2b')), location TEXT NOT NULL DEFAULT '', published_at TEXT NOT NULL DEFAULT '', evidence TEXT NOT NULL DEFAULT '', confidence TEXT NOT NULL DEFAULT 'review', status TEXT NOT NULL DEFAULT 'pending', assigned_role TEXT, assigned_employee_id INTEGER, assigned_at TEXT, contacted_at TEXT, contact_note TEXT NOT NULL DEFAULT '', contacted_by_role TEXT, contacted_by_employee_id INTEGER, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+ await db.prepare("CREATE INDEX IF NOT EXISTS idx_opportunities_queue ON opportunities(status,category,created_at,id)").run();
+ await db.prepare("CREATE INDEX IF NOT EXISTS idx_opportunities_owner ON opportunities(assigned_role,assigned_employee_id,status)").run();
+ await db.prepare("CREATE TABLE IF NOT EXISTS opportunity_events (id INTEGER PRIMARY KEY AUTOINCREMENT, opportunity_id INTEGER NOT NULL, actor_role TEXT NOT NULL, actor_employee_id INTEGER, actor_name TEXT NOT NULL DEFAULT '', event_type TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', from_role TEXT, from_employee_id INTEGER, to_role TEXT, to_employee_id INTEGER, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+ await db.prepare("CREATE INDEX IF NOT EXISTS idx_opportunity_events_id ON opportunity_events(opportunity_id,id)").run();
+ await db.prepare("CREATE TABLE IF NOT EXISTS opportunity_sources (id INTEGER PRIMARY KEY AUTOINCREMENT, opportunity_id INTEGER NOT NULL, platform TEXT NOT NULL, source_url TEXT NOT NULL, canonical_url TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+ await db.prepare("CREATE INDEX IF NOT EXISTS idx_opportunity_sources_lead ON opportunity_sources(opportunity_id,id)").run();
+ await db.prepare("INSERT OR IGNORE INTO opportunity_sources(opportunity_id,platform,source_url,canonical_url) SELECT id,platform,source_url,source_url FROM opportunities").run();
+ await db.prepare("CREATE TABLE IF NOT EXISTS opportunity_settings (category TEXT PRIMARY KEY, cursor_index INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+ await db.prepare("INSERT OR IGNORE INTO opportunity_settings(category,cursor_index) VALUES('b2c',0),('b2b',0)").run();
+ opportunityTablesReady=true;
+}
+async function actorName(db,session){if(session?.role==="target")return "طارق";if(session?.role==="admin")return "الأدمن";if(session?.role==="employee"){const row=await db.prepare("SELECT name FROM employees WHERE id=?").bind(session.employeeId).first();return row?.name||"موظف";}return "النظام";}
+async function employeeCanUseOpportunities(db,employeeId){const row=await db.prepare("SELECT name FROM employees WHERE id=?").bind(employeeId).first();return !!row&&norm(row.name)!=="محمد"&&norm(row.name)!=="طارق";}
+async function roster(db,category){
+ const rows=(await db.prepare("SELECT e.id,e.name,e.sort_order FROM employees e JOIN employee_day_sessions d ON d.employee_id=e.id AND d.day_key=(SELECT day_key FROM active_day WHERE id=1) LEFT JOIN employee_access_state x ON x.employee_id=e.id AND x.day_key=(SELECT day_key FROM active_day WHERE id=1) WHERE e.active=1 AND e.frozen=0 AND (x.status IS NULL OR x.status='active') ORDER BY e.sort_order,e.id").all()).results||[];
+ const list=rows.filter(r=>norm(r.name)!=="محمد"&&norm(r.name)!=="طارق").map(r=>({role:"employee",employeeId:Number(r.id),name:r.name,sortOrder:Number(r.sort_order)}));
+ if(category==="b2b"){const presence=await db.prepare("SELECT last_seen FROM target_presence WHERE id=1").first().catch(()=>null);if(Number(presence?.last_seen||0)>Date.now()-120000)list.push({role:"target",employeeId:null,name:"طارق",sortOrder:Number.MAX_SAFE_INTEGER});}
+ return list;
+}
+export async function mergeDuplicateOpportunity(db,sourceKey,item,session){
+ const row=await db.prepare("SELECT id,details,evidence FROM opportunities WHERE source_key=?").bind(sourceKey).first();if(!row)return;
+ const append=(existing,incoming,limit)=>{const parts=String(existing||"").split(/\n\n/).map(x=>x.trim()).filter(Boolean),next=clean(incoming,limit);if(next&&!parts.includes(next))parts.push(next);return parts.join("\n\n").slice(0,limit*2);};
+ const details=append(row.details,item.details,3000),evidence=append(row.evidence,item.evidence,1500);
+ if(details!==String(row.details||"")||evidence!==String(row.evidence||"")){
+  await db.prepare("UPDATE opportunities SET details=?,evidence=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(details,evidence,row.id).run();
+  await event(db,row.id,session,"enriched","تم ضم تعليق أو دليل إضافي إلى نفس المنشور");
+ }
+}
+async function event(db,opportunityId,session,type,note="",from=null,to=null){
+ await db.prepare("INSERT INTO opportunity_events(opportunity_id,actor_role,actor_employee_id,actor_name,event_type,note,from_role,from_employee_id,to_role,to_employee_id) VALUES(?,?,?,?,?,?,?,?,?,?)")
+  .bind(opportunityId,session?.role||"system",session?.role==="employee"?session.employeeId:null,await actorName(db,session),type,clean(note,2000),from?.role||null,from?.employeeId??null,to?.role||null,to?.employeeId??null).run();
+}
+function canonicalOpportunityUrl(sourceUrl){
+ const u=new URL(sourceUrl);u.hash="";
+ u.hostname=u.hostname.replace(/^www\./i,"").replace(/^m\./i,"");
+ for(const key of [...u.searchParams.keys()])if(/utm_|fbclid|ref|__cft__|__tn__|comment_id|reply_comment_id|mibextid|acontext|paipv/i.test(key))u.searchParams.delete(key);
+ return u.origin+u.pathname.replace(/\/$/,"")+(u.search?"?"+u.searchParams.toString():"");
+}
+export function opportunitySourceKey(item,category,canonical){
+ const identity=norm(clean(item.identity,250)),location=norm(clean(item.location,200)),title=norm(clean(item.title,300));
+ if(identity&&location)return "identity|"+category+"|"+location+"|"+identity;
+ if(identity&&title)return "identity|"+category+"|"+identity+"|"+title;
+ return "url|"+canonical;
+}
+function validConsumerDate(value){const time=Date.parse(String(value||""));return Number.isFinite(time)&&time<=Date.now()+86400000&&time>=Date.now()-7*86400000;}
+export function isOpportunityInScope(item){
+ const content=norm([item.title,item.details,item.evidence].join(" "));
+ const specialist=/(ستائر|ستاير|ستاره|ستارة|تنجيد|انتريه|انتريهات|مفروشات|كرانيش|بلاند|مكتبهنـدسي|مكتب\s*هندسي|تصميمداخلي)/.test(content);
+ if(!specialist)return false;
+ const place=norm(item.location||"");
+ if(/سيناء|شرمالشيخ|دهب|نويبع|طابا|العريش|رفح|الشيخزويد|سانتكاترين|حلايب|شلاتين|ابورماد|الفرافرة|الداخلة|الخارجة|باريس|بلاط|سيوة|السلوم/.test(place))return false;
+ return true;
+}
+async function currentTurnEmployeeId(db){
+ const row=await db.prepare("SELECT COALESCE(s.assigned_employee_id,s.employee_id) AS employee_id FROM shifts s JOIN employees e ON e.id=COALESCE(s.assigned_employee_id,s.employee_id) LEFT JOIN employee_access_state x ON x.employee_id=e.id AND x.day_key=(SELECT day_key FROM active_day WHERE id=1) WHERE s.resolved_at IS NULL AND s.received_at IS NULL AND e.active=1 AND e.frozen=0 AND (x.status IS NULL OR x.status='active') AND NOT EXISTS(SELECT 1 FROM shifts busy WHERE COALESCE(busy.assigned_employee_id,busy.employee_id)=e.id AND busy.received_at IS NOT NULL AND busy.resolved_at IS NULL) ORDER BY e.sort_order ASC,e.id ASC,s.id ASC LIMIT 1").first();
+ return row?.employee_id==null?null:Number(row.employee_id);
+}
+async function startAtLiveTurn(db,people,currentId){
+ if(!people.length)return -1;
+ const exact=people.findIndex(p=>p.role==="employee"&&p.employeeId===currentId);if(exact>=0)return exact;
+ const anchor=currentId==null?null:await db.prepare("SELECT sort_order FROM employees WHERE id=?").bind(currentId).first();
+ if(anchor){const next=people.findIndex(p=>p.role==="employee"&&p.sortOrder>Number(anchor.sort_order));if(next>=0)return next;}
+ return 0;
+}
+export async function assignQueued(db,session){
+ let assigned=0;const currentId=await currentTurnEmployeeId(db);if(currentId==null)return 0;
+ for(const category of ["b2c","b2b"]){
+  const people=await roster(db,category);if(!people.length)continue;
+  const start=await startAtLiveTurn(db,people,currentId);if(start<0)continue;
+  const ordered=[...people.slice(start),...people.slice(0,start)];
+  const queue=(await db.prepare("SELECT id FROM opportunities WHERE category=? AND status='pending' ORDER BY created_at,id").bind(category).all()).results||[];
+  let offset=0;
+  for(const item of queue){const person=ordered[offset%ordered.length];const result=await db.prepare("UPDATE opportunities SET status='assigned',assigned_role=?,assigned_employee_id=?,assigned_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(person.role,person.employeeId,item.id).run();if(Number(result.meta?.changes||0)!==1)continue;await event(db,item.id,session,"assigned","توزيع وفق ترتيب الدور الحي، مع استبعاد غير المسجلين اليوم ومحمد",null,person);assigned++;offset++;}
+ }
+ return assigned;
+}
+async function nextPerson(db,category,currentRole,currentId){
+ const people=await roster(db,category);if(!people.length)return null;
+ let current=people.findIndex(p=>p.role===currentRole&&Number(p.employeeId||0)===Number(currentId||0));
+ if(current<0&&currentRole==="employee"&&currentId!=null){const anchor=await db.prepare("SELECT sort_order FROM employees WHERE id=?").bind(currentId).first();if(anchor){const next=people.findIndex(p=>p.role==="employee"&&p.sortOrder>Number(anchor.sort_order));current=next>=0?next-1:people.length-1;}}
+ const next=people[(current+1+people.length)%people.length];
+ if(next.role===currentRole&&Number(next.employeeId||0)===Number(currentId||0))return null;
+ return next;
+}
+export async function processOpportunityTimeouts(db){
+ await ensureOpportunityTables(db);
+ const expired=(await db.prepare("SELECT id,category,assigned_role,assigned_employee_id,assigned_at FROM opportunities WHERE status='assigned' AND assigned_at<=datetime('now','-2 hours') ORDER BY assigned_at,id LIMIT 100").all()).results||[];
+ let moved=0;
+ for(const row of expired){
+  const next=await nextPerson(db,row.category,row.assigned_role,row.assigned_employee_id);if(!next)continue;
+  const result=await db.prepare("UPDATE opportunities SET assigned_role=?,assigned_employee_id=?,assigned_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='assigned' AND assigned_at=?").bind(next.role,next.employeeId,row.id,row.assigned_at).run();
+  if(Number(result.meta?.changes||0)!==1)continue;
+  await db.prepare("INSERT INTO opportunity_events(opportunity_id,actor_role,actor_name,event_type,note,from_role,from_employee_id,to_role,to_employee_id) VALUES(?, 'system','النظام','timeout_reassigned','انتهت مهلة الساعتين دون رد',?,?,?,?)").bind(row.id,row.assigned_role,row.assigned_employee_id,next.role,next.employeeId).run();
+  moved++;
+ }
+ return moved;
+}
+async function withSources(db,rows){
+ if(!rows.length)return rows;const ids=rows.map(x=>Number(x.id)),marks=ids.map(()=>"?").join(",");
+ const links=(await db.prepare("SELECT opportunity_id,platform,source_url FROM opportunity_sources WHERE opportunity_id IN ("+marks+") ORDER BY id").bind(...ids).all()).results||[];
+ const grouped=new Map();for(const link of links){if(!grouped.has(Number(link.opportunity_id)))grouped.set(Number(link.opportunity_id),[]);grouped.get(Number(link.opportunity_id)).push({platform:link.platform,source_url:link.source_url});}
+ return rows.map(row=>({...row,sources:grouped.get(Number(row.id))||[{platform:row.platform,source_url:row.source_url}]}));
+}
+async function rowsFor(db,session,archive=false){
+ const employee=session?.role==="employee",status=archive?"contacted":"assigned";
+ let sql="SELECT o.*,CASE WHEN o.assigned_role='target' THEN 'طارق' ELSE e.name END AS assigned_name FROM opportunities o LEFT JOIN employees e ON e.id=o.assigned_employee_id WHERE o.status=?";
+ const binds=[status];
+ if(!archive){sql+=" AND o.assigned_role=? AND ((?='target' AND o.assigned_employee_id IS NULL AND o.category='b2b') OR (?='employee' AND o.assigned_employee_id=?))";binds.push(session.role,session.role,session.role,employee?session.employeeId:0);}
+ else{sql+=" AND (o.contacted_by_role=? AND ((?='target' AND o.contacted_by_employee_id IS NULL AND o.category='b2b') OR (?='employee' AND o.contacted_by_employee_id=?)))";binds.push(session.role,session.role,session.role,employee?session.employeeId:0);}
+ sql+=" ORDER BY "+(archive?"o.contacted_at DESC":"o.assigned_at ASC");
+ return withSources(db,(await db.prepare(sql).bind(...binds).all()).results||[]);
+}
+export async function handleOpportunityApi(request,env,session,path){
+ const db=env.DB;
+ const admin=session?.role==="admin",employee=session?.role==="employee",target=session?.role==="target";
+ if(!session)return json({error:"سجل الدخول أولًا"},401);
+ await ensureOpportunityTables(db);
+ if(employee&&!await employeeCanUseOpportunities(db,session.employeeId))return json({error:"تبويب الفرص غير متاح لهذا الحساب"},403);
+ if(request.method==="GET"&&path==="/api/opportunities"){
+  await processOpportunityTimeouts(db);
+  if(admin){
+   const rows=await withSources(db,(await db.prepare("SELECT o.*,CASE WHEN o.assigned_role='target' THEN 'طارق' ELSE e.name END AS assigned_name FROM opportunities o LEFT JOIN employees e ON e.id=o.assigned_employee_id ORDER BY CASE o.status WHEN 'pending' THEN 0 WHEN 'assigned' THEN 1 ELSE 2 END,o.created_at DESC,o.id DESC").all()).results||[]);
+   const events=(await db.prepare("SELECT v.*,CASE WHEN v.from_role='target' THEN 'طارق' ELSE f.name END AS from_name,CASE WHEN v.to_role='target' THEN 'طارق' ELSE t.name END AS to_name FROM opportunity_events v LEFT JOIN employees f ON f.id=v.from_employee_id LEFT JOIN employees t ON t.id=v.to_employee_id ORDER BY v.id DESC LIMIT 500").all()).results||[];
+   return json({rows,events,counts:{pending:rows.filter(x=>x.status==="pending").length,assigned:rows.filter(x=>x.status==="assigned").length,contacted:rows.filter(x=>x.status==="contacted").length}});
+  }
+  if(!employee&&!target)return json({error:"غير مصرح"},403);
+  const active=await rowsFor(db,session,false),archive=await rowsFor(db,session,true);
+  return json({rows:active,archive});
+ }
+async function findExistingOpportunity(db,sourceKey,canonical){
+ const byUrl=await db.prepare("SELECT opportunity_id AS id FROM opportunity_sources WHERE canonical_url=?").bind(canonical).first();if(byUrl)return byUrl;
+ return db.prepare("SELECT id FROM opportunities WHERE source_key=?").bind(sourceKey).first();
+}
+async function saveOpportunity(db,item,session){
+ const platform=clean(item.platform,50)||"Facebook",sourceUrl=clean(item.sourceUrl,1500),title=clean(item.title,300),category=item.category==="b2b"?"b2b":item.category==="b2c"?"b2c":"";
+ if(!/^https:\/\//i.test(sourceUrl)||!title||!category)return {invalid:true};
+ if(!isOpportunityInScope(item))return {invalid:true,reason:"الفرصة خارج نطاق ستائر وتنجيد الأثاث أو موقعها مستبعد"};
+ if(category==="b2c"&&!validConsumerDate(item.publishedAt))return {invalid:true,reason:"يجب أن يكون تاريخ طلب المستهلك مؤكدًا وخلال آخر 7 أيام"};
+ let canonical;try{canonical=canonicalOpportunityUrl(sourceUrl);}catch{return {invalid:true};}
+ const sourceKey=opportunitySourceKey(item,category,canonical),existing=await findExistingOpportunity(db,sourceKey,canonical);
+ if(existing){
+  const row=await db.prepare("SELECT source_key FROM opportunities WHERE id=?").bind(existing.id).first();if(row)await mergeDuplicateOpportunity(db,row.source_key,item,session);
+  await db.prepare("INSERT OR IGNORE INTO opportunity_sources(opportunity_id,platform,source_url,canonical_url) VALUES(?,?,?,?)").bind(existing.id,platform,sourceUrl,canonical).run();
+  return {duplicate:true,id:Number(existing.id)};
+ }
+ const result=await db.prepare("INSERT OR IGNORE INTO opportunities(platform,source_url,source_key,title,details,category,location,published_at,evidence,confidence) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(platform,sourceUrl,sourceKey,title,clean(item.details,3000),category,clean(item.location,200),clean(item.publishedAt,80),clean(item.evidence,1500),clean(item.confidence,30)||"review").run();
+ const row=await db.prepare("SELECT id FROM opportunities WHERE source_key=?").bind(sourceKey).first();if(!row)return {invalid:true};
+ await db.prepare("INSERT OR IGNORE INTO opportunity_sources(opportunity_id,platform,source_url,canonical_url) VALUES(?,?,?,?)").bind(row.id,platform,sourceUrl,canonical).run();
+ if(Number(result.meta?.changes||0)===1)await event(db,row.id,session,"created","أضيفت إلى قائمة الأدمن دون توزيع");else await mergeDuplicateOpportunity(db,sourceKey,item,session);
+ return {duplicate:Number(result.meta?.changes||0)!==1,id:Number(row.id)};
+}
+ if(request.method==="POST"&&path==="/api/opportunities/create"){
+  if(!admin)return json({error:"الأدمن فقط يضيف الفرص"},403);
+  const input=await request.json().catch(()=>({})),result=await saveOpportunity(db,input,session);
+  if(result.invalid)return json({error:result.reason||"أدخل رابطًا عامًا صحيحًا والعنوان والنوع، وتأكد من تاريخ طلب المستهلك خلال آخر 7 أيام"},400);
+  return json({ok:true,...result});
+ }
+ if(request.method==="POST"&&path==="/api/opportunities/bulk"){
+  if(!admin)return json({error:"الأدمن فقط يستورد الفرص"},403);
+  const input=await request.json().catch(()=>({})),items=Array.isArray(input.items)?input.items:[];
+  if(!items.length||items.length>100)return json({error:"أرسل من 1 إلى 100 فرصة في الدفعة الواحدة"},400);
+  let created=0,duplicates=0,invalid=0;
+  for(const item of items){const result=await saveOpportunity(db,item,session);if(result.invalid)invalid++;else if(result.duplicate)duplicates++;else created++;}
+  return json({ok:true,created,duplicates,invalid});
+ }
+ if(request.method==="POST"&&path==="/api/opportunities/distribute"){
+  if(!admin)return json({error:"الأدمن فقط يبدأ التوزيع"},403);
+  const count=await assignQueued(db,session);return json({ok:true,assigned:count});
+ }
+ if(request.method==="POST"&&path==="/api/opportunities/respond"){
+  if(!employee&&!target)return json({error:"غير مصرح"},403);
+  await processOpportunityTimeouts(db);
+  const input=await request.json().catch(()=>({})),id=Number(input.id),note=clean(input.note,2000);
+  if(!Number.isSafeInteger(id)||!note)return json({error:"اكتب ملاحظة التواصل أولًا"},400);
+  const owner=await db.prepare("SELECT id,category,assigned_role,assigned_employee_id,status FROM opportunities WHERE id=?").bind(id).first();
+  if(!owner||owner.status!=="assigned"||owner.assigned_role!==session.role||(employee&&Number(owner.assigned_employee_id)!==Number(session.employeeId))||(target&&(owner.category!=="b2b"||owner.assigned_employee_id!==null)))return json({error:"الفرصة لم تعد ضمن فرصك الجديدة"},403);
+  const result=await db.prepare("UPDATE opportunities SET status='contacted',contacted_at=CURRENT_TIMESTAMP,contact_note=?,contacted_by_role=?,contacted_by_employee_id=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='assigned' AND assigned_role=? AND ((?='target' AND assigned_employee_id IS NULL) OR (?='employee' AND assigned_employee_id=?))").bind(note,session.role,employee?session.employeeId:null,id,session.role,session.role,session.role,employee?session.employeeId:0).run();
+  if(Number(result.meta?.changes||0)!==1)return json({error:"تم سحب الفرصة أو الرد عليها بالفعل"},409);
+  await event(db,id,session,"contacted",note);
+  return json({ok:true});
+ }
+ return json({error:"مسار الفرص غير معروف"},404);
+}
