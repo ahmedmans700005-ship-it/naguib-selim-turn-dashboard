@@ -127,4 +127,6 @@ test("scope filter accepts curtain and upholstery leads but rejects clothing fab
  assert.equal(isOpportunityInScope({title:"مطلوب قماش فساتين وملابس",location:"المنصورة"}),false);
  assert.equal(isOpportunityInScope({title:"ورشة تنجيد انتريهات",location:"شمال سيناء"}),false);
  assert.equal(isOpportunityInScope({title:"مكتب هندسي لتصميم الستائر",location:"القاهرة"}),true);
+ assert.equal(isOpportunityInScope({title:"Curtain fabric supplier",location:"Cairo"}),true);
+ assert.equal(isOpportunityInScope({title:"Dress fabric supplier",location:"Cairo"}),false);
 });
