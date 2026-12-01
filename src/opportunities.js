@@ -266,6 +266,35 @@ async function saveOpportunity(db,item,session){
   for(const item of items){const result=await saveOpportunity(db,item,session);if(result.invalid)invalid++;else if(result.duplicate)duplicates++;else created++;}
   return json({ok:true,created,duplicates,invalid});
  }
+ if(request.method==="POST"&&path==="/api/opportunities/admin-delete"){
+  if(!admin)return json({error:"الأدمن فقط يحذف الفرص نهائيًا"},403);
+  const input=await request.json().catch(()=>({})),id=Number(input.id);
+  if(!Number.isSafeInteger(id)||id<=0)return json({error:"رقم الفرصة غير صحيح"},400);
+  const row=await db.prepare("SELECT id FROM opportunities WHERE id=?").bind(id).first();
+  if(!row)return json({error:"الفرصة غير موجودة"},404);
+  await db.prepare("DELETE FROM opportunity_events WHERE opportunity_id=?").bind(id).run();
+  await db.prepare("DELETE FROM opportunity_sources WHERE opportunity_id=?").bind(id).run();
+  await db.prepare("DELETE FROM opportunities WHERE id=?").bind(id).run();
+  return json({ok:true,deleted:true,message:"تم حذف الفرصة نهائيًا من قاعدة بيانات الفرص دون نقلها للأرشيف."});
+ }
+ if(request.method==="POST"&&path==="/api/opportunities/admin-reassign"){
+  if(!admin)return json({error:"الأدمن فقط ينقل الفرص"},403);
+  const input=await request.json().catch(()=>({})),id=Number(input.id),owner=input.owner;
+  if(!Number.isSafeInteger(id)||id<=0)return json({error:"رقم الفرصة غير صحيح"},400);
+  const row=await db.prepare("SELECT id,category,status,assigned_role,assigned_employee_id FROM opportunities WHERE id=?").bind(id).first();
+  if(!row)return json({error:"الفرصة غير موجودة"},404);
+  if(!["assigned","pending"].includes(row.status))return json({error:"يمكن نقل الفرص المعلقة أو المسندة فقط؛ الفرص المعتمدة تظل في الأرشيف."},409);
+  let person=null;
+  if(owner==="target"){if(row.category!=="b2b")return json({error:"طارق يستقبل الفرص التجارية فقط."},400);person={role:"target",employeeId:null,name:"طارق"};}
+  else{const employeeId=Number(owner);if(!Number.isSafeInteger(employeeId)||employeeId<=0)return json({error:"اختر موظفًا صحيحًا."},400);const eligible=await db.prepare("SELECT id,name,active,frozen FROM employees WHERE id=?").bind(employeeId).first();if(!eligible||Number(eligible.active)!==1||Number(eligible.frozen)!==0||norm(eligible.name)==="طارق")return json({error:"الموظف غير متاح لاستلام الفرصة."},400);person={role:"employee",employeeId:Number(eligible.id),name:eligible.name};}
+  if(row.assigned_role===person.role&&Number(row.assigned_employee_id||0)===Number(person.employeeId||0)&&row.status==="assigned")return json({error:"الفرصة بالفعل مع الموظف المختار."},409);
+  const previous={role:row.assigned_role,employeeId:row.assigned_employee_id};
+  const changed=await db.prepare("UPDATE opportunities SET status='assigned',assigned_role=?,assigned_employee_id=?,assigned_at=CURRENT_TIMESTAMP,reminder_sent_at=NULL,paused_at=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status IN ('assigned','pending')").bind(person.role,person.employeeId,id).run();
+  if(Number(changed.meta?.changes||0)!==1)return json({error:"تعذر نقل الفرصة؛ حدّث القائمة وحاول مرة أخرى."},409);
+  await event(db,id,session,"admin_reassigned","نقل يدوي بواسطة الأدمن إلى "+person.name,previous,person);
+  try{await notify?.(person.role,person.employeeId,"فرصة اتنقلت ليك","الأدمن خصص لك فرصة جديدة. افتح تبويب الفرص وراجع التفاصيل.","opportunity-"+id,"/");}catch{}
+  return json({ok:true,reassigned:true,assigned_name:person.name});
+ }
  if(request.method==="POST"&&path==="/api/opportunities/distribute"){
   if(!admin)return json({error:"الأدمن فقط يبدأ التوزيع"},403);
   const count=await assignQueued(db,session,notify);return json({ok:true,assigned:count});
