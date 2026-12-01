@@ -286,7 +286,15 @@ function strip(value = "") {
 }
 function canonical(raw) {
   try {
-    const url = new URL(raw);
+    let url = new URL(raw);
+    if ((/^(l|lm)\.facebook\.com$/i.test(url.hostname)) && url.pathname === "/l.php") {
+      const destination = url.searchParams.get("u") || url.searchParams.get("href");
+      if (destination) url = new URL(destination);
+    }
+    if ((url.hostname === "www.google.com" || url.hostname === "google.com") && url.pathname === "/url") {
+      const destination = url.searchParams.get("q") || url.searchParams.get("url");
+      if (destination) url = new URL(destination);
+    }
     if (url.protocol !== "https:") return "";
     url.hash = "";
     for (const key of [...url.searchParams.keys()]) {
