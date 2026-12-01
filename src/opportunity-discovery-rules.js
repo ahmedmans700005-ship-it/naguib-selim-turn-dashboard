@@ -100,7 +100,7 @@ export function scoreOpportunity({title="",details="",sourceUrl="",publishedAt="
   if (directMarketplacePost) {score+=5; reasons.push("طلب منشور مباشر على سوق تجاري عام");}
   if (/(طبية|رعاية|فواصل سرير|medical|pvc)/i.test(text)) reasons.push("توافق نوع القماش الطبي يحتاج مراجعة قبل اعتباره فرصة لأقمشة الستائر المعتادة");
   score=Math.min(100,score);
-  const eligibleForDistribution = dateVerified && score>=80 && (directPost || directMarketplacePost || category==="b2b");
-  const tier = !dateVerified ? "unverified" : score>=80?"strong":score>=60?"promising":score>=40?"review":"weak";
+  const eligibleForDistribution = dateVerified && score>=65 && (directPost || directMarketplacePost || category==="b2b");
+  const tier = !dateVerified ? "unverified" : score>=65?"strong":score>=60?"promising":score>=40?"review":"weak";
   return {score,reasons,tier,dateVerified,eligibleForDistribution};
 }
