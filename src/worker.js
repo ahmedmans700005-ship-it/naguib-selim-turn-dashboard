@@ -466,6 +466,7 @@ async function getPushConfig(db, secret) {
   return {publicKey:row.public_key,privateKey:new TextDecoder().decode(plain),subject:"https://naguib-selim-turn-dashboard.ahmed-mans-700005.workers.dev"};
 }
 async function pushToRecipient(db, env, role, employeeId, title, message, tag, targetUrl="/") {
+  const report={registered:0,accepted:0,failed:0,expired:0};
   try {
     await ensurePushTables(db);
     const rows=role==="admin"
@@ -473,20 +474,31 @@ async function pushToRecipient(db, env, role, employeeId, title, message, tag, t
       : role==="target"
         ? await db.prepare("SELECT endpoint,subscription_json FROM push_subscriptions WHERE role='employee' AND employee_id IS NULL").all()
         : await db.prepare("SELECT endpoint,subscription_json FROM push_subscriptions WHERE role='employee' AND employee_id=?").bind(employeeId).all();
-    if(!rows.results?.length) return;
+    report.registered=rows.results?.length||0;
+    if(!report.registered)return report;
     const vapid=await getPushConfig(db,env.SESSION_SECRET);
     await Promise.all(rows.results.map(async row=>{
       try {
         const subscription=JSON.parse(row.subscription_json);
         const sent=await sendPushNotification(subscription,{title,body:message,icon:"/app-icon.svg",badge:"/app-icon.svg",tag:tag||"naguib-selim",data:{url:targetUrl||"/"}},vapid,{ttl:86400,urgency:"high"});
-        if(sent===false) await db.prepare("DELETE FROM push_subscriptions WHERE endpoint=?").bind(row.endpoint).run();
+        if(sent===false){report.failed++;await db.prepare("DELETE FROM push_subscriptions WHERE endpoint=?").bind(row.endpoint).run();}
+        else report.accepted++;
       } catch(error) {
-        if(error?.statusCode===404||error?.statusCode===410) await db.prepare("DELETE FROM push_subscriptions WHERE endpoint=?").bind(row.endpoint).run();
+        report.failed++;
+        if(error?.statusCode===404||error?.statusCode===410){report.expired++;await db.prepare("DELETE FROM push_subscriptions WHERE endpoint=?").bind(row.endpoint).run();}
       }
     }));
   } catch(error) {
-    // Push delivery must never undo a successfully recorded turn or notification.
+    report.failed++;
+    report.error="push_service_unavailable";
   }
+  return report;
+}
+async function notifyOpportunityRecipient(db,env,role,employeeId,title,message,tag,targetUrl="/"){
+  if(role==="employee"&&employeeId!=null){
+    try{await db.prepare("INSERT INTO notifications(recipient_role,recipient_employee_id,message) VALUES('employee',?,?)").bind(employeeId,message).run();}catch{}
+  }
+  return pushToRecipient(db,env,role,employeeId,title,message,tag,targetUrl);
 }
 
 async function ensureCurrentTurn(db) {
@@ -1012,7 +1024,15 @@ async function handleApi(request, env) {
   const adminOnly = () => session?.role === "admin";
 
   const employeeOnly = () => session?.role === "employee";
-  if (path.startsWith("/api/opportunities")) return await handleOpportunityApi(request,env,session,path,(role,employeeId,title,message,tag,targetUrl)=>pushToRecipient(env.DB,env,role,employeeId,title,message,tag,targetUrl));
+  if(request.method==="POST"&&path==="/api/opportunities/push-test"){
+    if(!adminOnly())return json({error:"الأدمن فقط يقدر يختبر إشعارات الفرص"},403);
+    await ensurePushTables(env.DB);
+    const staff=(await env.DB.prepare("SELECT id,name FROM employees WHERE active=1 AND frozen=0 ORDER BY sort_order,id").all()).results||[];
+    const recipients=staff.map(person=>targetName(person.name)==="طارق"?{name:person.name,role:"target",employeeId:null}:{name:person.name,role:"employee",employeeId:Number(person.id)});
+    const reports=await Promise.all(recipients.map(async person=>({name:person.name,role:person.role,...await pushToRecipient(env.DB,env,person.role,person.employeeId,"اختبار إشعارات الفرص","ده اختبار للتأكد إن جهازك يستقبل تنبيهات الفرص الجديدة والتذكير وإعادة التوزيع.","opportunity-push-test-"+person.role+"-"+(person.employeeId??"tareq")+"-"+Date.now(),"/")})));
+    return json({ok:true,recipients:reports,totals:reports.reduce((a,r)=>({registered:a.registered+r.registered,accepted:a.accepted+r.accepted,failed:a.failed+r.failed,expired:a.expired+r.expired}),{registered:0,accepted:0,failed:0,expired:0}),message:"accepted تعني أن خدمة Push قبلت الإرسال، ولا تثبت وحدها ظهور الإشعار على الجهاز."});
+  }
+  if (path.startsWith("/api/opportunities")) return await handleOpportunityApi(request,env,session,path,(role,employeeId,title,message,tag,targetUrl)=>notifyOpportunityRecipient(env.DB,env,role,employeeId,title,message,tag,targetUrl));
   if (path.startsWith("/api/domino/")) return await handleDominoApi(request,env,session,path);
   if (path.startsWith("/api/chat/")) return await handleChatApi(request,env,session,(role,employeeId,title,message,tag,targetUrl)=>pushToRecipient(env.DB,env,role,employeeId,title,message,tag,targetUrl));
 
@@ -1803,8 +1823,8 @@ export default {
     // Run every minute; ensureActiveDay compares the Cairo date and rolls over once.
     await ensureSeed(env.DB);
     await ensureActiveDay(env.DB,env);
-    await processOpportunityTimeouts(env.DB,(role,employeeId,title,message,tag,targetUrl)=>pushToRecipient(env.DB,env,role,employeeId,title,message,tag,targetUrl));
-    await processOpportunityReminders(env.DB,(role,employeeId,title,message,tag,targetUrl)=>pushToRecipient(env.DB,env,role,employeeId,title,message,tag,targetUrl));
+    await processOpportunityTimeouts(env.DB,(role,employeeId,title,message,tag,targetUrl)=>notifyOpportunityRecipient(env.DB,env,role,employeeId,title,message,tag,targetUrl));
+    await processOpportunityReminders(env.DB,(role,employeeId,title,message,tag,targetUrl)=>notifyOpportunityRecipient(env.DB,env,role,employeeId,title,message,tag,targetUrl));
   },
   async fetch(request, env) {
     const url = new URL(request.url);
