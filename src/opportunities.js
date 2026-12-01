@@ -170,8 +170,10 @@ export async function handleOpportunityApi(request,env,session,path,notify){
    const result=await saveOpportunity(db,item,internalAdmin);
    if(result.invalid)invalid++;else if(result.duplicate)duplicates++;else created++;
   }
-  const assigned=await assignQueued(db,internalAdmin,notify);
-  return json({ok:true,created,duplicates,invalid,assigned,pending:created-assigned});
+  // Discovery imports are admin-review only. Never expose newly collected data to employees automatically.
+  // Live assignment remains a separate, explicit admin action after quality review.
+  const assigned=0;
+  return json({ok:true,created,duplicates,invalid,assigned,pending:created});
  }
  if(!session)return json({error:"سجل الدخول أولًا"},401);
  await ensureOpportunityTables(db);
