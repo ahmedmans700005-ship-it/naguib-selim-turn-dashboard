@@ -533,9 +533,8 @@ function renderOpportunities(){
  $('opportunityAdminTools')?.classList.toggle('hidden',!isAdmin);
  $('opportunitiesLogout')?.classList.toggle('hidden',isAdmin);
  const filters=$('opportunityFilters');if(filters){filters.querySelector('[data-op-filter="archive"]')?.classList.toggle('hidden',false);filters.querySelectorAll('[data-op-filter]').forEach(b=>b.classList.toggle('active',b.dataset.opFilter===opportunityFilter));}
- let rows=isAdmin?(data.rows||[]):(opportunityFilter==='archive'?(data.archive||[]):(data.rows||[]));
+ let rows=isAdmin?(opportunityFilter==='archive'?(data.rows||[]).filter(x=>x.status==='contacted'):(data.rows||[]).filter(x=>x.status!=='contacted')):(opportunityFilter==='archive'?(data.archive||[]):(data.rows||[]));
  if(opportunityFilter==='b2c'||opportunityFilter==='b2b')rows=rows.filter(x=>x.category===opportunityFilter);
- if(isAdmin&&opportunityFilter==='archive')rows=rows.filter(x=>x.status==='contacted');
  const category=x=>x.category==='b2b'?'تجاري':'استهلاكي';
  const status=x=>({pending:'في انتظار التوزيع',assigned:'مع '+(x.assigned_name||'موظف'),contacted:'معتمدة'}[x.status]||x.status);
  $('opportunityCounts').textContent=isAdmin?'قائمة الأدمن: '+(data.counts?.pending||0)+' معلقة · '+(data.counts?.assigned||0)+' موزعة · '+(data.counts?.contacted||0)+' معتمدة':(opportunityFilter==='archive'?'أرشيف فرصك التي تم التواصل معها':'الفرص المسندة إليك فقط');
