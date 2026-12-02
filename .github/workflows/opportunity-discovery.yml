@@ -42,7 +42,7 @@ jobs:
       - name: Test opportunity discovery quality rules
         run: node --test tests/opportunity-discovery-rules.test.js
       - name: Import newly verified engineering and finishing offices (max 20 per run)
-        if: github.event_name != 'schedule'
+        if: github.event_name == 'workflow_dispatch'
         env:
           OPPORTUNITY_INGEST_TOKEN: ${{ secrets.OPPORTUNITY_INGEST_TOKEN }}
           OPPORTUNITY_WORKER_URL: https://naguib-selim-turn-dashboard.ahmed-mans-700005.workers.dev
