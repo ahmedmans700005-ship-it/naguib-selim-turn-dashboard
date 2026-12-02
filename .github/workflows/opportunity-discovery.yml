@@ -71,7 +71,7 @@ jobs:
         env:
           OPPORTUNITY_INGEST_TOKEN: ${{ secrets.OPPORTUNITY_INGEST_TOKEN }}
           OPPORTUNITY_WORKER_URL: https://naguib-selim-turn-dashboard.ahmed-mans-700005.workers.dev
-          OPPORTUNITY_IMPORT_B2B_LIMIT: ${{ github.event_name == 'schedule' && '20' || '0' }}
+          OPPORTUNITY_IMPORT_B2B_LIMIT: ${{ github.event_name == 'schedule' && '20' || (github.event_name == 'push' && '11' || '0') }}
           OPPORTUNITY_IMPORT_B2C_LIMIT: '20'
         run: |
           if [ -n "$OPPORTUNITY_INGEST_TOKEN" ]; then
