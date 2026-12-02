@@ -22,7 +22,7 @@ const socialPost = url => {
       ((h === "linkedin.com" || h.endsWith(".linkedin.com")) && (p.includes("/posts/") || p.includes("/feed/update/")));
   } catch { return false; }
 };
-const items = (report.items || []).flatMap(item => {
+const qualifiedItems = (report.items || []).flatMap(item => {
   const category = item.category === "b2c_candidate" ? "b2c" : item.category;
   if (!["b2b", "b2c"].includes(category)) return [];
   const itemText = [item.title,item.details,item.evidence].join(" ");
@@ -37,7 +37,13 @@ const items = (report.items || []).flatMap(item => {
     if (!String(item.evidence || "").trim() || !specificEgyptArea.test(String(item.location || "")) || !sourceConfirmsEgypt || host.endsWith(".sa") || host.endsWith(".com.sa") || foreignSignals.test(host + " " + locationEvidence)) return [];
   }
   return [{ ...item, category }];
-}).sort((a,b) => (Number(b.score)||0)-(Number(a.score)||0)).slice(0,100);
+}).sort((a,b) => (Number(b.score)||0)-(Number(a.score)||0));
+const b2bLimit = Math.max(0, Number(process.env.OPPORTUNITY_IMPORT_B2B_LIMIT ?? 0) || 0);
+const b2cLimit = Math.max(0, Number(process.env.OPPORTUNITY_IMPORT_B2C_LIMIT ?? 20) || 0);
+const items = [
+  ...qualifiedItems.filter(item => item.category === "b2b").slice(0, b2bLimit),
+  ...qualifiedItems.filter(item => item.category === "b2c").slice(0, b2cLimit)
+];
 if (!items.length) {
   console.log(JSON.stringify({
     imported: 0,
@@ -70,6 +76,8 @@ if (!items.length) {
   console.log(JSON.stringify({
     scannedCandidates: (report.items || []).length,
     qualifiedForImport: items.length,
+    b2bSelected: items.filter(item => item.category === "b2b").length,
+    b2cSelected: items.filter(item => item.category === "b2c").length,
     ...result
   }));
 }
