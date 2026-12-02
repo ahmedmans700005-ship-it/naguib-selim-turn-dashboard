@@ -28,3 +28,5 @@ const response=await fetch(worker+"/api/opportunities/internal-import",{method:"
 const result=await response.json().catch(()=>({}));
 if(!response.ok||!result.ok) throw new Error("Office import failed: HTTP "+response.status+" "+JSON.stringify(result));
 console.log(JSON.stringify({submitted:items.length,...result}));
+
+// This importer submits no more than twenty newly reviewed commercial prospects per run.
