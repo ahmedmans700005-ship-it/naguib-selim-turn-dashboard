@@ -8,6 +8,7 @@ on:
       - "scripts/opportunity-discovery.mjs"
       - "scripts/opportunity-import.mjs"
       - "scripts/opportunity-seed-import.mjs"
+      - "scripts/opportunity-office-import.mjs"
       - "scripts/apify-comment-smoke-test.mjs"
       - "src/opportunities.js"
       - "src/opportunity-discovery-rules.js"
@@ -45,7 +46,7 @@ jobs:
           OPPORTUNITY_INGEST_TOKEN: ${{ secrets.OPPORTUNITY_INGEST_TOKEN }}
           OPPORTUNITY_WORKER_URL: https://naguib-selim-turn-dashboard.ahmed-mans-700005.workers.dev
         run: node scripts/opportunity-seed-import.mjs
-      - name: Discover publicly indexed posts and geographic business listings
+      - name: Import newly verified engineering and finishing offices (max 20 per run)\n        env:\n          OPPORTUNITY_INGEST_TOKEN: ${{ secrets.OPPORTUNITY_INGEST_TOKEN }}\n          OPPORTUNITY_WORKER_URL: https://naguib-selim-turn-dashboard.ahmed-mans-700005.workers.dev\n        run: node scripts/opportunity-office-import.mjs\n      - name: Discover publicly indexed posts and geographic business listings
         run: node scripts/opportunity-discovery.mjs
       - name: Test Apify public comment extraction (strict free-credit cap; no importing)
         env:
