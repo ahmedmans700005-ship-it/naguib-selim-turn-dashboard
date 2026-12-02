@@ -55,6 +55,7 @@ jobs:
       - name: Discover publicly indexed posts and geographic business listings
         run: node scripts/opportunity-discovery.mjs
       - name: Test Apify public comment extraction (strict free-credit cap; no importing)
+        if: github.event_name == 'workflow_dispatch'
         env:
           APIFY_API_TOKEN: ${{ secrets.APIFY_API_TOKEN }}
         run: node scripts/apify-comment-smoke-test.mjs
