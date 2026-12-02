@@ -8,6 +8,7 @@ on:
       - "scripts/opportunity-discovery.mjs"
       - "scripts/opportunity-import.mjs"
       - "scripts/opportunity-seed-import.mjs"
+      - "scripts/apify-comment-smoke-test.mjs"
       - "src/opportunities.js"
       - "src/opportunity-discovery-rules.js"
       - "tests/opportunity-discovery-rules.test.js"
@@ -46,11 +47,17 @@ jobs:
         run: node scripts/opportunity-seed-import.mjs
       - name: Discover publicly indexed posts and geographic business listings
         run: node scripts/opportunity-discovery.mjs
+      - name: Test Apify public comment extraction (strict free-credit cap; no importing)
+        env:
+          APIFY_API_TOKEN: ${{ secrets.APIFY_API_TOKEN }}
+        run: node scripts/apify-comment-smoke-test.mjs
       - name: Save discovery results for admin review
         uses: actions/upload-artifact@v4
         with:
           name: opportunity-discovery-results
-          path: opportunity-discovery.json
+          path: |
+            opportunity-discovery.json
+            apify-comment-smoke-test.json
           retention-days: 14
       - name: Import qualified leads and distribute new assignments
         env:
