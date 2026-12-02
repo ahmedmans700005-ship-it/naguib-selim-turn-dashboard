@@ -35,10 +35,12 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 22
-      - name: Validate collector and rules syntax
+      - name: Validate collector, importers and rules syntax
         run: |
           node --check src/opportunity-discovery-rules.js
           node --check scripts/opportunity-discovery.mjs
+          node --check scripts/opportunity-office-import.mjs
+          node --check scripts/opportunity-seed-import.mjs
       - name: Test opportunity discovery quality rules
         run: node --test tests/opportunity-discovery-rules.test.js
       - name: Import newly verified engineering and finishing offices (max 20 per run)
