@@ -164,7 +164,7 @@ async function withSources(db,rows){
 }
 async function rowsFor(db,session,archive=false){
  const employee=session?.role==="employee",status=archive?"contacted":"assigned";
- let sql="SELECT o.*,CASE WHEN o.assigned_role='target' THEN 'طارق' ELSE e.name END AS assigned_name FROM opportunities o LEFT JOIN employees e ON e.id=o.assigned_employee_id WHERE o.status=?";
+ let sql="SELECT o.*,CASE WHEN o.assigned_role='target' THEN 'طارق' ELSE e.name END AS assigned_name,CASE WHEN o.contacted_by_role='target' THEN 'طارق' ELSE ce.name END AS contacted_by_name FROM opportunities o LEFT JOIN employees e ON e.id=o.assigned_employee_id LEFT JOIN employees ce ON ce.id=o.contacted_by_employee_id WHERE o.status=?";
  const binds=[status];
  if(!archive){sql+=" AND o.assigned_role=? AND ((?='target' AND o.assigned_employee_id IS NULL AND o.category='b2b') OR (?='employee' AND o.assigned_employee_id=?))";binds.push(session.role,session.role,session.role,employee?session.employeeId:0);}
  else{sql+=" AND (o.contacted_by_role=? AND ((?='target' AND o.contacted_by_employee_id IS NULL AND o.category='b2b') OR (?='employee' AND o.contacted_by_employee_id=?)))";binds.push(session.role,session.role,session.role,employee?session.employeeId:0);}
