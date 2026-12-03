@@ -465,8 +465,52 @@ async function getPushConfig(db, secret) {
   const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:fromBase64url(row.iv)},key,fromBase64url(row.private_key_cipher));
   return {publicKey:row.public_key,privateKey:new TextDecoder().decode(plain),subject:"https://naguib-selim-turn-dashboard.ahmed-mans-700005.workers.dev"};
 }
+function cairoClockParts() {
+  const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Cairo",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date());
+  return Object.fromEntries(parts.filter(p=>p.type==="hour"||p.type==="minute").map(p=>[p.type,Number(p.value)]));
+}
+function isPushQuietHours() {
+  const {hour}=cairoClockParts();
+  return hour>=0 && hour<10;
+}
+async function ensurePushQueueTable(db) {
+  await db.prepare("CREATE TABLE IF NOT EXISTS push_notification_queue (id INTEGER PRIMARY KEY AUTOINCREMENT, role TEXT NOT NULL, employee_id INTEGER, title TEXT NOT NULL, message TEXT NOT NULL, tag TEXT, target_url TEXT NOT NULL DEFAULT '/', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS idx_push_notification_queue_recipient ON push_notification_queue(role,employee_id,id)").run();
+}
+async function flushQueuedPushNotifications(db,env) {
+  await ensurePushQueueTable(db);
+  if(isPushQuietHours()) return {sent:0,queued:0};
+  const rows=(await db.prepare("SELECT id,role,employee_id,title,message,tag,target_url FROM push_notification_queue ORDER BY id ASC LIMIT 500").all()).results||[];
+  const groups=new Map();
+  for(const row of rows) {
+    const key=row.role+":"+(row.employee_id==null?"null":row.employee_id);
+    if(!groups.has(key)) groups.set(key,[]);
+    groups.get(key).push(row);
+  }
+  let sent=0;
+  for(const items of groups.values()) {
+    const first=items[0];
+    const messages=[...new Set(items.map(x=>String(x.message||"").trim()).filter(Boolean))];
+    const body=messages.slice(0,8).join(" • ")+(messages.length>8?" • و"+(messages.length-8)+" تنبيهات أخرى":"");
+    const report=await pushToRecipient(db,env,first.role,first.employee_id,"ملخص تنبيهاتك ("+items.length+")",body||"لديك تنبيهات جديدة في الداشبورد.","daily-notification-digest",first.target_url||"/");
+    if(report.accepted>0) {
+      const ids=items.map(x=>Number(x.id));
+      const placeholders=ids.map(()=>"?").join(",");
+      await db.prepare("DELETE FROM push_notification_queue WHERE id IN ("+placeholders+")").bind(...ids).run();
+      sent+=items.length;
+    }
+  }
+  return {sent,queued:rows.length-sent};
+}
 async function pushToRecipient(db, env, role, employeeId, title, message, tag, targetUrl="/") {
-  const report={registered:0,accepted:0,failed:0,expired:0};
+  const report={registered:0,accepted:0,failed:0,expired:0,queued:0};
+  await ensurePushQueueTable(db);
+  if(isPushQuietHours()) {
+    await db.prepare("INSERT INTO push_notification_queue(role,employee_id,title,message,tag,target_url) VALUES(?,?,?,?,?,?)")
+      .bind(role,employeeId,title,message,tag||null,targetUrl||"/").run();
+    report.queued=1;
+    return report;
+  }
   try {
     await ensurePushTables(db);
     const rows=role==="admin"
@@ -1827,6 +1871,7 @@ export default {
     await ensureActiveDay(env.DB,env);
     await processOpportunityTimeouts(env.DB,(role,employeeId,title,message,tag,targetUrl)=>notifyOpportunityRecipient(env.DB,env,role,employeeId,title,message,tag,targetUrl));
     await processOpportunityReminders(env.DB,(role,employeeId,title,message,tag,targetUrl)=>notifyOpportunityRecipient(env.DB,env,role,employeeId,title,message,tag,targetUrl));
+    await flushQueuedPushNotifications(env.DB,env);
   },
   async fetch(request, env) {
     const url = new URL(request.url);
