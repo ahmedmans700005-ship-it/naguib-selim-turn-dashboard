@@ -151,9 +151,15 @@ export async function processOpportunityTimeouts(db,notify){
  return moved;
 }
 async function withSources(db,rows){
- if(!rows.length)return rows;const ids=rows.map(x=>Number(x.id)),marks=ids.map(()=>"?").join(",");
- const links=(await db.prepare("SELECT opportunity_id,platform,source_url FROM opportunity_sources WHERE opportunity_id IN ("+marks+") ORDER BY id").bind(...ids).all()).results||[];
- const grouped=new Map();for(const link of links){if(!grouped.has(Number(link.opportunity_id)))grouped.set(Number(link.opportunity_id),[]);grouped.get(Number(link.opportunity_id)).push({platform:link.platform,source_url:link.source_url});}
+ if(!rows.length)return rows;
+ const grouped=new Map();
+ // D1/SQLite has a finite bound-variable limit. Fetch source links in small batches
+ // so the admin opportunities list keeps working as the archive grows.
+ for(let offset=0;offset<rows.length;offset+=400){
+  const batch=rows.slice(offset,offset+400),ids=batch.map(x=>Number(x.id)),marks=ids.map(()=>"?").join(",");
+  const links=(await db.prepare("SELECT opportunity_id,platform,source_url FROM opportunity_sources WHERE opportunity_id IN ("+marks+") ORDER BY id").bind(...ids).all()).results||[];
+  for(const link of links){const id=Number(link.opportunity_id);if(!grouped.has(id))grouped.set(id,[]);grouped.get(id).push({platform:link.platform,source_url:link.source_url});}
+ }
  return rows.map(row=>({...row,sources:grouped.get(Number(row.id))||[{platform:row.platform,source_url:row.source_url}]}));
 }
 async function rowsFor(db,session,archive=false){
