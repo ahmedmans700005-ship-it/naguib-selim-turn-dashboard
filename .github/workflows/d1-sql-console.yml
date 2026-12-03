@@ -32,7 +32,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           SQL_INPUT: ${{ inputs.sql }}
         run: |
-          SQL="$SQL_INPUT"
-          if [ -z "$SQL" ]; then SQL="$(cat .github/d1-query.sql)"; fi
-          if [ -z "$SQL" ]; then echo "SQL input is empty"; exit 1; fi
-          npx wrangler d1 execute naguib-selim-turns --remote --json --command "$SQL"
+          if [ -n "$SQL_INPUT" ]; then printf "%s\\n" "$SQL_INPUT" > /tmp/query.sql; QUERY_FILE=/tmp/query.sql; else QUERY_FILE=.github/d1-query.sql; fi
+          test -s "$QUERY_FILE"
+          echo "Executing query file: $QUERY_FILE"
+          npx wrangler d1 execute naguib-selim-turns --remote --json --file "$QUERY_FILE"
