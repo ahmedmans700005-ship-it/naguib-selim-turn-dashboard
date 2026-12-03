@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { classifySearchResult, classifyOsmBusiness, isCurtainOrUpholsteryText, scoreOpportunity } from "../src/opportunity-discovery-rules.js";
+import { validConsumerDate } from "../src/opportunities.js";
 
 test("a curtain company service page is a B2B review candidate, not a consumer request", () => {
   assert.equal(classifySearchResult({title:"تفصيل ستائر مع Royal Art Group",details:"تعرف على تفصيل ستائر والأسعار في مصر. تواصل معنا الآن.",sourceUrl:"https://royalartgroup.com/ar/custom-curtains/"}),"b2b");
@@ -101,4 +102,13 @@ test("mattresses and bedding are always outside the Naguib opportunity scope", (
 test("furniture-for-sale ads are not customer upholstery requests", () => {
   assert.equal(classifySearchResult({title:"انتريه للبيع بحالة ممتازة",details:"متنجد جديد",sourceUrl:"https://www.facebook.com/groups/123/posts/456/"}),"review");
   assert.equal(isCurtainOrUpholsteryText("انتريه للبيع متنجد جديد"),false);
+});
+
+
+test("consumer opportunity import accepts only verified dates within the last three days", () => {
+  assert.equal(validConsumerDate(new Date(Date.now() - 2 * 86400000).toISOString()), true);
+  assert.equal(validConsumerDate(new Date(Date.now() - 3 * 86400000).toISOString()), true);
+  assert.equal(validConsumerDate(new Date(Date.now() - 3 * 86400000 - 1000).toISOString()), false);
+  assert.equal(validConsumerDate(new Date(Date.now() + 60 * 1000).toISOString()), false);
+  assert.equal(validConsumerDate(""), false);
 });
