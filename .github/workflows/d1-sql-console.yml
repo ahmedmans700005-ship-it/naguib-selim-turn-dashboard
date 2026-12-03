@@ -35,4 +35,4 @@ jobs:
           SQL="$SQL_INPUT"
           if [ -z "$SQL" ]; then SQL="$(cat .github/d1-query.sql)"; fi
           if [ -z "$SQL" ]; then echo "SQL input is empty"; exit 1; fi
-          npx wrangler d1 execute naguib-selim-turns --remote --command "$SQL"
+          npx wrangler d1 execute naguib-selim-turns --remote --json --command "$SQL"
