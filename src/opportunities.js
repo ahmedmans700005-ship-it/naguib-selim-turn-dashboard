@@ -307,7 +307,6 @@ async function saveOpportunity(db,item,session){
  }
  if(request.method==="POST"&&path==="/api/opportunities/respond"){
   if(!employee&&!target)return json({error:"غير مصرح"},403);
-  await processOpportunityTimeouts(db);
   const input=await request.json().catch(()=>({})),id=Number(input.id),note=clean(input.note,2000);
   const attachment=String(input.attachmentData||"");
   const attachmentName=clean(input.attachmentName||"screenshot.png",180);
