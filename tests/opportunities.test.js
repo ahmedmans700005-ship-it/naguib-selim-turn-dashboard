@@ -235,3 +235,16 @@ test("employee can approve an assigned opportunity with feedback and no screensh
  assert.equal(db.opportunities[0].assigned_employee_id,null);
  assert.equal(db.events.at(-1).args[4],"approved");
 });
+
+test("approving an expired assignment wins over timeout reassignment and archives it to the same employee",async()=>{
+ const db=new FakeD1();
+ db.opportunities.push({id:901,category:"b2b",status:"assigned",assigned_role:"employee",assigned_employee_id:1,assigned_at:"2026-11-30 13:00:00",expired:true});
+ const request=new Request("https://example.test/api/opportunities/respond",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({id:901,note:"تم التواصل مع العميل"})});
+ const response=await handleOpportunityApi(request,{DB:db},{role:"employee",employeeId:1},"/api/opportunities/respond");
+ assert.equal(response.status,200);
+ assert.equal(db.opportunities[0].status,"contacted");
+ assert.equal(db.opportunities[0].contacted_by_role,"employee");
+ assert.equal(db.opportunities[0].contacted_by_employee_id,1);
+ assert.equal(db.opportunities[0].assigned_role,null);
+ assert.equal(db.opportunities[0].assigned_employee_id,null);
+});
