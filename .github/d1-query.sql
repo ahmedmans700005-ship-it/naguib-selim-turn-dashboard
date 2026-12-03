@@ -1,6 +1,42 @@
-SELECT json_object(
- 'employees',(SELECT json_group_array(json_object('id',id,'name',name,'active',active,'frozen',frozen)) FROM employees WHERE name LIKE '%عبدالرحمن%'),
- 'access',(SELECT json_group_array(json_object('day_key',x.day_key,'status',x.status,'updated_at',x.updated_at)) FROM employee_access_state x JOIN employees e ON e.id=x.employee_id WHERE e.name LIKE '%عبدالرحمن%'),
- 'requests',(SELECT json_group_array(json_object('id',r.id,'status',r.status,'created_at',r.created_at,'reviewed_at',r.reviewed_at)) FROM turn_requests r JOIN employees e ON e.id=r.employee_id WHERE e.name LIKE '%عبدالرحمن%'),
- 'sessions',(SELECT json_group_array(json_object('day_key',d.day_key,'login_at',d.login_at)) FROM employee_day_sessions d JOIN employees e ON e.id=d.employee_id WHERE e.name LIKE '%عبدالرحمن%')
-) AS abdelrahman_diagnostic;
+SELECT
+  v.id AS event_id,
+  v.opportunity_id,
+  o.title,
+  o.category,
+  o.status,
+  v.actor_role,
+  v.actor_employee_id,
+  v.actor_name,
+  v.note AS approval_feedback,
+  v.created_at AS approved_at,
+  o.contacted_by_role,
+  o.contacted_by_employee_id,
+  o.contact_note AS saved_contact_note,
+  o.contacted_at,
+  o.assigned_role,
+  o.assigned_employee_id,
+  o.contact_attachment_name
+FROM opportunity_events v
+LEFT JOIN opportunities o ON o.id = v.opportunity_id
+WHERE v.event_type = 'approved'
+ORDER BY v.created_at DESC
+LIMIT 500;
+
+SELECT
+  o.id,
+  o.title,
+  o.status,
+  o.contacted_by_role,
+  o.contacted_by_employee_id,
+  o.contact_note,
+  o.contacted_at,
+  o.assigned_role,
+  o.assigned_employee_id,
+  COUNT(v.id) AS approved_event_count
+FROM opportunities o
+LEFT JOIN opportunity_events v
+  ON v.opportunity_id = o.id AND v.event_type = 'approved'
+GROUP BY o.id
+HAVING approved_event_count > 0
+ORDER BY COALESCE(o.contacted_at, o.updated_at) DESC
+LIMIT 500;
