@@ -40,3 +40,4 @@ GROUP BY o.id
 HAVING approved_event_count > 0
 ORDER BY COALESCE(o.contacted_at, o.updated_at) DESC
 LIMIT 500;
+-- Read-only audit rerun with JSON result output.
