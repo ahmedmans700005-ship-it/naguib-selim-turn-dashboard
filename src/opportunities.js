@@ -65,7 +65,7 @@ export function opportunitySourceKey(item,category,canonical){
  if(identity&&title)return "identity|"+category+"|"+identity+"|"+title;
  return "url|"+canonical;
 }
-export function validConsumerDate(value){const time=Date.parse(String(value||""));return Number.isFinite(time)&&time<=Date.now()&&time>=Date.now()-7*86400000;}
+export function validConsumerDate(value){const time=Date.parse(String(value||""));return Number.isFinite(time)&&time<=Date.now()&&time>=Date.now()-3*86400000;}
 export function isOpportunityInScope(item){
  const rawContent=[item.title,item.details,item.evidence].join(" ");
  if(/مراتب|مرتبة|مخدات|ملايات|لحاف|بطاطين|سجاد|موكيت|تنجيد سيارات|فرش سيارات|mattress|bedding|carpet|rug|automotive upholstery|انتريه للبيع|صالون للبيع|ركنة للبيع|ركنه للبيع|كنبة للبيع|كنب للبيع|sofa for sale/i.test(rawContent))return false;
@@ -226,7 +226,7 @@ async function saveOpportunity(db,item,session){
  const platform=clean(item.platform,50)||"Facebook",sourceUrl=clean(item.sourceUrl,1500),title=clean(item.title,300),category=item.category==="b2b"?"b2b":item.category==="b2c"?"b2c":"";
  if(!/^https:\/\//i.test(sourceUrl)||!title||!category)return {invalid:true};
  if(!isOpportunityInScope(item))return {invalid:true,reason:"الفرصة خارج نطاق ستائر وتنجيد الأثاث أو موقعها مستبعد"};
- if(category==="b2c"&&!validConsumerDate(item.publishedAt))return {invalid:true,reason:"يجب أن يكون تاريخ طلب المستهلك مؤكدًا وخلال آخر 7 أيام"};
+ if(category==="b2c"&&!validConsumerDate(item.publishedAt))return {invalid:true,reason:"يجب أن يكون تاريخ طلب المستهلك مؤكدًا وخلال آخر 3 أيام"};
  let canonical;try{canonical=canonicalOpportunityUrl(sourceUrl);}catch{return {invalid:true};}
  const sourceKey=opportunitySourceKey(item,category,canonical),existing=await findExistingOpportunity(db,sourceKey,canonical);
  if(existing){
@@ -255,7 +255,7 @@ async function saveOpportunity(db,item,session){
  if(request.method==="POST"&&path==="/api/opportunities/create"){
   if(!admin)return json({error:"الأدمن فقط يضيف الفرص"},403);
   const input=await request.json().catch(()=>({})),result=await saveOpportunity(db,input,session);
-  if(result.invalid)return json({error:result.reason||"أدخل رابطًا عامًا صحيحًا والعنوان والنوع، وتأكد من تاريخ طلب المستهلك خلال آخر 7 أيام"},400);
+  if(result.invalid)return json({error:result.reason||"أدخل رابطًا عامًا صحيحًا والعنوان والنوع، وتأكد من تاريخ طلب المستهلك خلال آخر 3 أيام"},400);
   return json({ok:true,...result});
  }
  if(request.method==="POST"&&path==="/api/opportunities/bulk"){
