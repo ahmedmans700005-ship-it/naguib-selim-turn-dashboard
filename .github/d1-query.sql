@@ -1,1 +1,1 @@
-SELECT event_type, actor_role, COUNT(*) AS total, MAX(created_at) AS latest FROM opportunity_events GROUP BY event_type, actor_role ORDER BY total DESC;
+SELECT status, contacted_by_role, COUNT(*) AS total, SUM(CASE WHEN contact_note<>'' THEN 1 ELSE 0 END) AS with_note, SUM(CASE WHEN contacted_at IS NOT NULL THEN 1 ELSE 0 END) AS with_contacted_at FROM opportunities GROUP BY status, contacted_by_role ORDER BY status, contacted_by_role;
