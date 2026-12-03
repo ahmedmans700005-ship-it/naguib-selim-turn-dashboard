@@ -1,25 +1,3 @@
-SELECT
-  v.id AS event_id,
-  v.opportunity_id,
-  o.title,
-  o.category,
-  o.status,
-  v.actor_role,
-  v.actor_employee_id,
-  v.actor_name,
-  v.note AS approval_feedback,
-  v.created_at AS approved_at,
-  o.contacted_by_role,
-  o.contacted_by_employee_id,
-  o.contact_note AS saved_contact_note,
-  o.contacted_at,
-  o.assigned_role,
-  o.assigned_employee_id,
-  o.contact_attachment_name
-FROM opportunity_events v
-LEFT JOIN opportunities o ON o.id = v.opportunity_id
-WHERE v.event_type = 'approved'
-ORDER BY v.created_at DESC
-LIMIT 500;
-
--- Print actual approval rows for diagnosis.
+SELECT event_type, actor_role, COUNT(*) AS total FROM opportunity_events GROUP BY event_type, actor_role ORDER BY total DESC;
+SELECT id, status, category, assigned_role, assigned_employee_id, contacted_by_role, contacted_by_employee_id, contact_note, contacted_at, title FROM opportunities WHERE status <> 'invalid' ORDER BY updated_at DESC LIMIT 100;
+SELECT v.id AS event_id, v.opportunity_id, v.event_type, v.actor_role, v.actor_employee_id, v.actor_name, v.note, v.created_at, o.title, o.status, o.assigned_role, o.assigned_employee_id, o.contacted_by_role, o.contacted_by_employee_id, o.contact_note, o.contacted_at FROM opportunity_events v LEFT JOIN opportunities o ON o.id=v.opportunity_id ORDER BY v.id DESC LIMIT 200;
