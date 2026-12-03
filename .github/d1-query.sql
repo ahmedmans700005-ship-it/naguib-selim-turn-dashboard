@@ -21,3 +21,5 @@ LEFT JOIN opportunities o ON o.id = v.opportunity_id
 WHERE v.event_type = 'approved'
 ORDER BY v.created_at DESC
 LIMIT 500;
+
+-- Print actual approval rows for diagnosis.
