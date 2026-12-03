@@ -191,9 +191,8 @@ test("internal discovery import accepts only coordinate-backed OpenStreetMap B2B
 });
 
 
-test("opportunity approval requires both a contact note and screenshot proof",async()=>{
- const attachmentData="data:image/png;base64,aGVsbG8=";
- for(const payload of [{id:91},{id:91,note:"تم التواصل"},{id:91,attachmentData,attachmentName:"proof.png"}]){
+test("opportunity approval requires a contact note but screenshot proof is optional",async()=>{
+ for(const payload of [{id:91},{id:91,attachmentData:"data:image/png;base64,aGVsbG8="}]){
   const db=new FakeD1();db.opportunities.push({id:91,category:"b2c",status:"assigned",assigned_role:"employee",assigned_employee_id:1});
   const request=new Request("https://example.test/api/opportunities/respond",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)});
   const response=await handleOpportunityApi(request,{DB:db},{role:"employee",employeeId:1},"/api/opportunities/respond");
