@@ -44,7 +44,7 @@ jobs:
             exit 1
           fi
           if [ -n "$SQL_INPUT" ]; then
-            npx wrangler d1 execute naguib-selim-turns --remote --command "$SQL"
+            npx wrangler d1 execute naguib-selim-turns --remote --command "$SQL" --json
           else
-            npx wrangler d1 execute naguib-selim-turns --remote --file=.github/d1-query.sql
+            npx wrangler d1 execute naguib-selim-turns --remote --file=.github/d1-query.sql --json
           fi
