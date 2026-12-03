@@ -16,7 +16,7 @@ class FakeD1{
   async run(){
    if(sql.startsWith("UPDATE opportunities SET status='assigned'")){const [role,employeeId,id]=args;const row=db.opportunities.find(x=>x.id===id&&x.status==="pending");if(row)Object.assign(row,{status:"assigned",assigned_role:role,assigned_employee_id:employeeId,assigned_at:"2026-12-01 10:00:00",reminder_sent_at:null});return{meta:{changes:row?1:0}};}
    if(sql.startsWith("UPDATE opportunities SET assigned_role")){const [role,employeeId,id,oldTime]=args;const row=db.opportunities.find(x=>x.id===id&&x.status==="assigned"&&x.assigned_at===oldTime);if(row)Object.assign(row,{assigned_role:role,assigned_employee_id:employeeId,assigned_at:"2026-12-01 10:00:00",reminder_sent_at:null});return{meta:{changes:row?1:0}};}
-   if(sql.startsWith("UPDATE opportunities SET status='contacted'")){const [contact_note,contact_attachment_data,contact_attachment_name,contacted_by_role,contacted_by_employee_id,id]=args;const row=db.opportunities.find(x=>x.id===id&&x.status==="assigned");if(row)Object.assign(row,{status:"contacted",contact_note,contact_attachment_data,contact_attachment_name,contacted_by_role,contacted_by_employee_id});return{meta:{changes:row?1:0}};}
+   if(sql.startsWith("UPDATE opportunities SET status='contacted'")){const [contact_note,contact_attachment_data,contact_attachment_name,contacted_by_role,contacted_by_employee_id,id]=args;const row=db.opportunities.find(x=>x.id===id&&x.status==="assigned");if(row)Object.assign(row,{status:"contacted",contact_note,contact_attachment_data,contact_attachment_name,contacted_by_role,contacted_by_employee_id,assigned_role:null,assigned_employee_id:null,assigned_at:null,reminder_sent_at:null,paused_at:null});return{meta:{changes:row?1:0}};}
    if(sql.startsWith("UPDATE opportunities SET reminder_sent_at=")){const [id]=args;const row=db.opportunities.find(x=>x.id===id&&x.status==="assigned"&&!x.reminder_sent_at);if(row)row.reminder_sent_at="2026-12-01 11:45:00";return{meta:{changes:row?1:0}};}
    if(sql.startsWith("UPDATE opportunities SET details=")){const [details,evidence,id]=args;const row=db.opportunities.find(x=>x.id===id);if(row)Object.assign(row,{details,evidence});return{meta:{changes:row?1:0}};}
    if(sql.startsWith("INSERT INTO opportunity_events")){db.events.push({sql,args});return{meta:{changes:1}};}
@@ -201,7 +201,7 @@ test("opportunity approval requires both a contact note and screenshot proof",as
  }
 });
 
-test("employee can approve an opportunity only with both notes and screenshot proof",async()=>{
+test("employee can approve an opportunity with notes and an optional screenshot",async()=>{
  const db=new FakeD1();db.opportunities.push({id:92,category:"b2c",status:"assigned",assigned_role:"employee",assigned_employee_id:1});
  const attachmentData="data:image/png;base64,aGVsbG8=";
  const request=new Request("https://example.test/api/opportunities/respond",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({id:92,note:"تم التواصل والعميل طلب عينة",attachmentData,attachmentName:"conversation.png"})});
