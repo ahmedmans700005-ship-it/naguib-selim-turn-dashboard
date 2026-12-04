@@ -36,3 +36,31 @@ jobs:
           curl --fail --silent --show-error --retry 3 --retry-delay 5 --retry-all-errors \
             --output /dev/null --write-out "HTTP %{http_code}\n" \
             https://naguib-selim-turn-dashboard.ahmed-mans-700005.workers.dev/
+
+  target-health:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify live Google Sheets target connection
+        run: |
+          node --input-type=module <<'NODE'
+          const endpoint = 'https://naguib-selim-turn-dashboard.ahmed-mans-700005.workers.dev/api/targets/health';
+          const response = await fetch(endpoint, { cache: 'no-store' });
+          let data;
+          try {
+            data = await response.json();
+          } catch {
+            throw new Error('Target health endpoint returned a non-JSON response');
+          }
+          if (!response.ok || data?.ok !== true) {
+            throw new Error('Target source check failed: ' + JSON.stringify(data));
+          }
+          if (!Number.isInteger(data.employeeCount) || data.employeeCount < 5) {
+            throw new Error('Expected at least five target rows; received ' + String(data.employeeCount));
+          }
+          console.log(JSON.stringify({
+            ok: data.ok,
+            employeeCount: data.employeeCount,
+            sourceUpdatedAt: data.sourceUpdatedAt ?? null,
+            fingerprint: data.fingerprint ?? null
+          }));
+          NODE
