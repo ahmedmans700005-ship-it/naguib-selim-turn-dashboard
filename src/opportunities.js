@@ -218,7 +218,8 @@ export async function handleOpportunityApi(request,env,session,path,notify){
    const rows=await withSources(db,(await db.prepare("SELECT o.*,CASE WHEN o.assigned_role='target' THEN 'طارق' ELSE e.name END AS assigned_name FROM opportunities o LEFT JOIN employees e ON e.id=o.assigned_employee_id WHERE o.status<>'invalid' ORDER BY CASE o.status WHEN 'pending' THEN 0 WHEN 'assigned' THEN 1 ELSE 2 END,o.created_at DESC,o.id DESC").all()).results||[]);
    const events=(await db.prepare("SELECT v.*,CASE WHEN v.from_role='target' THEN 'طارق' ELSE f.name END AS from_name,CASE WHEN v.to_role='target' THEN 'طارق' ELSE t.name END AS to_name FROM opportunity_events v LEFT JOIN employees f ON f.id=v.from_employee_id LEFT JOIN employees t ON t.id=v.to_employee_id ORDER BY v.id DESC LIMIT 500").all()).results||[];
    for(const row of rows){if(row.contacted_by_role==='target')row.contacted_by_name='طارق';else if(row.contacted_by_employee_id){const owner=await db.prepare("SELECT name FROM employees WHERE id=?").bind(row.contacted_by_employee_id).first();row.contacted_by_name=owner?.name||'';}}
-   return json({rows,events,counts:{pending:rows.filter(x=>x.status==="pending").length,assigned:rows.filter(x=>x.status==="assigned").length,contacted:rows.filter(x=>x.status==="contacted").length}});
+   const approvedRows=rows.filter(x=>x.status==="contacted");
+   return json({rows,approvedRows,events,counts:{pending:rows.filter(x=>x.status==="pending").length,assigned:rows.filter(x=>x.status==="assigned").length,contacted:approvedRows.length}});
   }
   if(!employee&&!target)return json({error:"غير مصرح"},403);
   const active=await rowsFor(db,session,false),archive=await rowsFor(db,session,true);
