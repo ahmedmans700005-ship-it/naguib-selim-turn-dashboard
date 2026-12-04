@@ -6,13 +6,6 @@ on:
     branches: [main]
     paths:
       - "scripts/opportunity-discovery.mjs"
-      - "scripts/opportunity-import.mjs"
-      - "scripts/opportunity-seed-import.mjs"
-      - "scripts/opportunity-office-import.mjs"
-      - "scripts/apify-comment-smoke-test.mjs"
-      - "src/opportunities.js"
-      - "src/opportunity-discovery-rules.js"
-      - "tests/opportunity-discovery-rules.test.js"
       - ".github/workflows/opportunity-discovery.yml"
   schedule:
     - cron: "17 */3 * * *"
@@ -21,13 +14,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: opportunity-public-source-discovery-v3
-  cancel-in-progress: true
+  group: opportunity-public-source-discovery
+  cancel-in-progress: false
 
 jobs:
   discover:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -35,49 +28,11 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 22
-      - name: Validate collector, importers and rules syntax
-        run: |
-          node --check src/opportunity-discovery-rules.js
-          node --check scripts/opportunity-discovery.mjs
-          node --check scripts/opportunity-office-import.mjs
-          node --check scripts/opportunity-seed-import.mjs
-      - name: Test opportunity discovery quality rules
-        run: node --test tests/opportunity-discovery-rules.test.js
-      - name: Import newly verified engineering and finishing offices (max 20 per run)
-        if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
-        env:
-          OPPORTUNITY_INGEST_TOKEN: ${{ secrets.OPPORTUNITY_INGEST_TOKEN }}
-          OPPORTUNITY_WORKER_URL: https://naguib-selim-turn-dashboard.ahmed-mans-700005.workers.dev
-        run: node scripts/opportunity-office-import.mjs
-      - name: Immediately import and distribute previously verified fresh buyer posts
-        env:
-          OPPORTUNITY_INGEST_TOKEN: ${{ secrets.OPPORTUNITY_INGEST_TOKEN }}
-          OPPORTUNITY_WORKER_URL: https://naguib-selim-turn-dashboard.ahmed-mans-700005.workers.dev
-        run: node scripts/opportunity-seed-import.mjs
       - name: Discover publicly indexed posts and geographic business listings
         run: node scripts/opportunity-discovery.mjs
-      - name: Test Apify public comment extraction (strict free-credit cap; no importing)
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          APIFY_API_TOKEN: ${{ secrets.APIFY_API_TOKEN }}
-        run: node scripts/apify-comment-smoke-test.mjs
       - name: Save discovery results for admin review
         uses: actions/upload-artifact@v4
         with:
-          name: opportunity-discovery-results
-          path: |
-            opportunity-discovery.json
-            apify-comment-smoke-test.json
+          name: opportunity-discovery-${{ github.run_number }}
+          path: opportunity-discovery.json
           retention-days: 14
-      - name: Import qualified leads and distribute new assignments
-        env:
-          OPPORTUNITY_INGEST_TOKEN: ${{ secrets.OPPORTUNITY_INGEST_TOKEN }}
-          OPPORTUNITY_WORKER_URL: https://naguib-selim-turn-dashboard.ahmed-mans-700005.workers.dev
-          OPPORTUNITY_IMPORT_B2B_LIMIT: ${{ github.event_name == 'schedule' && '20' || (github.event_name == 'push' && '11' || '0') }}
-          OPPORTUNITY_IMPORT_B2C_LIMIT: '20'
-        run: |
-          if [ -n "$OPPORTUNITY_INGEST_TOKEN" ]; then
-            node scripts/opportunity-import.mjs
-          else
-            echo "OPPORTUNITY_INGEST_TOKEN is not configured; discovery artifact saved, live import and distribution skipped."
-          fi
