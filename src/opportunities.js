@@ -285,7 +285,7 @@ async function saveOpportunity(db,item,session){
  if(request.method==="POST"&&path==="/api/opportunities/create"){
   if(!admin)return json({error:"الأدمن فقط يضيف الفرص"},403);
   const input=await request.json().catch(()=>({})),result=await saveOpportunity(db,input,session);
-  if(result.invalid)return json({error:result.reason||"أدخل رابطًا عامًا صحيحًا والعنوان والنوع، وتأكد من تاريخ طلب المستهلك خلال آخر 3 أيام"},400);
+  if(result.invalid)return json({error:result.reason||"أدخل رابطًا عامًا صحيحًا والعنوان والنوع، وتأكد من تاريخ طلب المستهلك خلال آخر 7 أيام"},400);
   return json({ok:true,...result});
  }
  if(request.method==="POST"&&path==="/api/opportunities/bulk"){
