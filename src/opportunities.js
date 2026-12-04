@@ -163,16 +163,26 @@ async function withSources(db,rows){
  return rows.map(row=>({...row,sources:grouped.get(Number(row.id))||[{platform:row.platform,source_url:row.source_url}]}));
 }
 async function repairApprovedOpportunityStates(db){
- // Restore terminal approval state from the durable approval event before rotation/archive.
+ // Recover legacy approvals using either their durable approval event or the
+ // contact metadata written by the approval transaction in older releases.
+ // Only rows carrying an approval marker are made terminal; untouched assigned
+ // opportunities remain in rotation.
  await db.prepare(`UPDATE opportunities
  SET status='contacted',
-     contacted_at=COALESCE(contacted_at,(SELECT v.created_at FROM opportunity_events v WHERE v.opportunity_id=opportunities.id AND v.event_type='approved' ORDER BY v.id DESC LIMIT 1)),
+     contacted_at=COALESCE(contacted_at,(SELECT v.created_at FROM opportunity_events v WHERE v.opportunity_id=opportunities.id AND v.event_type='approved' ORDER BY v.id DESC LIMIT 1),updated_at,created_at),
      contact_note=CASE WHEN contact_note='' THEN COALESCE((SELECT v.note FROM opportunity_events v WHERE v.opportunity_id=opportunities.id AND v.event_type='approved' ORDER BY v.id DESC LIMIT 1),'') ELSE contact_note END,
      contacted_by_role=COALESCE(contacted_by_role,(SELECT v.actor_role FROM opportunity_events v WHERE v.opportunity_id=opportunities.id AND v.event_type='approved' ORDER BY v.id DESC LIMIT 1)),
      contacted_by_employee_id=COALESCE(contacted_by_employee_id,(SELECT v.actor_employee_id FROM opportunity_events v WHERE v.opportunity_id=opportunities.id AND v.event_type='approved' ORDER BY v.id DESC LIMIT 1)),
      assigned_role=NULL,assigned_employee_id=NULL,assigned_at=NULL,reminder_sent_at=NULL,paused_at=NULL,updated_at=CURRENT_TIMESTAMP
  WHERE status<>'contacted'
-   AND EXISTS(SELECT 1 FROM opportunity_events v WHERE v.opportunity_id=opportunities.id AND v.event_type='approved')`).run();
+   AND (
+     EXISTS(SELECT 1 FROM opportunity_events v WHERE v.opportunity_id=opportunities.id AND v.event_type='approved')
+     OR contacted_at IS NOT NULL
+     OR contact_note<>''
+     OR contact_attachment_data<>''
+     OR contacted_by_role IS NOT NULL
+     OR contacted_by_employee_id IS NOT NULL
+   )`).run();
 }
 async function rowsFor(db,session,archive=false){
  const employee=session?.role==="employee",status=archive?"contacted":"assigned";
