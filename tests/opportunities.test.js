@@ -139,9 +139,9 @@ test("Tarek sees only B2B assignments",async()=>{
  assert.deepEqual((await response.json()).rows.map(x=>x.id),[61]);
 });
 
-test("consumer opportunity dates must be real and within the last seven days, never in the future",()=>{
+test("consumer opportunity dates must be real and within the last three days, never in the future",()=>{
  assert.equal(validConsumerDate(new Date().toISOString()),true);
- assert.equal(validConsumerDate(new Date(Date.now()-7*86400000+1000).toISOString()),true);
+ assert.equal(validConsumerDate(new Date(Date.now()-3*86400000+1000).toISOString()),true);
  assert.equal(validConsumerDate(new Date(Date.now()-7*86400000-1000).toISOString()),false);
  assert.equal(validConsumerDate(new Date(Date.now()+60*60*1000).toISOString()),false);
  assert.equal(validConsumerDate("not-a-date"),false);
