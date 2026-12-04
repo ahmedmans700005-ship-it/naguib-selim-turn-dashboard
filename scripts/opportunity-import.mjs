@@ -33,7 +33,12 @@ const qualifiedItems = (report.items || []).flatMap(item => {
     let host = "";
     try { host = new URL(item.sourceUrl).hostname.toLowerCase().replace(/^www\./, ""); } catch { return []; }
     const locationEvidence = String(item.title || "") + " " + String(item.details || "") + " " + String(item.sourceUrl || "");
-    const sourceConfirmsEgypt = specificEgyptArea.test(locationEvidence) || host.endsWith(".eg") || host.endsWith(".com.eg");
+    const osmListing = item.platform === "OpenStreetMap" &&
+      /openstreetmap\.org\/(?:node|way)\//i.test(item.sourceUrl) &&
+      /coordinates\s+-?\d+\.\d+\s*,\s*-?\d+\.\d+/i.test(String(item.evidence || "")) &&
+      specificEgyptArea.test(String(item.location || "")) &&
+      /(ستائر|ستاير|تنجيد|مفروشات|ديكور|تصميم|مهندس|architect|interior\s*design|upholstery|curtain)/i.test(String(item.title || "") + " " + String(item.details || ""));
+    const sourceConfirmsEgypt = specificEgyptArea.test(locationEvidence) || host.endsWith(".eg") || host.endsWith(".com.eg") || osmListing;
     if (!String(item.evidence || "").trim() || !specificEgyptArea.test(String(item.location || "")) || !sourceConfirmsEgypt || host.endsWith(".sa") || host.endsWith(".com.sa") || foreignSignals.test(host + " " + locationEvidence)) return [];
   }
   return [{ ...item, category }];
