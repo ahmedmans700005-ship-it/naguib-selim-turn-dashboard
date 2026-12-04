@@ -67,10 +67,10 @@ test("the mobile-friendly Facebook group permalink is still recognized as a dire
   assert.equal(result.eligibleForDistribution,true);
 });
 
-test("direct public posts must be dated within three days, while static business listings are not post-dated", () => {
+test("direct public posts must be dated within seven days, while static business listings are not post-dated", () => {
   const fourDaysOld = scoreOpportunity({title:"محتاج ستائر لشقتي",sourceUrl:"https://www.facebook.com/groups/123/posts/456/",publishedAt:new Date(Date.now()-4*86400000).toISOString(),category:"b2c_candidate"});
-  assert.equal(fourDaysOld.dateVerified,false);
-  assert.equal(fourDaysOld.eligibleForDistribution,false);
+  assert.equal(fourDaysOld.dateVerified,true);
+  assert.equal(fourDaysOld.eligibleForDistribution,true);
   const currentBusiness = scoreOpportunity({title:"محل ستائر في المنصورة",sourceUrl:"https://www.openstreetmap.org/node/123",location:"المنصورة",category:"b2b"});
   assert.equal(currentBusiness.dateVerified,true);
 });
@@ -105,10 +105,10 @@ test("furniture-for-sale ads are not customer upholstery requests", () => {
 });
 
 
-test("consumer opportunity import accepts only verified dates within the last three days", () => {
+test("consumer opportunity import accepts only verified dates within the last seven days", () => {
   assert.equal(validConsumerDate(new Date(Date.now() - 2 * 86400000).toISOString()), true);
-  assert.equal(validConsumerDate(new Date(Date.now() - 3 * 86400000).toISOString()), true);
-  assert.equal(validConsumerDate(new Date(Date.now() - 3 * 86400000 - 1000).toISOString()), false);
+  assert.equal(validConsumerDate(new Date(Date.now() - 7 * 86400000).toISOString()), true);
+  assert.equal(validConsumerDate(new Date(Date.now() - 7 * 86400000 - 1000).toISOString()), false);
   assert.equal(validConsumerDate(new Date(Date.now() + 60 * 1000).toISOString()), false);
   assert.equal(validConsumerDate(""), false);
 });
