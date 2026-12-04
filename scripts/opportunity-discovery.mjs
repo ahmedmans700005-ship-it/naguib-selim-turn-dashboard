@@ -674,7 +674,7 @@ const report = {
     consumerRequestCandidatesNeedingDirectPostAndDateVerification: items.filter(item => item.category === "b2c_candidate").length,
     manualReviewCandidates: items.filter(item => item.category === "review").length,
     uniqueCandidates: items.length,
-    dateVerifiedWithinThreeDays: items.filter(item => item.publishedAt && item.dateVerified && Date.now()-Date.parse(item.publishedAt)<=3*86400000).length,
+    dateVerifiedWithinSevenDays: items.filter(item => item.publishedAt && item.dateVerified && Date.now()-Date.parse(item.publishedAt)<=7*86400000).length,
     unknownOrUnverifiedDate: items.filter(item => !item.dateVerified).length,
     strongScoredCandidates: items.filter(item => item.tier === "strong").length,
     distributionEligibleCandidates: eligibleItems.length,
