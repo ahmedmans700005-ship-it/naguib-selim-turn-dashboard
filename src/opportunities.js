@@ -162,6 +162,18 @@ async function withSources(db,rows){
  }
  return rows.map(row=>({...row,sources:grouped.get(Number(row.id))||[{platform:row.platform,source_url:row.source_url}]}));
 }
+async function repairApprovedOpportunityStates(db){
+ // Restore terminal approval state from the durable approval event before rotation/archive.
+ await db.prepare(`UPDATE opportunities
+ SET status='contacted',
+     contacted_at=COALESCE(contacted_at,(SELECT v.created_at FROM opportunity_events v WHERE v.opportunity_id=opportunities.id AND v.event_type='approved' ORDER BY v.id DESC LIMIT 1)),
+     contact_note=CASE WHEN contact_note='' THEN COALESCE((SELECT v.note FROM opportunity_events v WHERE v.opportunity_id=opportunities.id AND v.event_type='approved' ORDER BY v.id DESC LIMIT 1),'') ELSE contact_note END,
+     contacted_by_role=COALESCE(contacted_by_role,(SELECT v.actor_role FROM opportunity_events v WHERE v.opportunity_id=opportunities.id AND v.event_type='approved' ORDER BY v.id DESC LIMIT 1)),
+     contacted_by_employee_id=COALESCE(contacted_by_employee_id,(SELECT v.actor_employee_id FROM opportunity_events v WHERE v.opportunity_id=opportunities.id AND v.event_type='approved' ORDER BY v.id DESC LIMIT 1)),
+     assigned_role=NULL,assigned_employee_id=NULL,assigned_at=NULL,reminder_sent_at=NULL,paused_at=NULL,updated_at=CURRENT_TIMESTAMP
+ WHERE status<>'contacted'
+   AND EXISTS(SELECT 1 FROM opportunity_events v WHERE v.opportunity_id=opportunities.id AND v.event_type='approved')`).run();
+}
 async function rowsFor(db,session,archive=false){
  const employee=session?.role==="employee",status=archive?"contacted":"assigned";
  let sql="SELECT o.*,CASE WHEN o.assigned_role='target' THEN 'طارق' ELSE e.name END AS assigned_name,CASE WHEN o.contacted_by_role='target' THEN 'طارق' ELSE ce.name END AS contacted_by_name FROM opportunities o LEFT JOIN employees e ON e.id=o.assigned_employee_id LEFT JOIN employees ce ON ce.id=o.contacted_by_employee_id WHERE o.status=?";
@@ -213,6 +225,7 @@ export async function handleOpportunityApi(request,env,session,path,notify){
  await ensureOpportunityTables(db);
  if(employee&&!await employeeCanUseOpportunities(db,session.employeeId))return json({error:"تبويب الفرص غير متاح لهذا الحساب"},403);
  if(request.method==="GET"&&path==="/api/opportunities"){
+  await repairApprovedOpportunityStates(db);
   await processOpportunityTimeouts(db,notify);
   if(admin){
    const rows=await withSources(db,(await db.prepare("SELECT o.*,CASE WHEN o.assigned_role='target' THEN 'طارق' ELSE e.name END AS assigned_name FROM opportunities o LEFT JOIN employees e ON e.id=o.assigned_employee_id WHERE o.status<>'invalid' ORDER BY CASE o.status WHEN 'pending' THEN 0 WHEN 'assigned' THEN 1 ELSE 2 END,o.created_at DESC,o.id DESC").all()).results||[]);
