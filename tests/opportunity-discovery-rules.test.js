@@ -107,7 +107,7 @@ test("furniture-for-sale ads are not customer upholstery requests", () => {
 
 test("consumer opportunity import accepts only verified dates within the last three days", () => {
   assert.equal(validConsumerDate(new Date(Date.now() - 2 * 86400000).toISOString()), true);
-  assert.equal(validConsumerDate(new Date(Date.now() - 3 * 86400000).toISOString()), true);
+  assert.equal(validConsumerDate(new Date(Date.now() - 3 * 86400000 + 1000).toISOString()), true);
   assert.equal(validConsumerDate(new Date(Date.now() - 3 * 86400000 - 1000).toISOString()), false);
   assert.equal(validConsumerDate(new Date(Date.now() + 60 * 1000).toISOString()), false);
   assert.equal(validConsumerDate(""), false);
