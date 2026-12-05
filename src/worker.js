@@ -1,5 +1,5 @@
 import { handleChatApi } from "./chat.js";
-import { handleOpportunityApi, processOpportunityTimeouts, processOpportunityReminders } from "./opportunities.js";
+import { handleOpportunityApi, processOpportunityTimeouts, processOpportunityReminders, purgeExpiredOpportunities } from "./opportunities.js";
 import { getDominoIceServers } from "./ice.js";
 import { generateVapidKeys } from "@mmmike/web-push/vapid";
 import { sendPushNotification, isPushServiceEndpoint } from "@mmmike/web-push/send";
@@ -1871,6 +1871,7 @@ export default {
     await ensureActiveDay(env.DB,env);
     await processOpportunityTimeouts(env.DB,(role,employeeId,title,message,tag,targetUrl)=>notifyOpportunityRecipient(env.DB,env,role,employeeId,title,message,tag,targetUrl));
     await processOpportunityReminders(env.DB,(role,employeeId,title,message,tag,targetUrl)=>notifyOpportunityRecipient(env.DB,env,role,employeeId,title,message,tag,targetUrl));
+    await purgeExpiredOpportunities(env.DB);
     await flushQueuedPushNotifications(env.DB,env);
   },
   async fetch(request, env) {
