@@ -193,6 +193,22 @@ async function rowsFor(db,session,archive=false){
  sql+=" ORDER BY "+(archive?"o.contacted_at DESC":"o.assigned_at ASC");
  return withSources(db,(await db.prepare(sql).bind(...binds).all()).results||[]);
 }
+export async function purgeExpiredOpportunities(db){
+ await ensureOpportunityTables(db);
+ // Remove every opportunity after three days from creation, with all dependent history and source links.
+ const expired=(await db.prepare("SELECT id FROM opportunities WHERE created_at<=datetime('now','-3 days') ORDER BY id LIMIT 500").all()).results||[];
+ if(!expired.length)return 0;
+ for(let offset=0;offset<expired.length;offset+=80){
+  const ids=expired.slice(offset,offset+80).map(row=>Number(row.id));
+  const marks=ids.map(()=>"?").join(",");
+  await db.batch([
+   db.prepare("DELETE FROM opportunity_events WHERE opportunity_id IN ("+marks+")").bind(...ids),
+   db.prepare("DELETE FROM opportunity_sources WHERE opportunity_id IN ("+marks+")").bind(...ids),
+   db.prepare("DELETE FROM opportunities WHERE id IN ("+marks+")").bind(...ids)
+  ]);
+ }
+ return expired.length;
+}
 export async function processOpportunityReminders(db,notify){
  await syncOpportunityWorkClock(db);
  const due=(await db.prepare("SELECT id,assigned_role,assigned_employee_id FROM opportunities WHERE status='assigned' AND paused_at IS NULL AND reminder_sent_at IS NULL AND assigned_at<=datetime('now','-105 minutes') ORDER BY assigned_at,id LIMIT 100").all()).results||[];
@@ -335,8 +351,7 @@ async function saveOpportunity(db,item,session){
   const attachment=String(input.attachmentData||"");
   const attachmentName=clean(input.attachmentName||"screenshot.jpg",180);
   if(!Number.isSafeInteger(id)||!note)return json({error:"اكتب ملاحظات التواصل قبل اعتماد الفرصة"},400);
-  if(!attachment)return json({error:"اختار صورة إثبات التواصل أولًا؛ لا يمكن اعتماد الفرصة بدون رفع الصورة"},400);
-  if(!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(attachment)||attachment.length>1200000)return json({error:"تعذر رفع الصورة: اختار صورة JPG أو PNG أو WEBP أصغر من 900 كيلوبايت بعد الضغط"},400);
+  if(attachment&&(!/^data:image\\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(attachment)||attachment.length>1200000))return json({error:"تعذر رفع الصورة: اختار صورة JPG أو PNG أو WEBP أصغر من 900 كيلوبايت بعد الضغط"},400);
   const owner=await db.prepare("SELECT id,category,assigned_role,assigned_employee_id,status FROM opportunities WHERE id=?").bind(id).first();
   if(!owner||owner.status!=="assigned"||owner.assigned_role!==session.role||(employee&&Number(owner.assigned_employee_id)!==Number(session.employeeId))||(target&&(owner.category!=="b2b"||owner.assigned_employee_id!==null)))return json({error:"الفرصة لم تعد ضمن فرصك الجديدة"},403);
   const result=await db.prepare("UPDATE opportunities SET status='contacted',contacted_at=CURRENT_TIMESTAMP,contact_note=?,contact_attachment_data=?,contact_attachment_name=?,contacted_by_role=?,contacted_by_employee_id=?,assigned_role=NULL,assigned_employee_id=NULL,assigned_at=NULL,reminder_sent_at=NULL,paused_at=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='assigned' AND assigned_role=? AND ((?='target' AND assigned_employee_id IS NULL) OR (?='employee' AND assigned_employee_id=?))").bind(note,attachment,attachment?attachmentName:"",session.role,employee?session.employeeId:null,id,session.role,session.role,session.role,employee?session.employeeId:0).run();
