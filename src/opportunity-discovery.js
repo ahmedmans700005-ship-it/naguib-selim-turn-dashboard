@@ -166,7 +166,7 @@ export async function runOpportunityDiscovery(env, notify) {
       headers: { authorization: "Bearer " + (env.OPPORTUNITY_INGEST_TOKEN || ""), "content-type": "application/json", origin: "https://internal.local" },
       body: JSON.stringify({ items, distribute: true })
     });
-    const response = await (await import("./opportunities.js")).handleOpportunityApi(request, env, null, "/api/opportunities/internal-import", notify);
+    const response = await handleOpportunityApi(request, env, null, "/api/opportunities/internal-import", notify);
     const result = await response.json();
     if (!response.ok || !result.ok) throw new Error("Import failed: " + JSON.stringify(result));
     await db.prepare("UPDATE opportunity_discovery_state SET last_status='completed',last_message=?,last_finished_at=CURRENT_TIMESTAMP WHERE id=1").bind(JSON.stringify({ scanned: found.length, qualified: items.length, ...result, failures: failures.length })).run();
