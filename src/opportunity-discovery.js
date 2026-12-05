@@ -1,4 +1,5 @@
 import { classifySearchResult, scoreOpportunity } from "./opportunity-discovery-rules.js";
+import { handleOpportunityApi } from "./opportunities.js";
 
 const SEARCHES = [
   "site:facebook.com/posts OR site:facebook.com/groups ستائر مطلوب محتاج المنصورة الدقهلية",
