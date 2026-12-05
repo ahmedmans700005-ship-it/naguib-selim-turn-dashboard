@@ -13,8 +13,8 @@ async function ensureOpportunityTables(db){
  await db.prepare("CREATE INDEX IF NOT EXISTS idx_opportunity_sources_lead ON opportunity_sources(opportunity_id,id)").run();
  await db.prepare("CREATE TABLE IF NOT EXISTS opportunity_dedupe_registry (dedupe_key TEXT PRIMARY KEY, first_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
  await db.prepare("INSERT OR IGNORE INTO opportunity_dedupe_registry(dedupe_key) SELECT source_key FROM opportunities").run();
- await db.prepare("INSERT OR IGNORE INTO opportunity_dedupe_registry(dedupe_key) SELECT 'url|'||canonical_url FROM opportunity_sources").run();
  await db.prepare("INSERT OR IGNORE INTO opportunity_sources(opportunity_id,platform,source_url,canonical_url) SELECT id,platform,source_url,source_url FROM opportunities").run();
+ await db.prepare("INSERT OR IGNORE INTO opportunity_dedupe_registry(dedupe_key) SELECT 'url|'||canonical_url FROM opportunity_sources").run();
  await db.prepare("CREATE TABLE IF NOT EXISTS opportunity_settings (category TEXT PRIMARY KEY, cursor_index INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
  await db.prepare("INSERT OR IGNORE INTO opportunity_settings(category,cursor_index) VALUES('b2c',0),('b2b',0)").run();
  for(const column of ["reminder_sent_at","paused_at","contact_attachment_data","contact_attachment_name"]){try{await db.prepare("ALTER TABLE opportunities ADD COLUMN "+column+" TEXT").run();}catch(error){if(!String(error?.message||error).toLowerCase().includes("duplicate column"))throw error;}}
