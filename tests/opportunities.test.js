@@ -10,7 +10,7 @@ const staff=[
  {id:5,name:"محمد",sort_order:4,active:1,frozen:0,loggedToday:true}
 ];
 class FakeD1{
- constructor(){this.employees=staff.map(x=>({...x}));this.opportunities=[];this.events=[];this.currentTurnEmployeeId=4;this.targetLastSeen=Date.now();}
+ constructor(){this.employees=staff.map(x=>({...x}));this.opportunities=[];this.events=[];this.currentTurnEmployeeId=4;this.targetLastSeen=Date.now();this.dedupeKeys=new Set();}
  prepare(sql){const db=this;let args=[];return{
   bind(...values){args=values;return this;},
   async run(){
@@ -19,6 +19,7 @@ class FakeD1{
    if(sql.startsWith("UPDATE opportunities SET status='contacted'")){const [contact_note,contact_attachment_data,contact_attachment_name,contacted_by_role,contacted_by_employee_id,id]=args;const row=db.opportunities.find(x=>x.id===id&&x.status==="assigned");if(row)Object.assign(row,{status:"contacted",contact_note,contact_attachment_data,contact_attachment_name,contacted_by_role,contacted_by_employee_id,assigned_role:null,assigned_employee_id:null,assigned_at:null,reminder_sent_at:null,paused_at:null});return{meta:{changes:row?1:0}};}
    if(sql.startsWith("UPDATE opportunities SET reminder_sent_at=")){const [id]=args;const row=db.opportunities.find(x=>x.id===id&&x.status==="assigned"&&!x.reminder_sent_at);if(row)row.reminder_sent_at="2026-12-01 11:45:00";return{meta:{changes:row?1:0}};}
    if(sql.startsWith("UPDATE opportunities SET details=")){const [details,evidence,id]=args;const row=db.opportunities.find(x=>x.id===id);if(row)Object.assign(row,{details,evidence});return{meta:{changes:row?1:0}};}
+   if(sql.startsWith("INSERT OR IGNORE INTO opportunity_dedupe_registry")){for(const key of args)db.dedupeKeys.add(key);return{meta:{changes:1}};}
    if(sql.startsWith("INSERT INTO opportunity_events")){db.events.push({sql,args});return{meta:{changes:1}};}
    return{meta:{changes:0}};
   },
@@ -45,6 +46,7 @@ class FakeD1{
    if(sql.startsWith("SELECT source_key FROM opportunities"))return db.opportunities.find(x=>x.id===args[0])||null;
    if(sql.startsWith("SELECT id,details,evidence"))return db.opportunities.find(x=>x.source_key===args[0])||null;
    if(sql.startsWith("SELECT opportunity_id AS id"))return null;
+   if(sql.startsWith("SELECT dedupe_key FROM opportunity_dedupe_registry")){const key=args.find(value=>db.dedupeKeys.has(value));return key?{dedupe_key:key}:null;}
    if(sql.startsWith("SELECT id FROM opportunities WHERE source_key"))return db.opportunities.find(x=>x.source_key===args[0])||null;
    return null;
   }
@@ -247,4 +249,22 @@ test("approving an expired assignment wins over timeout reassignment and archive
  assert.equal(db.opportunities[0].contacted_by_employee_id,1);
  assert.equal(db.opportunities[0].assigned_role,null);
  assert.equal(db.opportunities[0].assigned_employee_id,null);
+});
+
+test("a permanently retired source URL is never imported again",async()=>{
+ const db=new FakeD1();
+ db.dedupeKeys.add("url|https://facebook.com/groups/1/posts/777");
+ const request=new Request("https://example.test/api/opportunities/create",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({platform:"Facebook",sourceUrl:"https://www.facebook.com/groups/1/posts/777?fbclid=old",title:"ورشة ستائر",details:"نشاط ستائر",category:"b2b",location:"المنصورة",evidence:"صفحة عامة موثقة"})});
+ const response=await handleOpportunityApi(request,{DB:db},{role:"admin"},"/api/opportunities/create");
+ const data=await response.json();
+ assert.equal(response.status,200);assert.equal(data.duplicate,true);assert.equal(data.retired,true);assert.equal(db.opportunities.length,0);
+});
+
+test("a permanently retired business identity is not re-imported from another platform URL",async()=>{
+ const db=new FakeD1();
+ db.dedupeKeys.add("identity|b2b|المنصورة|ورشةالنور");
+ const request=new Request("https://example.test/api/opportunities/create",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({platform:"Instagram",sourceUrl:"https://www.instagram.com/p/newpost/",identity:"ورشة النور",title:"مصنع ستائر وتنجيد",details:"نشاط ورشة ستائر",category:"b2b",location:"المنصورة",evidence:"صفحة عامة موثقة"})});
+ const response=await handleOpportunityApi(request,{DB:db},{role:"admin"},"/api/opportunities/create");
+ const data=await response.json();
+ assert.equal(response.status,200);assert.equal(data.duplicate,true);assert.equal(data.retired,true);assert.equal(db.opportunities.length,0);
 });

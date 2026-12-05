@@ -11,7 +11,10 @@ async function ensureOpportunityTables(db){
  await db.prepare("CREATE INDEX IF NOT EXISTS idx_opportunity_events_id ON opportunity_events(opportunity_id,id)").run();
  await db.prepare("CREATE TABLE IF NOT EXISTS opportunity_sources (id INTEGER PRIMARY KEY AUTOINCREMENT, opportunity_id INTEGER NOT NULL, platform TEXT NOT NULL, source_url TEXT NOT NULL, canonical_url TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
  await db.prepare("CREATE INDEX IF NOT EXISTS idx_opportunity_sources_lead ON opportunity_sources(opportunity_id,id)").run();
+ await db.prepare("CREATE TABLE IF NOT EXISTS opportunity_dedupe_registry (dedupe_key TEXT PRIMARY KEY, first_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+ await db.prepare("INSERT OR IGNORE INTO opportunity_dedupe_registry(dedupe_key) SELECT source_key FROM opportunities").run();
  await db.prepare("INSERT OR IGNORE INTO opportunity_sources(opportunity_id,platform,source_url,canonical_url) SELECT id,platform,source_url,source_url FROM opportunities").run();
+ await db.prepare("INSERT OR IGNORE INTO opportunity_dedupe_registry(dedupe_key) SELECT 'url|'||canonical_url FROM opportunity_sources").run();
  await db.prepare("CREATE TABLE IF NOT EXISTS opportunity_settings (category TEXT PRIMARY KEY, cursor_index INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
  await db.prepare("INSERT OR IGNORE INTO opportunity_settings(category,cursor_index) VALUES('b2c',0),('b2b',0)").run();
  for(const column of ["reminder_sent_at","paused_at","contact_attachment_data","contact_attachment_name"]){try{await db.prepare("ALTER TABLE opportunities ADD COLUMN "+column+" TEXT").run();}catch(error){if(!String(error?.message||error).toLowerCase().includes("duplicate column"))throw error;}}
@@ -266,7 +269,12 @@ export async function handleOpportunityApi(request,env,session,path,notify){
  }
 async function findExistingOpportunity(db,sourceKey,canonical){
  const byUrl=await db.prepare("SELECT opportunity_id AS id FROM opportunity_sources WHERE canonical_url=?").bind(canonical).first();if(byUrl)return byUrl;
- return db.prepare("SELECT id FROM opportunities WHERE source_key=?").bind(sourceKey).first();
+ const byKey=await db.prepare("SELECT id FROM opportunities WHERE source_key=?").bind(sourceKey).first();if(byKey)return byKey;
+ const retired=await db.prepare("SELECT dedupe_key FROM opportunity_dedupe_registry WHERE dedupe_key IN (?,?) LIMIT 1").bind(sourceKey,"url|"+canonical).first();
+ return retired?{retired:true}:null;
+}
+async function registerOpportunityDedupeKeys(db,sourceKey,canonical){
+ await db.prepare("INSERT OR IGNORE INTO opportunity_dedupe_registry(dedupe_key) VALUES(?),(?)").bind(sourceKey,"url|"+canonical).run();
 }
 async function saveOpportunity(db,item,session){
  const platform=clean(item.platform,50)||"Facebook",sourceUrl=clean(item.sourceUrl,1500),title=clean(item.title,300),category=item.category==="b2b"?"b2b":item.category==="b2c"?"b2c":"";
@@ -276,13 +284,16 @@ async function saveOpportunity(db,item,session){
  let canonical;try{canonical=canonicalOpportunityUrl(sourceUrl);}catch{return {invalid:true};}
  const sourceKey=opportunitySourceKey(item,category,canonical),existing=await findExistingOpportunity(db,sourceKey,canonical);
  if(existing){
+  if(existing.retired){await registerOpportunityDedupeKeys(db,sourceKey,canonical);return {duplicate:true,retired:true};}
   const row=await db.prepare("SELECT source_key FROM opportunities WHERE id=?").bind(existing.id).first();if(row)await mergeDuplicateOpportunity(db,row.source_key,item,session);
   await db.prepare("INSERT OR IGNORE INTO opportunity_sources(opportunity_id,platform,source_url,canonical_url) VALUES(?,?,?,?)").bind(existing.id,platform,sourceUrl,canonical).run();
+  await registerOpportunityDedupeKeys(db,sourceKey,canonical);
   return {duplicate:true,id:Number(existing.id)};
  }
  const result=await db.prepare("INSERT OR IGNORE INTO opportunities(platform,source_url,source_key,title,details,category,location,published_at,evidence,confidence) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(platform,sourceUrl,sourceKey,title,clean(item.details,3000),category,clean(item.location,200),clean(item.publishedAt,80),clean(item.evidence,1500),clean(item.confidence,30)||"review").run();
  const row=await db.prepare("SELECT id FROM opportunities WHERE source_key=?").bind(sourceKey).first();if(!row)return {invalid:true};
  await db.prepare("INSERT OR IGNORE INTO opportunity_sources(opportunity_id,platform,source_url,canonical_url) VALUES(?,?,?,?)").bind(row.id,platform,sourceUrl,canonical).run();
+ await registerOpportunityDedupeKeys(db,sourceKey,canonical);
  if(Number(result.meta?.changes||0)===1)await event(db,row.id,session,"created","أضيفت إلى قائمة الأدمن دون توزيع");else await mergeDuplicateOpportunity(db,sourceKey,item,session);
  return {duplicate:Number(result.meta?.changes||0)!==1,id:Number(row.id)};
 }
