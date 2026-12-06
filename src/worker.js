@@ -1,4 +1,5 @@
 import { handleChatApi } from "./chat.js";
+import { runOpportunityDiscovery } from "./opportunity-discovery.js";
 import { handleOpportunityApi, processOpportunityTimeouts, processOpportunityReminders, purgeExpiredOpportunities } from "./opportunities.js";
 import { getDominoIceServers } from "./ice.js";
 import { generateVapidKeys } from "@mmmike/web-push/vapid";
@@ -1869,9 +1870,14 @@ export default {
     // Run every minute; ensureActiveDay compares the Cairo date and rolls over once.
     await ensureSeed(env.DB);
     await ensureActiveDay(env.DB,env);
-    await processOpportunityTimeouts(env.DB,(role,employeeId,title,message,tag,targetUrl)=>notifyOpportunityRecipient(env.DB,env,role,employeeId,title,message,tag,targetUrl));
-    await processOpportunityReminders(env.DB,(role,employeeId,title,message,tag,targetUrl)=>notifyOpportunityRecipient(env.DB,env,role,employeeId,title,message,tag,targetUrl));
+    const notify=(role,employeeId,title,message,tag,targetUrl)=>notifyOpportunityRecipient(env.DB,env,role,employeeId,title,message,tag,targetUrl);
+    await processOpportunityTimeouts(env.DB,notify);
+    await processOpportunityReminders(env.DB,notify);
     await purgeExpiredOpportunities(env.DB);
+    // Discovery is throttled in D1 to one run every three hours; the existing
+    // every-minute cron remains responsible for turn and opportunity maintenance.
+    try { await runOpportunityDiscovery(env,notify); }
+    catch(error) { console.error("Scheduled opportunity discovery failed:",error?.message||error); }
     await flushQueuedPushNotifications(env.DB,env);
   },
   async fetch(request, env) {
