@@ -98,7 +98,7 @@ export function scoreOpportunity({title="",details="",sourceUrl="",publishedAt="
   const dateVerified = !requiresRecentPostDate || (Number.isFinite(age) && age<=Date.now() && age>=Date.now()-7*86400000);
   if (requiresRecentPostDate && dateVerified) { const days=(Date.now()-age)/86400000; score+=days<=2?10:days<=4?7:5; reasons.push("تاريخ المنشور موثق داخل آخر 7 أيام"); }
   else if (requiresRecentPostDate) reasons.push("تاريخ المنشور غير متحقق أو أقدم من 7 أيام؛ لا يسمح بالتوزيع");
-  if (category==="b2b" && specificEgyptLocation.test(location)) { score+=15; reasons.push("نشاط تجاري متخصص بموقع مصري محدد"); }
+  if (category==="b2b" && specificEgyptLocation.test(location) && sellerIntent.test(text)) { score+=25; reasons.push("نشاط تجاري معلن في موقع مصري محدد"); }
   else reasons.push("مصدر نشاط تجاري عام؛ لا ينطبق عليه شرط حداثة المنشور");
   if (directPost) {score+=5; reasons.push("رابط منشور اجتماعي مباشر");}
   if (directMarketplacePost) {score+=5; reasons.push("طلب منشور مباشر على سوق تجاري عام");}
