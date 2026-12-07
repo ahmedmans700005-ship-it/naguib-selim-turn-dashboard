@@ -1,4 +1,5 @@
 import { writeFile } from "node:fs/promises";
+import { searchCrustApiMaps } from "./crustapi-discovery.mjs";
 import { classifySearchResult, classifyOsmBusiness, scoreOpportunity } from "../src/opportunity-discovery-rules.js";
 
 const SEARCHES = [
@@ -603,16 +604,17 @@ async function searchOpenStreetMap() {
   results.reverseGeocodingChecks = reverseGeocodingChecks;
   return results;
 }
-const [web, maps, kompass] = await Promise.all([
+const [web, maps, kompass, crust] = await Promise.all([
   searchWeb(),
   searchOpenStreetMap().catch(error => {
     console.warn("OpenStreetMap failed:", error.message);
     return [];
   }),
-  searchKompassDirectories()
+  searchKompassDirectories(),
+  searchCrustApiMaps()
 ]);
 const unique = new Map();
-for (const item of [...web.results, ...maps, ...kompass.results]) {
+for (const item of [...web.results, ...maps, ...kompass.results, ...crust.results]) {
   const url = canonical(item.sourceUrl);
   if (!url) continue;
   const normalized = { ...item, sourceUrl: url };
@@ -690,6 +692,11 @@ const report = {
     socialAndWebResults: web.results.filter(item => item.platform !== "Google Maps (indexed)").length,
     openStreetMapBusinesses: maps.length,
     kompassCompanies: kompass.results.length,
+    crustApiMapsEnabled: crust.enabled,
+    crustApiBusinessResults: crust.results.length,
+    crustApiLocation: crust.location,
+    crustApiCredits: crust.credits ?? null,
+    crustApiCreditsRemaining: crust.creditsRemaining ?? null,
     reverseGeocodingChecks: maps.reverseGeocodingChecks || 0,
     b2bCandidatesNeedingAdminReview: items.filter(item => item.category === "b2b").length,
     consumerRequestCandidatesNeedingDirectPostAndDateVerification: items.filter(item => item.category === "b2c_candidate").length,
@@ -704,16 +711,16 @@ const report = {
     souqtebBuyerRequestCandidates: items.filter(item => item.platform === "souqteb.com" && item.category === "b2b").length,
     excludedUnrelatedResults: items.filter(item => item.tier === "excluded").length,
     commentsExtracted: 0,
-    failedSearches: web.failures.length + kompass.failures.length
+    failedSearches: web.failures.length + kompass.failures.length + crust.failures.length
   },
-  failedSearches: [...web.failures, ...kompass.failures],
+  failedSearches: [...web.failures, ...kompass.failures, ...crust.failures],
   limitations: [
     "Only publicly indexed search results and public OpenStreetMap records are collected.",
     "Comment threads are not crawled; comments available only inside platform pages are not extracted.",
     "Social-post results without a verified publication timestamp are not confirmed to be within seven days.",
     "Scores prioritize review and are not a verified probability of sale.",
     "Facebook/Instagram/X/LinkedIn private groups, non-indexed posts, comments, and logged-in content are not guaranteed to be accessible.",
-    "Google Maps results are limited to listings indexed by the public search engine; this is not the paid Google Places API.",
+    "Google Maps coverage combines public search indexing, OpenStreetMap, and optional CrustAPI Maps (one request, maximum three results per scheduled run when CRUSTAPI_API_KEY is configured).",
     "Generic furniture/fabric/architect records are held for review and are not treated as curtain/upholstery leads.",
     "Consumer candidates are accepted only from direct public social posts with explicit buyer intent; publication date must still be verified within seven days.",
     "This discovery step writes a verified-candidate artifact; the following workflow step imports qualified leads and distributes new assignments."
