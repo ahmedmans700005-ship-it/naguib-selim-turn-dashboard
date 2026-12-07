@@ -4,7 +4,7 @@ const clothing = /(ملابس|فساتين|فستان|أزياء|ازياء|مل
 const outOfScope = /(مراتب|مرتبة|مراتب قطن|مراتب طبي|مرتبه|مراتب|مخدات|ملايات|لحاف|بطاطين|سجاد|موكيت|تنجيد سيارات|فرش سيارات|كراسي سيارات|car upholstery|mattress|mattresses|bedding|carpet|rug|automotive upholstery)/i;
 const furnitureSale = /(?:(?:انتريه|ركنه|ركنة|صالون|كنبة|كنب|sofa|couch).{0,30}(?:للبيع|معروض للبيع|مستعمل)|(?:للبيع|معروض للبيع|مستعمل).{0,30}(?:انتريه|ركنه|ركنة|صالون|كنبة|كنب|sofa|couch))/i;
 const buyerIntent = /(عايز(?:ة)?|عاوز(?:ة)?|محتاج(?:ة)?|محتاج حد|بدور على|بدور عن|مطلوب(?:ة)?(?: لي)?|مين يعرف|حد يعرف|مين يعمل|في حد بيعمل|حد بيعمل|مين شغال|اريد|أريد|ابحث عن|looking for|need(?:ing)?|anyone know|recommend(?:ation)?)/i;
-const sellerIntent = /(مصنع|مصانع|تاجر|تجار|جملة|معرض|محل|شركة|مورد|وكيل|متخصص|نقدم|نوفر|خدمات|تصنيع|مبيعات|اتصل بنا|تواصل معنا|توريد بالجملة|توريد للمشروعات|توريد للشركات|manufacturer|wholesale|supplier|showroom|curtain shop|upholstery shop|we offer|our services)/i;
+const sellerIntent = /(مصنع|مصانع|تاجر|تجار|جملة|معرض|محل|شركة|مورد|وكيل|متخصص|نقدم|نوفر|خدمات|تصنيع|مبيعات|اتصل بنا|تواصل معنا|توريد بالجملة|توريد للمشروعات|توريد للشركات|مكتب هندسي|مكتب ديكور|مكاتب هندسية|مكاتب ديكور|manufacturer|wholesale|supplier|showroom|curtain shop|curtain store|upholstery shop|upholstery store|engineering office|interior design office|we offer|our services)/i;
 
 function isDirectPublicPost(rawUrl) {
   try {
