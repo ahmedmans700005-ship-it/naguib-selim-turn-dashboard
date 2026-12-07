@@ -614,7 +614,10 @@ const [web, maps, kompass] = await Promise.all([
 const unique = new Map();
 for (const item of [...web.results, ...maps, ...kompass.results]) {
   const url = canonical(item.sourceUrl);
-  if (url && !unique.has(url)) unique.set(url, { ...item, sourceUrl: url });
+  if (!url) continue;
+  const normalized = { ...item, sourceUrl: url };
+  if (!unique.has(url)) unique.set(url, normalized);
+  else unique.set(url, mergeDuplicateCandidate(unique.get(url), normalized));
 }
 const VERIFIED_SEED_POSTS = [
   {
@@ -652,6 +655,24 @@ const VERIFIED_SEED_POSTS = [
   }
 ];
 
+// Merge duplicate URLs instead of keeping whichever search engine returned first.
+ // Bing snippets often contain a locality omitted by DuckDuckGo; retain that
+ // better location and any independently extracted publication timestamp.
+function hasSpecificEgyptLocation(value = "") {
+  return /(القاهرة|القاهره|الجيزة|الجيزه|الإسكندرية|الاسكندرية|الدقهلية|الدقهليه|المنصورة|المنصوره|طلخا|ميت غمر|أجا|اجا|دكرنس|شربين|بلقاس|دمياط|طنطا|الغربية|الغربيه|الشرقية|الشرقيه|الزقازيق|كفر الشيخ|المنوفية|المنوفيه|البحيرة|البحيره|بني سويف|الفيوم|المنيا|أسيوط|اسيوط|سوهاج|قنا|الأقصر|الاقصر|أسوان|اسوان|بورسعيد|الإسماعيلية|الاسماعيلية|السويس|القليوبية|شبين الكوم|العاشر من رمضان|مدينة نصر|القاهرة الجديدة|cairo|giza|alexandria|dakahlia|mansoura|talkha|damietta|tanta|gharbia|sharqia|zagazig)/i.test(String(value || ""));
+}
+function mergeDuplicateCandidate(existing, incoming) {
+  const location = hasSpecificEgyptLocation(incoming.location) && !hasSpecificEgyptLocation(existing.location)
+    ? incoming.location
+    : existing.location;
+  const details = [...new Set([existing.details, incoming.details].map(value => String(value || "").trim()).filter(Boolean))].join("; ").slice(0, 5000);
+  const evidence = [...new Set([existing.evidence, incoming.evidence].map(value => String(value || "").trim()).filter(Boolean))].join("; ").slice(0, 2500);
+  const publishedAt = existing.publishedAt || incoming.publishedAt || "";
+  const category = existing.category === "b2c_candidate" || incoming.category === "b2c_candidate"
+    ? "b2c_candidate"
+    : existing.category === "b2b" || incoming.category === "b2b" ? "b2b" : "review";
+  return { ...existing, title: existing.title || incoming.title, details, evidence, location, publishedAt, category };
+}
 const rawItems = [...unique.values(), ...VERIFIED_SEED_POSTS];
 const directPostDateChecks = await verifyDirectPostDates(rawItems);
 const items = rawItems.map(item => ({...item, ...scoreOpportunity(item), commentsAvailable: false}));
@@ -659,7 +680,7 @@ const eligibleItems = items.filter(item => item.eligibleForDistribution);
 const directPosts = items.filter(item => /facebook|instagram|x.com|twitter|linkedin/i.test(item.platform) && ["/posts/","/permalink/","/status/","/p/","/reel/","/feed/update/"].some(part => item.sourceUrl.includes(part)));
 const report = {
   generatedAt: new Date().toISOString(),
-  schedule: "every hour at minute 17 UTC (GitHub Actions schedule)",
+  schedule: "every 3 hours at minute 17 UTC (GitHub Actions schedule)",
   coverage: {
     publicSearchQueries: SEARCHES.length,
     searchResults: web.results.length,
@@ -674,7 +695,7 @@ const report = {
     consumerRequestCandidatesNeedingDirectPostAndDateVerification: items.filter(item => item.category === "b2c_candidate").length,
     manualReviewCandidates: items.filter(item => item.category === "review").length,
     uniqueCandidates: items.length,
-    dateVerifiedWithinThreeDays: items.filter(item => item.publishedAt && item.dateVerified && Date.now()-Date.parse(item.publishedAt)<=3*86400000).length,
+    dateVerifiedWithinSevenDays: items.filter(item => item.publishedAt && item.dateVerified && Date.now()-Date.parse(item.publishedAt)<=7*86400000).length,
     unknownOrUnverifiedDate: items.filter(item => !item.dateVerified).length,
     strongScoredCandidates: items.filter(item => item.tier === "strong").length,
     distributionEligibleCandidates: eligibleItems.length,
@@ -689,12 +710,12 @@ const report = {
   limitations: [
     "Only publicly indexed search results and public OpenStreetMap records are collected.",
     "Comment threads are not crawled; comments available only inside platform pages are not extracted.",
-    "Social-post results without a verified publication timestamp are not confirmed to be within three days.",
+    "Social-post results without a verified publication timestamp are not confirmed to be within seven days.",
     "Scores prioritize review and are not a verified probability of sale.",
     "Facebook/Instagram/X/LinkedIn private groups, non-indexed posts, comments, and logged-in content are not guaranteed to be accessible.",
     "Google Maps results are limited to listings indexed by the public search engine; this is not the paid Google Places API.",
     "Generic furniture/fabric/architect records are held for review and are not treated as curtain/upholstery leads.",
-    "Consumer candidates are accepted only from direct public social posts with explicit buyer intent; publication date must still be verified within three days.",
+    "Consumer candidates are accepted only from direct public social posts with explicit buyer intent; publication date must still be verified within seven days.",
     "This discovery step writes a verified-candidate artifact; the following workflow step imports qualified leads and distributes new assignments."
   ],
   items
