@@ -68,7 +68,7 @@ export function opportunitySourceKey(item,category,canonical){
  if(identity&&title)return "identity|"+category+"|"+identity+"|"+title;
  return "url|"+canonical;
 }
-export function validConsumerDate(value){const time=Date.parse(String(value||""));return Number.isFinite(time)&&time<=Date.now()&&time>=Date.now()-3*86400000;}
+export function validConsumerDate(value){const time=Date.parse(String(value||""));return Number.isFinite(time)&&time<=Date.now()&&time>=Date.now()-7*86400000;}
 export function isOpportunityInScope(item){
  const rawContent=[item.title,item.details,item.evidence].join(" ");
  if(/مراتب|مرتبة|مخدات|ملايات|لحاف|بطاطين|سجاد|موكيت|تنجيد سيارات|فرش سيارات|mattress|bedding|carpet|rug|automotive upholstery|انتريه للبيع|صالون للبيع|ركنة للبيع|ركنه للبيع|كنبة للبيع|كنب للبيع|sofa for sale/i.test(rawContent))return false;
