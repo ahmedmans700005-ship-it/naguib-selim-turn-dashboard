@@ -29,6 +29,8 @@ jobs:
         with:
           node-version: 22
       - name: Discover publicly indexed posts and geographic business listings
+        env:
+          CRUSTAPI_API_KEY: ${{ secrets.CRUSTAPI_API_KEY }}
         run: node scripts/opportunity-discovery.mjs
       - name: Save discovery results for admin review
         uses: actions/upload-artifact@v4
