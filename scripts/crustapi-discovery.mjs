@@ -68,11 +68,17 @@ export async function searchCrustApiMaps() {
       const categories = Array.isArray(place.types)
         ? place.types.join(", ")
         : first(place.category, place.type, place.primaryType, place.businessType);
+      const categorySignals = [
+        /curtain|drapery|window blind/i.test(categories) ? "محل ستائر" : "",
+        /upholster/i.test(categories) ? "محل تنجيد" : "",
+        /interior design|engineering office|architect/i.test(categories) ? "مكتب ديكور" : ""
+      ].filter(Boolean).join("; ");
       const phone = first(place.phone, place.phoneNumber, place.formattedPhoneNumber);
       const website = first(place.website, place.websiteUri);
       const rating = place.rating == null ? "" : "التقييم: " + place.rating;
       const details = [
         categories,
+        categorySignals,
         address,
         phone ? "هاتف منشور: " + phone : "",
         website ? "موقع: " + website : "",
