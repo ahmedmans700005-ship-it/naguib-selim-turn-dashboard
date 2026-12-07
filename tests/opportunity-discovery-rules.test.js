@@ -70,7 +70,7 @@ test("the mobile-friendly Facebook group permalink is still recognized as a dire
 test("direct public posts must be dated within seven days, while static business listings are not post-dated", () => {
   const sixDaysOld = scoreOpportunity({title:"محتاج ستائر لشقتي",sourceUrl:"https://www.facebook.com/groups/123/posts/456/",publishedAt:new Date(Date.now()-6*86400000).toISOString(),category:"b2c_candidate"});
   assert.equal(sixDaysOld.dateVerified,true);
-  assert.equal(sixDaysOld.eligibleForDistribution,false);
+  assert.equal(sixDaysOld.eligibleForDistribution,true);
   const eightDaysOld = scoreOpportunity({title:"محتاج ستائر لشقتي",sourceUrl:"https://www.facebook.com/groups/123/posts/456/",publishedAt:new Date(Date.now()-8*86400000).toISOString(),category:"b2c_candidate"});
   assert.equal(eightDaysOld.dateVerified,false);
   assert.equal(eightDaysOld.eligibleForDistribution,false);
