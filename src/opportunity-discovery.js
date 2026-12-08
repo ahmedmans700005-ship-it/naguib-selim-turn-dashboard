@@ -2,21 +2,25 @@ import { classifyOsmBusiness, classifySearchResult, scoreOpportunity } from "./o
 import { handleOpportunityApi } from "./opportunities.js";
 
 const SEARCHES = [
+  "site:facebook.com/groups أقمشة ستائر تنجيد بيع مصر",
+  "site:facebook.com/groups ستائر مفروشات المنصورة الدقهلية دمياط طنطا",
+  "site:facebook.com/groups تشطيبات ديكور مكاتب هندسية ستائر مصر",
+  "site:facebook.com/pages OR site:facebook.com بيع أقمشة ستائر تنجيد المنصورة الدقهلية مصر",
+  "site:facebook.com/pages OR site:facebook.com مكتب هندسي استشارات هندسية تشطيبات ديكور المنصورة القاهرة",
   "site:facebook.com/posts OR site:facebook.com/groups ستائر تفصيل بلاك اوت محتاج المنصورة الدقهلية",
   "site:facebook.com/posts OR site:facebook.com/groups حد يعرف محل ستائر شيفون تول المنصورة طلخا دمياط",
   "site:facebook.com/posts OR site:facebook.com/groups تنجيد انتريه ركنة صالون قماش كتان قطيفة مصر",
   "site:facebook.com/posts OR site:facebook.com/groups مطلوب منجد شاطر قماش شانيليا بوكلت القاهرة الجيزة",
   "site:facebook.com/posts OR site:facebook.com/groups قماش ستائر اوت دور كوشنز شقة جديدة مصر",
-  "site:instagram.com/p OR site:instagram.com/reel ستائر تفصيل بلاك اوت تنجيد انتريه مصر",
+  "site:instagram.com/p OR site:instagram.com ستائر تفصيل بلاك اوت أقمشة تنجيد مصر",
   "site:x.com/status OR site:twitter.com/status ستائر تنجيد انتريه قماش مصر",
-  "site:linkedin.com/company OR site:linkedin.com/posts curtain upholstery interior design fit out Egypt",
-  "site:facebook.com/pages محل ستائر قماش تنجيد المنصورة الدقهلية دمياط طنطا",
-  "مكاتب تصميم داخلي وتشطيب شقق المنصورة الدقهلية دمياط ستائر",
+  "site:linkedin.com/company OR site:linkedin.com/posts curtain upholstery interior design engineering office Egypt",
+  "مكاتب هندسية تصميم داخلي وتشطيب شقق المنصورة الدقهلية دمياط طنطا",
   "مكاتب هندسية تشطيبات فندقية ستائر بلاك اوت اقمشة تنجيد القاهرة الجيزة الإسكندرية",
   "تجار ومصانع وورش تنجيد أقمشة ستائر كتان قطيفة شانيليا مصر",
-  "site:yellowpages.com.eg ستائر تنجيد أقمشة مفروشات ديكور مصر",
+  "site:yellowpages.com.eg ستائر تنجيد أقمشة مكاتب هندسية ديكور مصر",
   "site:souqteb.com مطلوب ستائر بلاك اوت تنجيد فندقي طبي مصر",
-  "site:kompass.com curtains upholstery interior textile Egypt",
+  "site:kompass.com curtains upholstery interior textile engineering Egypt",
   "ستائر رول بلاك اوت شيفون قماش تنجيد أوت دور تشطيب عيادة فندق مكتب مصر"
 ];
 
@@ -53,7 +57,7 @@ const CRUST_LOCATIONS = [
 ];
 
 const MAX_DATE_CHECKS = 15;
-const QUERIES_PER_RUN = 3;
+const QUERIES_PER_RUN = 5;
 const MAX_OSM_PER_RUN = 12;
 
 const clean = value => String(value ?? "").trim();
