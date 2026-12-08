@@ -34,7 +34,7 @@ jobs:
           CRUSTAPI_API_KEY: ${{ secrets.CRUSTAPI_API_KEY }}
         run: node scripts/opportunity-discovery.mjs
       - name: Save discovery results for admin review
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: opportunity-discovery-${{ github.run_number }}
           path: opportunity-discovery.json
