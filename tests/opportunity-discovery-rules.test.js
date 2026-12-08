@@ -71,8 +71,10 @@ test("direct public posts must be dated within three days, while static business
   const fourDaysOld = scoreOpportunity({title:"محتاج ستائر لشقتي",sourceUrl:"https://www.facebook.com/groups/123/posts/456/",publishedAt:new Date(Date.now()-4*86400000).toISOString(),category:"b2c_candidate"});
   assert.equal(fourDaysOld.dateVerified,false);
   assert.equal(fourDaysOld.eligibleForDistribution,false);
-  const currentBusiness = scoreOpportunity({title:"محل ستائر في المنصورة",sourceUrl:"https://www.openstreetmap.org/node/123",location:"المنصورة",category:"b2b"});
+  const currentBusiness = scoreOpportunity({title:"محل ستائر في المنصورة",sourceUrl:"https://www.openstreetmap.org/node/123",location:"المنصورة، الدقهلية، مصر",category:"b2b"});
   assert.equal(currentBusiness.dateVerified,true);
+  assert.equal(currentBusiness.eligibleForDistribution,true);
+  assert.ok(currentBusiness.reasons.some(reason=>reason.includes("موقع مصري محدد")));
 });
 
 test("unknown or old publication dates are never eligible for distribution", () => {
