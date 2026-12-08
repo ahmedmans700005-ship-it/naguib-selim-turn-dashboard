@@ -73,7 +73,7 @@ export function isOpportunityInScope(item){
  const rawContent=[item.title,item.details,item.evidence].join(" ");
  if(/مراتب|مرتبة|مخدات|ملايات|لحاف|بطاطين|سجاد|موكيت|تنجيد سيارات|فرش سيارات|mattress|bedding|carpet|rug|automotive upholstery|انتريه للبيع|صالون للبيع|ركنة للبيع|ركنه للبيع|كنبة للبيع|كنب للبيع|sofa for sale/i.test(rawContent))return false;
  const content=norm(rawContent);
- const specialist=/(ستائر|ستاير|ستاره|ستارة|تنجيد|انتريه|انتريهات|مفروشات|كرانيش|بلاند|مكتبهنـدسي|مكتبمهندس|مقاولات|مقاول|تشطيب|تشطيبات|مكتبديكور|ديكورداخلي|تصميمداخلي|مهندس|curtain|drapery|upholstery|upholsterer|interiordesign|interiordecorator|engineeringoffice|construction_company|constructioncompany|contractor|architect|fit.?out|finishing)/.test(content);
+ const specialist=/(ستائر|ستاير|ستاره|ستارة|تنجيد|انتريه|انتريهات|مفروشات|كرانيش|بلاند|بلاك ?اوت|شيفون|تول|شانيليا|بوكلت|اوت دور|جلد سويدي|جلد مقلوب|كوشن|كوشنز|براقع|مكتبهنـدسي|مكتبمهندس|مقاولات|مقاول|تشطيب|تشطيبات|مكتبديكور|ديكورداخلي|تصميمداخلي|مهندس|curtain|drapery|upholstery|upholsterer|chenille|boucle|suede|cushions|outdoorfabric|interiordesign|interiordecorator|engineeringoffice|construction_company|constructioncompany|contractor|architect|fit.?out|finishing)/.test(content);
  const clothing=/(ملابس|فساتين|فستان|ازياء|ملابسجاهزة|clothing|apparel|dress\s*fabric|womenswear|menswear)/.test(content);
  if(!specialist||clothing)return false;
  const place=norm(item.location||"");
@@ -237,7 +237,7 @@ export async function handleOpportunityApi(request,env,session,path,notify){
   const internalAdmin={role:"admin"};
   const egypt=/(القاهرة|الجيزة|الإسكندرية|الاسكندرية|الدقهلية|الدقهليه|المنصورة|المنصوره|السادات|مدينة السادات|القاهره|الاسكندريه|الجيزه|الشرقيه|الغربيه|المنوفيه|البحيره|ميت غمر|أجا|اجا|دكرنس|شربين|بلقاس|طلخا|دمياط|طنطا|الغربية|الشرقية|الزقازيق|كفر الشيخ|المنوفية|البحيرة|بني سويف|الفيوم|المنيا|أسيوط|سوهاج|قنا|الأقصر|اسوان|أسوان|بورسعيد|الإسماعيلية|السويس|القليوبية|شبين الكوم|العاشر من رمضان|مدينة نصر|القاهرة الجديدة|cairo|giza|alexandria|dakahlia|mansoura|talkha|damietta|tanta|gharbia|sharqia|zagazig|egypt)/i;
   const excluded=/(سيناء|شرم الشيخ|دهب|نويبع|طابا|العريش|رفح|الشيخ زويد|سانت كاترين|حلايب|شلاتين|ابو رماد|الفرافرة|الداخلة|الخارجة|باريس|بلاط|سيوة|السلوم|north sinai|south sinai)/i;
-  const socialPost=url=>{try{const u=new URL(url),h=u.hostname.toLowerCase().replace(/^www[.]/i,""),p=u.pathname.toLowerCase();return ((h==="facebook.com"||h.endsWith(".facebook.com"))&&(p.includes("/posts/")||p.endsWith("/permalink.php")||p.endsWith("/photo.php")||p.includes("/videos/")||p.includes("/reel/")))||((h==="instagram.com"||h.endsWith(".instagram.com"))&&(p.startsWith("/p/")||p.startsWith("/reel/")||p.startsWith("/tv/")))||((h==="x.com"||h==="twitter.com")&&p.includes("/status/"))||((h==="linkedin.com"||h.endsWith(".linkedin.com"))&&(p.includes("/posts/")||p.includes("/feed/update/")));}catch{return false;}};
+  const socialPost=url=>{try{const u=new URL(url),h=u.hostname.toLowerCase().replace(/^www[.]/i,""),p=u.pathname.toLowerCase();return ((h==="facebook.com"||h.endsWith(".facebook.com"))&&(p.includes("/posts/")||p.includes("/permalink/")||p.endsWith("/permalink.php")||p.endsWith("/photo.php")||p.includes("/videos/")||p.includes("/reel/")))||((h==="instagram.com"||h.endsWith(".instagram.com"))&&(p.startsWith("/p/")||p.startsWith("/reel/")||p.startsWith("/tv/")))||((h==="x.com"||h.endsWith(".x.com")||h==="twitter.com")&&p.includes("/status/"))||((h==="linkedin.com"||h.endsWith(".linkedin.com"))&&(p.includes("/posts/")||p.includes("/feed/update/")));}catch{return false;}};
   let created=0,duplicates=0,invalid=0;const createdIds=[];
   for(const item of items){
    const source=String(item?.sourceUrl||""),category=item?.category;
@@ -261,7 +261,9 @@ export async function handleOpportunityApi(request,env,session,path,notify){
    const events=(await db.prepare("SELECT v.*,CASE WHEN v.from_role='target' THEN 'طارق' ELSE f.name END AS from_name,CASE WHEN v.to_role='target' THEN 'طارق' ELSE t.name END AS to_name FROM opportunity_events v LEFT JOIN employees f ON f.id=v.from_employee_id LEFT JOIN employees t ON t.id=v.to_employee_id ORDER BY v.id DESC LIMIT 500").all()).results||[];
    for(const row of rows){if(row.contacted_by_role==='target')row.contacted_by_name='طارق';else if(row.contacted_by_employee_id){const owner=await db.prepare("SELECT name FROM employees WHERE id=?").bind(row.contacted_by_employee_id).first();row.contacted_by_name=owner?.name||'';}}
    const approvedRows=rows.filter(x=>x.status==="contacted");
-   return json({rows,approvedRows,events,counts:{pending:rows.filter(x=>x.status==="pending").length,assigned:rows.filter(x=>x.status==="assigned").length,contacted:approvedRows.length}});
+   let discoveryState=null;
+   try{discoveryState=await db.prepare("SELECT last_started_at,last_status,last_message,last_finished_at FROM opportunity_discovery_state WHERE id=1").first();}catch{}
+   return json({rows,approvedRows,events,discoveryState,counts:{pending:rows.filter(x=>x.status==="pending").length,assigned:rows.filter(x=>x.status==="assigned").length,contacted:approvedRows.length}});
   }
   if(!employee&&!target)return json({error:"غير مصرح"},403);
   const active=await rowsFor(db,session,false),archive=await rowsFor(db,session,true);

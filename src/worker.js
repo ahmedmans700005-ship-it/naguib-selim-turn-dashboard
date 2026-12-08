@@ -1079,6 +1079,12 @@ async function handleApi(request, env) {
     const reports=await Promise.all(recipients.map(async person=>({name:person.name,role:person.role,...await pushToRecipient(env.DB,env,person.role,person.employeeId,"اختبار إشعارات الفرص","ده اختبار للتأكد إن جهازك يستقبل تنبيهات الفرص الجديدة والتذكير وإعادة التوزيع.","opportunity-push-test-"+person.role+"-"+(person.employeeId??"tareq")+"-"+Date.now(),"/")})));
     return json({ok:true,recipients:reports,totals:reports.reduce((a,r)=>({registered:a.registered+r.registered,accepted:a.accepted+r.accepted,failed:a.failed+r.failed,expired:a.expired+r.expired}),{registered:0,accepted:0,failed:0,expired:0}),message:"accepted تعني أن خدمة Push قبلت الإرسال، ولا تثبت وحدها ظهور الإشعار على الجهاز."});
   }
+  if (request.method === "POST" && path === "/api/opportunities/discover-now") {
+    if (!adminOnly()) return json({ error: "الأدمن فقط يشغّل البحث التلقائي الفوري" }, 403);
+    const notify=(role,employeeId,title,message,tag,targetUrl)=>notifyOpportunityRecipient(env.DB,env,role,employeeId,title,message,tag,targetUrl);
+    const result = await runOpportunityDiscovery(env, notify, { force: true });
+    return json({ ok: true, ...result });
+  }
   if (path.startsWith("/api/opportunities")) return await handleOpportunityApi(request,env,session,path,(role,employeeId,title,message,tag,targetUrl)=>notifyOpportunityRecipient(env.DB,env,role,employeeId,title,message,tag,targetUrl));
   if (path.startsWith("/api/domino/")) return await handleDominoApi(request,env,session,path);
   if (path.startsWith("/api/chat/")) return await handleChatApi(request,env,session,(role,employeeId,title,message,tag,targetUrl)=>pushToRecipient(env.DB,env,role,employeeId,title,message,tag,targetUrl));

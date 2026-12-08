@@ -1,15 +1,42 @@
-import { classifySearchResult, scoreOpportunity } from "./opportunity-discovery-rules.js";
+import { classifyOsmBusiness, classifySearchResult, scoreOpportunity } from "./opportunity-discovery-rules.js";
 import { handleOpportunityApi } from "./opportunities.js";
 
 const SEARCHES = [
-  "site:facebook.com/posts OR site:facebook.com/groups ستائر مطلوب محتاج المنصورة الدقهلية",
-  "site:facebook.com/posts OR site:facebook.com/groups تنجيد انتريه محتاج منجد مصر",
-  "site:instagram.com/p ستائر تفصيل محتاج مصر",
-  "site:linkedin.com/company OR site:linkedin.com/posts curtain upholstery interior design Egypt",
-  "site:facebook.com/pages محل ستائر قماش تنجيد المنصورة الدقهلية",
-  "مكاتب تصميم داخلي وتشطيب شقق المنصورة الدقهلية ستائر",
-  "تجار ومصانع أقمشة ستائر وتنجيد مصر",
-  "site:yellowpages.com.eg ستائر تنجيد أقمشة مصر"
+  "site:facebook.com/posts OR site:facebook.com/groups ستائر تفصيل بلاك اوت محتاج المنصورة الدقهلية",
+  "site:facebook.com/posts OR site:facebook.com/groups حد يعرف محل ستائر شيفون تول المنصورة طلخا دمياط",
+  "site:facebook.com/posts OR site:facebook.com/groups تنجيد انتريه ركنة صالون قماش كتان قطيفة مصر",
+  "site:facebook.com/posts OR site:facebook.com/groups مطلوب منجد شاطر قماش شانيليا بوكلت القاهرة الجيزة",
+  "site:facebook.com/posts OR site:facebook.com/groups قماش ستائر اوت دور كوشنز شقة جديدة مصر",
+  "site:instagram.com/p OR site:instagram.com/reel ستائر تفصيل بلاك اوت تنجيد انتريه مصر",
+  "site:x.com/status OR site:twitter.com/status ستائر تنجيد انتريه قماش مصر",
+  "site:linkedin.com/company OR site:linkedin.com/posts curtain upholstery interior design fit out Egypt",
+  "site:facebook.com/pages محل ستائر قماش تنجيد المنصورة الدقهلية دمياط طنطا",
+  "مكاتب تصميم داخلي وتشطيب شقق المنصورة الدقهلية دمياط ستائر",
+  "مكاتب هندسية تشطيبات فندقية ستائر بلاك اوت اقمشة تنجيد القاهرة الجيزة الإسكندرية",
+  "تجار ومصانع وورش تنجيد أقمشة ستائر كتان قطيفة شانيليا مصر",
+  "site:yellowpages.com.eg ستائر تنجيد أقمشة مفروشات ديكور مصر",
+  "site:souqteb.com مطلوب ستائر بلاك اوت تنجيد فندقي طبي مصر",
+  "site:kompass.com curtains upholstery interior textile Egypt",
+  "ستائر رول بلاك اوت شيفون قماش تنجيد أوت دور تشطيب عيادة فندق مكتب مصر"
+];
+
+const NEWS_QUERIES = [
+  "تشطيبات فنادق مكاتب ستائر ديكور مصر",
+  "سوق الأثاث والتنجيد والمفروشات دمياط المنصورة مصر",
+  "مشروعات سكنية تشطيب ديكور داخلي المنصورة القاهرة مصر"
+];
+
+// Each entry uses a bounded geographic box for one target governorate so Overpass
+// completes in a single Worker subrequest with zero Nominatim reverse-geocoding calls.
+const OSM_GOVERNORATES = [
+  { name: "المنصورة، الدقهلية، مصر", bbox: "30.85,31.20,31.35,31.75" },
+  { name: "دمياط، مصر", bbox: "31.25,31.55,31.55,32.00" },
+  { name: "طنطا، الغربية، مصر", bbox: "30.65,30.80,31.05,31.25" },
+  { name: "الزقازيق، الشرقية، مصر", bbox: "30.40,31.30,30.85,31.85" },
+  { name: "القاهرة، مصر", bbox: "29.90,31.15,30.20,31.55" },
+  { name: "الجيزة، مصر", bbox: "29.90,30.90,30.15,31.25" },
+  { name: "الإسكندرية، مصر", bbox: "31.10,29.80,31.35,30.15" },
+  { name: "شبين الكوم، المنوفية، مصر", bbox: "30.40,30.85,30.70,31.20" }
 ];
 
 const CRUST_LOCATIONS = [
@@ -25,8 +52,9 @@ const CRUST_LOCATIONS = [
   "Damanhur, Beheira, Egypt"
 ];
 
-const MAX_DATE_CHECKS = 12;
+const MAX_DATE_CHECKS = 15;
 const QUERIES_PER_RUN = 3;
+const MAX_OSM_PER_RUN = 12;
 
 const clean = value => String(value ?? "").trim();
 const first = (...values) => values.map(clean).find(Boolean) || "";
@@ -62,9 +90,10 @@ function locationOf(text) {
     [/دمياط|damietta/i, "دمياط، مصر"],
     [/طنطا|الغربية|tanta|gharbia/i, "الغربية، مصر"],
     [/الزقازيق|الشرقية|zagazig|sharqia/i, "الشرقية، مصر"],
-    [/القاهرة|القاهره|cairo/i, "القاهرة، مصر"],
-    [/الجيزة|giza/i, "الجيزة، مصر"],
-    [/الإسكندرية|الاسكندرية|alexandria/i, "الإسكندرية، مصر"],
+    [/شبين الكوم|المنوفية|menoufia/i, "المنوفية، مصر"],
+    [/القاهرة|القاهره|مدينة نصر|التجمع|مدينتي|حلوان|المعادي|cairo/i, "القاهرة، مصر"],
+    [/الجيزة|6 اكتوبر|الشيخ زايد|فيصل|giza/i, "الجيزة، مصر"],
+    [/الإسكندرية|الاسكندرية|لوران|سموحة|alexandria/i, "الإسكندرية، مصر"],
     [/مصر|egypt/i, "مصر"]
   ];
   return areas.find(([pattern]) => pattern.test(value))?.[1] || "";
@@ -85,15 +114,18 @@ export function mergeDuplicateCandidate(existing, incoming) {
 
 function extractResults(html, query, provider) {
   const results = [];
-  if (provider === "bing") {
+  if (provider === "bing" || provider === "gnews") {
     for (const match of String(html).matchAll(/<item>([\s\S]*?)<\/item>/gi)) {
       const item = match[1];
       const field = name => item.match(new RegExp("<" + name + ">([\\s\\S]*?)</" + name + ">", "i"))?.[1] || "";
       const sourceUrl = canonicalUrl(decode(field("link")));
       const title = strip(field("title"));
       const details = strip(field("description"));
+      const pubRaw = strip(field("pubDate"));
+      const pubTime = pubRaw ? Date.parse(pubRaw) : NaN;
+      const publishedAt = Number.isFinite(pubTime) && pubTime <= Date.now() ? new Date(pubTime).toISOString() : "";
       if (sourceUrl && title) {
-        results.push({ sourceUrl, title, details, platform: new URL(sourceUrl).hostname.replace(/^www\./, ""), query });
+        results.push({ sourceUrl, title, details, publishedAt, platform: new URL(sourceUrl).hostname.replace(/^www\./, ""), query });
       }
     }
     return results;
@@ -141,6 +173,54 @@ async function getText(url, timeout = 9000) {
   return response.text();
 }
 
+async function searchOsmGovernorate(slot) {
+  const area = OSM_GOVERNORATES[slot % OSM_GOVERNORATES.length];
+  const query = `[out:json][timeout:12];(nwr["shop"~"curtain|upholstery|fabric"](${area.bbox});nwr["craft"="upholsterer"](${area.bbox});nwr["office"~"interior_design|architect|construction_company"](${area.bbox}););out center ${MAX_OSM_PER_RUN * 2};`;
+  try {
+    const response = await fetch("https://overpass-api.de/api/interpreter", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: "data=" + encodeURIComponent(query),
+      signal: AbortSignal.timeout(12000)
+    });
+    if (!response.ok) return [];
+    const payload = await response.json();
+    const out = [];
+    for (const el of payload.elements || []) {
+      const tags = el.tags || {};
+      const title = first(tags["name:ar"], tags.name, tags.brand);
+      if (!title) continue;
+      const type = tags.shop || tags.craft || tags.office || "business";
+      const category = classifyOsmBusiness(type, title);
+      if (category !== "b2b") continue;
+      const phone = first(tags.phone, tags["contact:phone"]);
+      const website = first(tags.website, tags["contact:website"]);
+      const street = [tags["addr:city"], tags["addr:suburb"], tags["addr:street"]].filter(Boolean).join("، ");
+      const location = street ? `${street}، ${area.name}` : area.name;
+      const id = `${el.type}/${el.id}`;
+      out.push({
+        platform: "OpenStreetMap",
+        sourceUrl: "https://www.openstreetmap.org/" + id,
+        identity: "osm|" + id,
+        title,
+        details: [
+          `نشاط مسجل على الخريطة: ${type}`,
+          phone ? `هاتف: ${phone}` : "",
+          website ? `موقع: ${website}` : ""
+        ].filter(Boolean).join("؛ "),
+        category: "b2b",
+        location,
+        evidence: `خريطة OpenStreetMap (${id}) في ${area.name}`,
+        query: area.name
+      });
+      if (out.length >= MAX_OSM_PER_RUN) break;
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
 async function searchCrustApi(env, slot) {
   if (!env?.CRUSTAPI_API_KEY) return [];
   const location = CRUST_LOCATIONS[slot % CRUST_LOCATIONS.length];
@@ -182,21 +262,26 @@ async function searchCrustApi(env, slot) {
   }
 }
 
-export async function claimDiscoveryRun(db) {
+export async function claimDiscoveryRun(db, force = false) {
   await db.prepare("CREATE TABLE IF NOT EXISTS opportunity_discovery_state (id INTEGER PRIMARY KEY CHECK(id=1), last_started_at TEXT, last_status TEXT, last_message TEXT, last_finished_at TEXT)").run();
   await db.prepare("INSERT OR IGNORE INTO opportunity_discovery_state(id,last_started_at,last_status) VALUES(1,'2000-01-01 00:00:00','never')").run();
-  const claim = await db.prepare("UPDATE opportunity_discovery_state SET last_started_at=CURRENT_TIMESTAMP,last_status='running',last_message='' WHERE id=1 AND (last_started_at IS NULL OR last_started_at<=datetime('now','-3 hours'))").run();
+  const where = force
+    ? "WHERE id=1"
+    : "WHERE id=1 AND (last_started_at IS NULL OR last_started_at<=datetime('now','-3 hours'))";
+  const claim = await db.prepare("UPDATE opportunity_discovery_state SET last_started_at=CURRENT_TIMESTAMP,last_status='running',last_message='' " + where).run();
   return Number(claim.meta?.changes || 0) === 1;
 }
 
 /**
  * Runs scheduled opportunity discovery inside Cloudflare Workers once every 3 hours,
- * deduplicates candidates, verifies consumer post freshness, and imports/distributes leads.
+ * combining DuckDuckGo, Bing RSS, Google News RSS, OpenStreetMap Overpass, and optional CrustAPI,
+ * then deduplicates, scores, imports, and distributes leads to staff.
  */
-export async function runOpportunityDiscovery(env, notify) {
+export async function runOpportunityDiscovery(env, notify, options = {}) {
   const db = env.DB;
+  const force = Boolean(options?.force);
   if (!env.OPPORTUNITY_INGEST_TOKEN) return { skipped: true, reason: "OPPORTUNITY_INGEST_TOKEN not configured" };
-  if (!await claimDiscoveryRun(db)) return { skipped: true, reason: "three-hour interval has not elapsed" };
+  if (!await claimDiscoveryRun(db, force)) return { skipped: true, reason: "three-hour interval has not elapsed" };
 
   try {
     const state = await db.prepare("SELECT last_started_at FROM opportunity_discovery_state WHERE id=1").first();
@@ -215,19 +300,27 @@ export async function runOpportunityDiscovery(env, notify) {
         if (settled[i].status === "fulfilled") found.push(...extractResults(settled[i].value, query, endpoints[i][0]));
         else failures.push(endpoints[i][0] + ": " + (settled[i].reason?.message || "search failed"));
       }
-      await sleep(250);
+      await sleep(200);
     }
 
-    const crustResults = await searchCrustApi(env, slot);
+    const newsQuery = NEWS_QUERIES[slot % NEWS_QUERIES.length];
+    const [newsSettled, osmResults, crustResults] = await Promise.all([
+      getText("https://news.google.com/rss/search?q=" + encodeURIComponent(newsQuery) + "&hl=ar&gl=EG&ceid=EG:ar")
+        .then(xml => extractResults(xml, newsQuery, "gnews"))
+        .catch(() => []),
+      searchOsmGovernorate(slot),
+      searchCrustApi(env, slot)
+    ]);
+
     const merged = new Map();
-    for (const item of [...found, ...crustResults]) {
+    for (const item of [...found, ...newsSettled, ...osmResults, ...crustResults]) {
       const url = canonicalUrl(item.sourceUrl);
       if (!url) continue;
       const candidate = {
         ...item,
         sourceUrl: url,
         location: item.location || locationOf(item.title + " " + item.details + " " + item.query),
-        category: classifySearchResult(item)
+        category: item.category || classifySearchResult(item)
       };
       merged.set(url, merged.has(url) ? mergeDuplicateCandidate(merged.get(url), candidate) : candidate);
     }
@@ -239,7 +332,7 @@ export async function runOpportunityDiscovery(env, notify) {
       if (!item.location || /سيناء|شرم الشيخ|دهب|نويبع|طابا|العريش|رفح/i.test(item.location)) continue;
 
       let publishedAt = item.publishedAt || "";
-      let evidence = "صفحة نشاط تجاري/مكتب مرتبطة بمجال الستائر أو التنجيد؛ مرشح تجاري يحتاج مراجعة";
+      let evidence = item.evidence || "صفحة نشاط تجاري/مكتب مرتبطة بمجال الستائر أو التنجيد؛ مرشح تجاري يحتاج مراجعة";
       if (item.category === "b2c_candidate") {
         if (!publishedAt && dateChecks < MAX_DATE_CHECKS) {
           dateChecks++;
@@ -277,10 +370,11 @@ export async function runOpportunityDiscovery(env, notify) {
       if (items.length >= 40) break;
     }
 
+    const totalScanned = found.length + newsSettled.length + osmResults.length + crustResults.length;
     if (!items.length) {
       await db.prepare("UPDATE opportunity_discovery_state SET last_status='completed',last_message=?,last_finished_at=CURRENT_TIMESTAMP WHERE id=1")
-        .bind("No qualified candidates; scanned " + found.length + "; failures " + failures.length).run();
-      return { scanned: found.length, qualified: 0, imported: 0, assigned: 0, failures: failures.length };
+        .bind("No qualified candidates; scanned " + totalScanned + "; failures " + failures.length).run();
+      return { scanned: totalScanned, qualified: 0, created: 0, assigned: 0, failures: failures.length };
     }
 
     const request = new Request("https://internal.local/api/opportunities/internal-import", {
@@ -297,8 +391,8 @@ export async function runOpportunityDiscovery(env, notify) {
     if (!response.ok || !result.ok) throw new Error("Import failed: " + JSON.stringify(result));
 
     await db.prepare("UPDATE opportunity_discovery_state SET last_status='completed',last_message=?,last_finished_at=CURRENT_TIMESTAMP WHERE id=1")
-      .bind(JSON.stringify({ scanned: found.length, qualified: items.length, ...result, failures: failures.length })).run();
-    return { scanned: found.length, qualified: items.length, ...result, failures: failures.length };
+      .bind(JSON.stringify({ scanned: totalScanned, qualified: items.length, ...result, failures: failures.length })).run();
+    return { scanned: totalScanned, qualified: items.length, ...result, failures: failures.length };
   } catch (error) {
     await db.prepare("UPDATE opportunity_discovery_state SET last_status='failed',last_message=?,last_started_at=datetime('now','-2 hours 55 minutes'),last_finished_at=CURRENT_TIMESTAMP WHERE id=1")
       .bind(String(error?.message || error).slice(0, 1000)).run();

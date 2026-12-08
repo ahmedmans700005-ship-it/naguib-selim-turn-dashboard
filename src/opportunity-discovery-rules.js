@@ -1,5 +1,5 @@
 const norm = value => String(value || "").normalize("NFKC").toLowerCase().replace(/[أإآ]/g,"ا").replace(/[ىي]/g,"ي").replace(/[\u064B-\u065F\u0670ـ]/g,"").replace(/\s+/g," ").trim();
-const relevant = /(ستائر|ستاير|ستاره|ستارة|تنجيد|انتريه|انتريهات|ركنه|ركنة|صالون|منجد|مفروشات|كرانيش|بلاند|اكسسوارات ستاير|اكسسوارات ستائر|بلاك ?اوت|blackout|سيلفا|چيرمان|جيرمان|ورلد|كتان|قطيفه|قطيفة|اقمشة ستاير|اقمشه ستاير|اقمشة تنجيد|اقمشه تنجيد|قماش ستائر|قماش تنجيد|curtain|drapery|upholstery|upholsterer|upholstered|window blind|curtain accessories|blackout fabric|linen fabric|velvet fabric|مكاتب? هندسي|مكتب هندسي|مقاولات|مقاول تشطيب|تشطيب شقق|تشطيبات|تشطيب داخلي|مكتب ديكور|ديكور داخلي|تصميم داخلي|fit ?out|interior design|engineering office|construction company|apartment finishing|residential finishing)/i;
+const relevant = /(ستائر|ستاير|ستاره|ستارة|تنجيد|انتريه|انتريهات|ركنه|ركنة|صالون|منجد|مفروشات|كرانيش|بلاند|اكسسوارات ستاير|اكسسوارات ستائر|بلاك ?اوت|شيفون|تول|شانيليا|جاكار|بوكلت|اوت دور|جلد مقلوب|جلد سويدي|كوشن|كوشنز|مواسير ستائر|براقع|blackout|sheer curtain|chiffon|tulle|chenille|boucle|suede|cushions|outdoor fabric|سيلفا|چيرمان|جيرمان|ورلد|كتان|قطيفه|قطيفة|اقمشة ستاير|اقمشه ستاير|اقمشة تنجيد|اقمشه تنجيد|قماش ستائر|قماش تنجيد|curtain|drapery|upholstery|upholsterer|upholstered|window blind|curtain accessories|blackout fabric|linen fabric|velvet fabric|مكاتب? هندسي|مكتب هندسي|مقاولات|مقاول تشطيب|تشطيب شقق|تشطيبات|تشطيب داخلي|مكتب ديكور|ديكور داخلي|تصميم داخلي|fit ?out|interior design|engineering office|construction company|apartment finishing|residential finishing)/i;
 const clothing = /(ملابس|فساتين|فستان|أزياء|ازياء|ملابس جاهزة|menswear|womenswear|clothing|apparel|dress fabric)/i;
 const outOfScope = /(مراتب|مرتبة|مراتب قطن|مراتب طبي|مرتبه|مراتب|مخدات|ملايات|لحاف|بطاطين|سجاد|موكيت|تنجيد سيارات|فرش سيارات|كراسي سيارات|car upholstery|mattress|mattresses|bedding|carpet|rug|automotive upholstery)/i;
 const furnitureSale = /(?:(?:انتريه|ركنه|ركنة|صالون|كنبة|كنب|sofa|couch).{0,30}(?:للبيع|معروض للبيع|مستعمل)|(?:للبيع|معروض للبيع|مستعمل).{0,30}(?:انتريه|ركنه|ركنة|صالون|كنبة|كنب|sofa|couch))/i;
@@ -59,7 +59,7 @@ export function classifyOsmBusiness(type = "", name = "") {
   const tag = norm(type);
   const label = norm(name);
   if (clothing.test(label)) return "review";
-  if (tag === "curtain" || tag === "upholstery" || tag === "upholsterer") return "b2b";
+  if (tag === "curtain" || tag === "upholstery" || tag === "upholsterer" || (tag === "fabric" && relevant.test(label) && !clothing.test(label))) return "b2b";
   if (tag === "interior_design" && /(ديكور|تصميم|interior|design)/i.test(label) && relevant.test(label)) return "b2b";
   if (["architect","construction_company","builder","contractor"].includes(tag) &&
       /(مكتب|شركة|مهندس|مقاول|مقاولات|تشطيب|ديكور|architecture|architect|engineering|construction|contractor|fit.?out|interior)/i.test(label)) return "b2b";
@@ -73,7 +73,7 @@ export function isCurtainOrUpholsteryText(value = "") {
 
 const explicitNeed = /(طلب|محتاج|عايز|عاوز|مطلوب|بدور على|بدور عن|مين يعرف|حد يعرف|مين يرشح|حد يرشح|حد يفصل|شقتي|فيلا|looking for|need someone|recommend)/i;
 const priceIntent = /(سعر|اسعار|تكلفة|بكام|كام|عرض سعر|معاينة|توريد|تنفيذ|price|cost|quote)/i;
-const specificNeed = /(شقة|شقتي|فيلا|بيت|غرفة|صالة|انتريه|صالون|كنب|ستائر|ستاير|تنجيد|منجد|تركيب|مشروع|مكتب|فندق|سرير|رعاية|مستشفى|عيادة|apartment|villa|home|room|sofa|project|curtain|upholstery)/i;
+const specificNeed = /(شقة|شقتي|فيلا|بيت|غرفة|صالة|انتريه|صالون|كنب|ستائر|ستاير|تنجيد|منجد|تركيب|مشروع|مكتب|فندق|بلاك ?اوت|شيفون|تول|شانيليا|بوكلت|اوت دور|كوشن|سرير|رعاية|مستشفى|عيادة|apartment|villa|home|room|sofa|project|curtain|upholstery)/i;
 const egyptLocation = /(القاهرة|الجيزة|الاسكندرية|الإسكندرية|الدقهلية|المنصورة|طلخا|دمياط|طنطا|الغربية|الشرقية|الزقازيق|كفر الشيخ|المنوفية|البحيرة|بني سويف|الفيوم|المنيا|اسيوط|أسيوط|سوهاج|قنا|الاقصر|الأقصر|اسوان|أسوان|بورسعيد|الاسماعيلية|الإسماعيلية|السويس|القليوبية|cairo|giza|alexandria|dakahlia|mansoura|egypt)/i;
 const specificEgyptLocation = /(القاهرة|القاهره|الجيزة|الجيزه|الإسكندرية|الاسكندرية|الدقهلية|الدقهليه|المنصورة|المنصوره|طلخا|ميت غمر|أجا|اجا|دكرنس|شربين|بلقاس|دمياط|طنطا|الغربية|الغربيه|الشرقية|الشرقيه|الزقازيق|كفر الشيخ|المنوفية|المنوفيه|البحيرة|البحيره|بني سويف|الفيوم|المنيا|أسيوط|اسيوط|سوهاج|قنا|الأقصر|الاقصر|أسوان|اسوان|بورسعيد|الإسماعيلية|الاسماعيلية|السويس|القليوبية|شبين الكوم|العاشر من رمضان|مدينة نصر|القاهرة الجديدة|cairo|giza|alexandria|dakahlia|mansoura|talkha|damietta|tanta|gharbia|sharqia|zagazig)/i;
 

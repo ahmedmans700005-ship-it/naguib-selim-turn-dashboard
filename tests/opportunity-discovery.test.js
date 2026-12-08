@@ -35,7 +35,7 @@ class DiscoveryFakeD1 {
       },
       async run() {
         if (sql.startsWith("UPDATE opportunity_discovery_state SET last_started_at=CURRENT_TIMESTAMP")) {
-          if (db.claimed) return { meta: { changes: 0 } };
+          if (sql.includes("datetime('now','-3 hours')") && db.claimed) return { meta: { changes: 0 } };
           db.claimed = true;
           db.state.last_started_at = new Date().toISOString().slice(0, 19).replace("T", " ");
           db.state.last_status = "running";
@@ -179,6 +179,11 @@ test("runOpportunityDiscovery deduplicates, respects subrequest budget, and skip
     if (target.includes("facebook.com/groups/123/posts/999/")) {
       return new Response(`<meta property="article:published_time" content="${recentIso}">`, { status: 200 });
     }
+    if (target.includes("overpass-api.de")) {
+      return new Response(JSON.stringify({
+        elements: [{ type: "node", id: 777, tags: { name: "ستائر الدلتا الحديثة", shop: "curtain", phone: "01000000000" } }]
+      }), { status: 200 });
+    }
     return new Response("", { status: 404 });
   };
 
@@ -186,14 +191,18 @@ test("runOpportunityDiscovery deduplicates, respects subrequest budget, and skip
     const notifications = [];
     const env = { DB: db, OPPORTUNITY_INGEST_TOKEN: "test-secret" };
     const first = await runOpportunityDiscovery(env, (...args) => notifications.push(args));
-    assert.equal(first.qualified, 2);
-    assert.equal(first.created, 2);
-    assert.equal(first.assigned, 2);
+    assert.equal(first.qualified, 3);
+    assert.equal(first.created, 3);
+    assert.equal(first.assigned, 3);
     assert.ok(fetchCount < 25, `Expected fewer than 25 subrequests, got ${fetchCount}`);
-    assert.equal(notifications.length, 2);
+    assert.equal(notifications.length, 3);
 
     const second = await runOpportunityDiscovery(env, () => {});
     assert.deepEqual(second, { skipped: true, reason: "three-hour interval has not elapsed" });
+
+    const forced = await runOpportunityDiscovery(env, () => {}, { force: true });
+    assert.equal(forced.duplicates, 3);
+    assert.equal(forced.created, 0);
   } finally {
     globalThis.fetch = originalFetch;
   }
