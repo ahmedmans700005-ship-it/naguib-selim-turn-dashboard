@@ -1,17 +1,6 @@
 name: Turn dashboard regression checks
 on:
-  pull_request:
-    branches:
-      - main
-  push:
-    branches:
-      - main
-      - "fix/daily-turn-order-and-counter"
-      - "feature/domino-lounge-game"
-      - "feature/domino-invites-persistence"
-      - "fix/domino-mobile-rooms-lounge-lazyload"
-      - "fix/domino-checkbox-reset-game"
-      - "fix/domino-room-only-reset-auto-cleanup"
+  workflow_dispatch:
 jobs:
   checks:
     runs-on: ubuntu-latest

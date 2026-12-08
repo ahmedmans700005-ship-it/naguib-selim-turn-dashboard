@@ -7,9 +7,6 @@ on:
         description: "SQL to execute against naguib-selim-turns"
         required: true
         type: string
-  push:
-    paths:
-      - ".github/d1-query.sql"
 
 permissions:
   contents: read

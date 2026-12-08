@@ -2,14 +2,6 @@ name: Opportunity public-source discovery
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - "scripts/opportunity-discovery.mjs"
-      - "scripts/crustapi-discovery.mjs"
-      - ".github/workflows/opportunity-discovery.yml"
-  schedule:
-    - cron: "17 */3 * * *"
 
 permissions:
   contents: read
