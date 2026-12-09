@@ -192,7 +192,7 @@ async function searchSerper(env, slot) {
   for (const q of queries) {
     try {
       const serperPayload = { q, gl: "eg", hl: "ar", num: 10 };
-      if (/محتاج|عايز|مطلوب|مين يعرف/i.test(q)) serperPayload.tbs = "qdr:w";
+      if (/\/posts|\/permalink|محتاج|عايز|مطلوب|مين يعرف/i.test(q)) serperPayload.tbs = "qdr:d3";
       const response = await fetch("https://google.serper.dev/search", {
         method: "POST",
         headers: { "X-API-KEY": env.SERPER_API_KEY, "Content-Type": "application/json" },
@@ -232,11 +232,12 @@ async function searchTavily(env, slot) {
     {
       query: TAVILY_SOCIAL_QUERIES[(slot * 2) % TAVILY_SOCIAL_QUERIES.length],
       include_domains: ["facebook.com", "instagram.com", "souqteb.com"],
-      days: 7
+      days: 3
     },
     {
       query: TAVILY_SOCIAL_QUERIES[(slot * 2 + 1) % TAVILY_SOCIAL_QUERIES.length],
-      include_domains: ["facebook.com", "instagram.com", "yellowpages.com.eg"]
+      include_domains: ["facebook.com", "instagram.com", "yellowpages.com.eg"],
+      days: 3
     },
     {
       query: TAVILY_WEB_QUERIES[slot % TAVILY_WEB_QUERIES.length]

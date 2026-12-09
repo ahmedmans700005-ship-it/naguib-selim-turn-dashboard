@@ -99,7 +99,8 @@ export function scoreOpportunity({title="",details="",sourceUrl="",publishedAt="
   if (egyptLocation.test(location+" "+text)) {score+=10; reasons.push("موقع داخل مصر ظاهر");}
   const age=Date.parse(publishedAt);
   const requiresRecentPostDate = directMarketplacePost || (directPost && category !== "b2b");
-  const dateVerified = !requiresRecentPostDate || (Number.isFinite(age) && age<=Date.now() && age>=Date.now()-3*86400000);
+  const withinThreeDays = Number.isFinite(age) && age<=Date.now() && age>=Date.now()-3*86400000;
+  const dateVerified = requiresRecentPostDate ? withinThreeDays : !(directPost && Number.isFinite(age) && !withinThreeDays);
   if (requiresRecentPostDate && dateVerified) { const days=(Date.now()-age)/86400000; score+=days<=2?10:5; reasons.push("تاريخ المنشور موثق داخل آخر 3 أيام"); }
   else if (requiresRecentPostDate) reasons.push("تاريخ المنشور غير متحقق أو أقدم من 3 أيام؛ لا يسمح بالتوزيع");
   else if (category==="b2b" && specificEgyptLocation.test(location) && sellerIntent.test(text)) { score+=25; reasons.push("نشاط تجاري معلن في موقع مصري محدد"); }
