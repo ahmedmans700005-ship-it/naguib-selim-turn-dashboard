@@ -3,6 +3,7 @@ const relevant = /(ستائر|ستاير|ستاره|ستارة|تنجيد|انت
 const clothing = /(ملابس|فساتين|فستان|أزياء|ازياء|ملابس جاهزة|menswear|womenswear|clothing|apparel|dress fabric)/i;
 const outOfScope = /(مراتب|مرتبة|مراتب قطن|مراتب طبي|مرتبه|مراتب|مخدات|ملايات|لحاف|بطاطين|سجاد|موكيت|تنجيد سيارات|فرش سيارات|كراسي سيارات|car upholstery|mattress|mattresses|bedding|carpet|rug|automotive upholstery)/i;
 const nonEgyptOrSelf = /(نجيب سليم|naguib ?selim|في قطر|بدولة قطر|السعودية|الرياض|جدة|الدمام|الامارات|الإمارات|دبي|ابوظبي|أبوظبي|الكويت|البحرين|سلطنة عمان|الاردن|الأردن|لبنان|المغرب|تونس|الجزائر|العراق|ليبيا|اليمن|qatar|saudi|riyadh|jeddah|dubai|kuwait|bahrain|oman|jordan)/i;
+const staleMultiYearPost = /(?:\*\s*[1-9]\d?\s*y\b|منذ\s+(?:عام|سنة|سنتين|\d+\s+(?:سنة|سنوات|اعوام|أعوام)))/i;
 const furnitureSale = /(?:(?:انتريه|ركنه|ركنة|صالون|كنبة|كنب|sofa|couch).{0,30}(?:للبيع|معروض للبيع|مستعمل)|(?:للبيع|معروض للبيع|مستعمل).{0,30}(?:انتريه|ركنه|ركنة|صالون|كنبة|كنب|sofa|couch))/i;
 const buyerIntent = /(عايز(?:ة)?|عاوز(?:ة)?|محتاج(?:ة)?|محتاج حد|بدور على|بدور عن|مطلوب(?:ة)?(?: لي)?|مين يعرف|حد يعرف|مين يعمل|في حد بيعمل|حد بيعمل|مين شغال|اريد|أريد|ابحث عن|looking for|need(?:ing)?|anyone know|recommend(?:ation)?)/i;
 const sellerIntent = /(مصنع|مصانع|تاجر|تجار|جملة|معرض|محل|شركة|مورد|وكيل|متخصص|نقدم|نوفر|خدمات|تصنيع|مبيعات|اتصل بنا|تواصل معنا|للتواصل|ورشة|تفصيل ستائر|تفصيل ستاير|تنجيد انتريهات|منجد انتريهات|توريد بالجملة|توريد للمشروعات|توريد للشركات|مكتب هندسي|مكتب استشاري|استشارات هندسية|مكتب ديكور|مكاتب هندسية|مكاتب ديكور|تشطيبات وديكور|بيع اقمشة|بيع أقمشة|بيع ستائر|بيع ستاير|جروب ستائر|جروب أقمشة|جروب اقمشة|manufacturer|wholesale|supplier|showroom|curtain shop|curtain store|upholstery shop|upholstery store|engineering office|interior design office|we offer|our services)/i;
@@ -49,7 +50,7 @@ function isBusinessProfileOrServicePage(rawUrl) {
 
 export function classifySearchResult({ title = "", details = "", sourceUrl = "" }) {
   const text = norm(title + " " + details);
-  if (!relevant.test(text) || clothing.test(text) || outOfScope.test(text) || furnitureSale.test(text) || nonEgyptOrSelf.test(text)) return "review";
+  if (!relevant.test(text) || clothing.test(text) || outOfScope.test(text) || furnitureSale.test(text) || nonEgyptOrSelf.test(text) || staleMultiYearPost.test(title + " " + details)) return "review";
   const buyer = buyerIntent.test(text);
   const seller = sellerIntent.test(text);
   if (buyer && !seller && isDirectPublicPost(sourceUrl)) return "b2c_candidate";
@@ -82,7 +83,7 @@ const specificEgyptLocation = /(القاهرة|القاهره|الجيزة|ال�
 
 export function scoreOpportunity({title="",details="",sourceUrl="",publishedAt="",location="",category=""}={}) {
   const text = norm(title+" "+details);
-  const relevantLead = relevant.test(text) && !clothing.test(text) && !outOfScope.test(text) && !furnitureSale.test(text) && !nonEgyptOrSelf.test(text);
+  const relevantLead = relevant.test(text) && !clothing.test(text) && !outOfScope.test(text) && !furnitureSale.test(text) && !nonEgyptOrSelf.test(text) && !staleMultiYearPost.test(title + " " + details);
   const directPost = isDirectPublicPost(sourceUrl);
   const directMarketplacePost = isDirectMarketplacePost(sourceUrl);
   const directRequest = directPost || directMarketplacePost;

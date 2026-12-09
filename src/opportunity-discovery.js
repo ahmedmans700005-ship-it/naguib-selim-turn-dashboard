@@ -182,9 +182,10 @@ async function getText(url, timeout = 9000) {
 async function searchSerper(env, slot) {
   if (!env?.SERPER_API_KEY) return { enabled: false, results: [], failures: [] };
   const queries = [
-    DEEP_GROUP_QUERIES[(slot * 3) % DEEP_GROUP_QUERIES.length],
-    DEEP_GROUP_QUERIES[(slot * 3 + 1) % DEEP_GROUP_QUERIES.length],
-    DEEP_GROUP_QUERIES[(slot * 3 + 2) % DEEP_GROUP_QUERIES.length]
+    DEEP_GROUP_QUERIES[(slot * 4) % DEEP_GROUP_QUERIES.length],
+    DEEP_GROUP_QUERIES[(slot * 4 + 1) % DEEP_GROUP_QUERIES.length],
+    DEEP_GROUP_QUERIES[(slot * 4 + 2) % DEEP_GROUP_QUERIES.length],
+    DEEP_GROUP_QUERIES[(slot * 4 + 3) % DEEP_GROUP_QUERIES.length]
   ];
   const results = [];
   const failures = [];
@@ -229,8 +230,13 @@ async function searchTavily(env, slot) {
   if (!env?.TAVILY_API_KEY) return { enabled: false, results: [], failures: [] };
   const requests = [
     {
-      query: TAVILY_SOCIAL_QUERIES[slot % TAVILY_SOCIAL_QUERIES.length],
-      include_domains: ["facebook.com", "instagram.com", "yellowpages.com.eg", "souqteb.com"]
+      query: TAVILY_SOCIAL_QUERIES[(slot * 2) % TAVILY_SOCIAL_QUERIES.length],
+      include_domains: ["facebook.com", "instagram.com", "souqteb.com"],
+      days: 7
+    },
+    {
+      query: TAVILY_SOCIAL_QUERIES[(slot * 2 + 1) % TAVILY_SOCIAL_QUERIES.length],
+      include_domains: ["facebook.com", "instagram.com", "yellowpages.com.eg"]
     },
     {
       query: TAVILY_WEB_QUERIES[slot % TAVILY_WEB_QUERIES.length]
@@ -247,6 +253,7 @@ async function searchTavily(env, slot) {
         max_results: 8
       };
       if (req.include_domains) payload.include_domains = req.include_domains;
+      if (req.days) payload.days = req.days;
       const response = await fetch("https://api.tavily.com/search", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -266,7 +273,7 @@ async function searchTavily(env, slot) {
           sourceUrl,
           title: clean(item.title),
           details: clean(item.content).slice(0, 1200),
-          publishedAt: parseRelativeDate(item.published_date),
+          publishedAt: parseRelativeDate(item.published_date || item.content),
           query: req.query
         });
       }
