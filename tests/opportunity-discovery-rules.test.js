@@ -34,6 +34,9 @@ test("public social business pages and specialized fabric groups can qualify as 
   assert.equal(office.eligibleForDistribution,true);
   assert.equal(classifySearchResult({title:"محتاج ستائر لشقتي",details:"مطلوب حد يفصل ستاير",sourceUrl:"https://www.facebook.com/groups/123/posts/456/"}),"b2c_candidate");
   assert.equal(classifySearchResult({title:"منجدين المنصوره",details:"منجدين ومفروشات المنصورة",sourceUrl:"https://www.google.com/goto?url=CAES123&gsessionid=abc"}),"review");
+  assert.equal(classifySearchResult({title:"اسعار القماش - محلات شطا",details:"تجار أقمشة ستائر وتنجيد في مصر",sourceUrl:"https://shatta.com/ar/blogs/prices"}),"review");
+  assert.equal(classifySearchResult({title:"احسن محل ستائر في قطر",details:"محل ستائر في قطر",sourceUrl:"https://www.tiktok.com/discover/curtains-qatar"}),"review");
+  assert.equal(classifySearchResult({title:"نجيب سليم دمياط اكبر معرض قماش",details:"معرض قماش ستائر وتنجيد في مصر",sourceUrl:"https://www.tiktok.com/@el_me3margy/video/123"}),"review");
 });
 test("a buyer phrase on a company website is not a consumer lead", () => {
   assert.equal(classifySearchResult({title:"لو انت محتاج ستاير لشقتك اتواصل معانا",details:"أرقي موديلات الستائر وأقل الأسعار",sourceUrl:"https://example.com/curtains"}),"review");

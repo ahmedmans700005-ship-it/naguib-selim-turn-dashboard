@@ -71,7 +71,7 @@ export function opportunitySourceKey(item,category,canonical){
 export function validConsumerDate(value){const time=Date.parse(String(value||""));return Number.isFinite(time)&&time<=Date.now()&&time>=Date.now()-3*86400000;}
 export function isOpportunityInScope(item){
  const rawContent=[item.title,item.details,item.evidence].join(" ");
- if(/مراتب|مرتبة|مخدات|ملايات|لحاف|بطاطين|سجاد|موكيت|تنجيد سيارات|فرش سيارات|mattress|bedding|carpet|rug|automotive upholstery|انتريه للبيع|صالون للبيع|ركنة للبيع|ركنه للبيع|كنبة للبيع|كنب للبيع|sofa for sale/i.test(rawContent))return false;
+ if(/مراتب|مرتبة|مخدات|ملايات|لحاف|بطاطين|سجاد|موكيت|تنجيد سيارات|فرش سيارات|mattress|bedding|carpet|rug|automotive upholstery|انتريه للبيع|صالون للبيع|ركنة للبيع|ركنه للبيع|كنبة للبيع|كنب للبيع|sofa for sale|نجيب سليم|naguib ?selim|في قطر|بدولة قطر|السعودية|الرياض|جدة|الدمام|الإمارات|الامارات|دبي|الكويت|البحرين|سلطنة عمان/i.test(rawContent))return false;
  const content=norm(rawContent);
  const specialist=/(ستائر|ستاير|ستاره|ستارة|تنجيد|انتريه|انتريهات|مفروشات|كرانيش|بلاند|بلاك ?اوت|شيفون|تول|شانيليا|بوكلت|اوت دور|جلد سويدي|جلد مقلوب|كوشن|كوشنز|براقع|مكتبهنـدسي|مكتبمهندس|مقاولات|مقاول|تشطيب|تشطيبات|مكتبديكور|ديكورداخلي|تصميمداخلي|مهندس|curtain|drapery|upholstery|upholsterer|chenille|boucle|suede|cushions|outdoorfabric|interiordesign|interiordecorator|engineeringoffice|construction_company|constructioncompany|contractor|architect|fit.?out|finishing)/.test(content);
  const clothing=/(ملابس|فساتين|فستان|ازياء|ملابسجاهزة|clothing|apparel|dress\s*fabric|womenswear|menswear)/.test(content);

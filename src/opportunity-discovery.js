@@ -464,7 +464,7 @@ export async function runOpportunityDiscovery(env, notify, options = {}) {
       const candidate = {
         ...item,
         sourceUrl: url,
-        location: item.location || locationOf(item.title + " " + item.details + " " + item.query),
+        location: item.location || locationOf(item.title + " " + item.details),
         category: item.category || classifySearchResult(item)
       };
       merged.set(url, merged.has(url) ? mergeDuplicateCandidate(merged.get(url), candidate) : candidate);
