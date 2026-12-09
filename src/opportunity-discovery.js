@@ -1,27 +1,19 @@
 import { classifyOsmBusiness, classifySearchResult, scoreOpportunity } from "./opportunity-discovery-rules.js";
 import { handleOpportunityApi } from "./opportunities.js";
 
-const SEARCHES = [
-  "site:facebook.com/groups أقمشة ستائر تنجيد بيع مصر",
-  "site:facebook.com/groups ستائر مفروشات المنصورة الدقهلية دمياط طنطا",
-  "site:facebook.com/groups تشطيبات ديكور مكاتب هندسية ستائر مصر",
-  "site:facebook.com/pages OR site:facebook.com بيع أقمشة ستائر تنجيد المنصورة الدقهلية مصر",
-  "site:facebook.com/pages OR site:facebook.com مكتب هندسي استشارات هندسية تشطيبات ديكور المنصورة القاهرة",
-  "site:facebook.com/posts OR site:facebook.com/groups ستائر تفصيل بلاك اوت محتاج المنصورة الدقهلية",
-  "site:facebook.com/posts OR site:facebook.com/groups حد يعرف محل ستائر شيفون تول المنصورة طلخا دمياط",
-  "site:facebook.com/posts OR site:facebook.com/groups تنجيد انتريه ركنة صالون قماش كتان قطيفة مصر",
-  "site:facebook.com/posts OR site:facebook.com/groups مطلوب منجد شاطر قماش شانيليا بوكلت القاهرة الجيزة",
-  "site:facebook.com/posts OR site:facebook.com/groups قماش ستائر اوت دور كوشنز شقة جديدة مصر",
-  "site:instagram.com/p OR site:instagram.com ستائر تفصيل بلاك اوت أقمشة تنجيد مصر",
-  "site:x.com/status OR site:twitter.com/status ستائر تنجيد انتريه قماش مصر",
-  "site:linkedin.com/company OR site:linkedin.com/posts curtain upholstery interior design engineering office Egypt",
-  "مكاتب هندسية تصميم داخلي وتشطيب شقق المنصورة الدقهلية دمياط طنطا",
-  "مكاتب هندسية تشطيبات فندقية ستائر بلاك اوت اقمشة تنجيد القاهرة الجيزة الإسكندرية",
-  "تجار ومصانع وورش تنجيد أقمشة ستائر كتان قطيفة شانيليا مصر",
-  "site:yellowpages.com.eg ستائر تنجيد أقمشة مكاتب هندسية ديكور مصر",
-  "site:souqteb.com مطلوب ستائر بلاك اوت تنجيد فندقي طبي مصر",
-  "site:kompass.com curtains upholstery interior textile engineering Egypt",
-  "ستائر رول بلاك اوت شيفون قماش تنجيد أوت دور تشطيب عيادة فندق مكتب مصر"
+const DEEP_GROUP_QUERIES = [
+  'site:facebook.com/groups "ستائر" مصر',
+  'site:facebook.com/groups "اقمشة" OR "أقمشة" تنجيد مصر',
+  'site:facebook.com/groups "تنجيد" انتريه OR صالون مصر',
+  'site:facebook.com/groups "محتاج" ستائر OR منجد المنصورة OR مصر',
+  'site:facebook.com/groups "مكتب هندسي" OR "تشطيبات" ديكور مصر',
+  'site:facebook.com/pages "اقمشة ستائر" OR "بلاك اوت" مصر',
+  'site:facebook.com "مكتب هندسي" "تصميم داخلي" المنصورة OR القاهرة',
+  'site:instagram.com "قماش ستائر" OR "بلاك اوت" OR "تنجيد" مصر',
+  'site:linkedin.com/company "interior design" OR "fit out" Egypt',
+  '"محتاج حد يفصل ستائر" OR "مين يعرف منجد" مصر',
+  '"مكتب هندسي" "ديكور داخلي" "المنصورة" OR "الدقهلية" OR "دمياط"',
+  '"معرض ستائر" "بلاك اوت" "شيفون" "كتان" مصر'
 ];
 
 const NEWS_QUERIES = [
@@ -30,8 +22,6 @@ const NEWS_QUERIES = [
   "مشروعات سكنية تشطيب ديكور داخلي المنصورة القاهرة مصر"
 ];
 
-// Each entry uses a bounded geographic box for one target governorate so Overpass
-// completes in a single Worker subrequest with zero Nominatim reverse-geocoding calls.
 const OSM_GOVERNORATES = [
   { name: "المنصورة، الدقهلية، مصر", bbox: "30.85,31.20,31.35,31.75" },
   { name: "دمياط، مصر", bbox: "31.25,31.55,31.55,32.00" },
@@ -56,13 +46,11 @@ const CRUST_LOCATIONS = [
   "Damanhur, Beheira, Egypt"
 ];
 
-const MAX_DATE_CHECKS = 15;
-const QUERIES_PER_RUN = 5;
-const MAX_OSM_PER_RUN = 12;
+const MAX_DATE_CHECKS = 12;
+const MAX_OSM_PER_RUN = 15;
 
 const clean = value => String(value ?? "").trim();
 const first = (...values) => values.map(clean).find(Boolean) || "";
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const decode = value => String(value || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
 const strip = value => decode(String(value || "").replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
 
@@ -116,41 +104,34 @@ export function mergeDuplicateCandidate(existing, incoming) {
   return { ...existing, title: existing.title || incoming.title, details, evidence, location, publishedAt, category };
 }
 
-function extractResults(html, query, provider) {
+function parseRssItems(xml, query) {
   const results = [];
-  if (provider === "bing" || provider === "gnews") {
-    for (const match of String(html).matchAll(/<item>([\s\S]*?)<\/item>/gi)) {
-      const item = match[1];
-      const field = name => item.match(new RegExp("<" + name + ">([\\s\\S]*?)</" + name + ">", "i"))?.[1] || "";
-      const sourceUrl = canonicalUrl(decode(field("link")));
-      const title = strip(field("title"));
-      const details = strip(field("description"));
-      const pubRaw = strip(field("pubDate"));
-      const pubTime = pubRaw ? Date.parse(pubRaw) : NaN;
-      const publishedAt = Number.isFinite(pubTime) && pubTime <= Date.now() ? new Date(pubTime).toISOString() : "";
-      if (sourceUrl && title) {
-        results.push({ sourceUrl, title, details, publishedAt, platform: new URL(sourceUrl).hostname.replace(/^www\./, ""), query });
-      }
-    }
-    return results;
-  }
-
-  const matches = [...String(html).matchAll(/<a[^>]*class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi)];
-  for (let i = 0; i < matches.length; i++) {
-    let href = decode(matches[i][1] || "");
-    try {
-      const redirect = new URL(href, "https://duckduckgo.com");
-      href = redirect.searchParams.get("uddg") || href;
-    } catch {}
-    const sourceUrl = canonicalUrl(href);
-    const title = strip(matches[i][2]);
-    const fragment = String(html).slice(matches[i].index || 0, matches[i + 1]?.index ?? String(html).length);
-    const details = strip(fragment.match(/class="result__snippet"[^>]*>([\s\S]*?)<\/div>/i)?.[1] || "");
+  for (const match of String(xml).matchAll(/<item>([\s\S]*?)<\/item>/gi)) {
+    const item = match[1];
+    const field = name => item.match(new RegExp("<" + name + ">([\\s\\S]*?)</" + name + ">", "i"))?.[1] || "";
+    const sourceUrl = canonicalUrl(decode(field("link")));
+    const title = strip(field("title"));
+    const details = strip(field("description"));
+    const pubRaw = strip(field("pubDate"));
+    const pubTime = pubRaw ? Date.parse(pubRaw) : NaN;
+    const publishedAt = Number.isFinite(pubTime) && pubTime <= Date.now() ? new Date(pubTime).toISOString() : "";
     if (sourceUrl && title) {
-      results.push({ sourceUrl, title, details, platform: new URL(sourceUrl).hostname.replace(/^www\./, ""), query });
+      results.push({ sourceUrl, title, details, publishedAt, platform: new URL(sourceUrl).hostname.replace(/^www\./, ""), query });
     }
   }
   return results;
+}
+
+function parseRelativeDate(raw) {
+  const s = String(raw || "").trim();
+  const iso = Date.parse(s);
+  if (Number.isFinite(iso) && iso <= Date.now()) return new Date(iso).toISOString();
+  const rel = s.match(/(\d+)\s*(hour|hours|hr|hrs|day|days|minute|minutes|ساعة|ساعات|يوم|أيام|ايام|دقيقة)/i);
+  if (!rel) return "";
+  const n = Number(rel[1]);
+  const unit = rel[2].toLowerCase();
+  const ms = /day|يوم|أيام|ايام/.test(unit) ? n * 86400000 : /hour|hr|ساعة|ساعات/.test(unit) ? n * 3600000 : n * 60000;
+  return new Date(Date.now() - ms).toISOString();
 }
 
 function extractDate(html) {
@@ -170,59 +151,198 @@ function extractDate(html) {
 
 async function getText(url, timeout = 9000) {
   const response = await fetch(url, {
-    headers: { "user-agent": "NaguibSelimOpportunityDiscovery/2.0", accept: "text/html,application/rss+xml,application/xml" },
+    headers: { "user-agent": "Mozilla/5.0 (compatible; NaguibSelimTurnDashboard/2.0)", accept: "text/html,application/rss+xml,application/xml" },
     signal: AbortSignal.timeout(timeout)
   });
   if (!response.ok) throw new Error("HTTP " + response.status);
   return response.text();
 }
 
+/**
+ * Searches Google SERP via Serper.dev (2,500 free queries, no credit card) when SERPER_API_KEY is bound.
+ */
+async function searchSerper(env, slot) {
+  if (!env?.SERPER_API_KEY) return { enabled: false, results: [], failures: [] };
+  const queries = [
+    DEEP_GROUP_QUERIES[(slot * 3) % DEEP_GROUP_QUERIES.length],
+    DEEP_GROUP_QUERIES[(slot * 3 + 1) % DEEP_GROUP_QUERIES.length],
+    DEEP_GROUP_QUERIES[(slot * 3 + 2) % DEEP_GROUP_QUERIES.length]
+  ];
+  const results = [];
+  const failures = [];
+  for (const q of queries) {
+    try {
+      const response = await fetch("https://google.serper.dev/search", {
+        method: "POST",
+        headers: { "X-API-KEY": env.SERPER_API_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({ q, gl: "eg", hl: "ar", num: 10 }),
+        signal: AbortSignal.timeout(10000)
+      });
+      if (!response.ok) {
+        failures.push(`serper: HTTP ${response.status}`);
+        continue;
+      }
+      const data = await response.json();
+      for (const item of data.organic || []) {
+        const sourceUrl = canonicalUrl(item.link);
+        if (!sourceUrl || !item.title) continue;
+        results.push({
+          platform: new URL(sourceUrl).hostname.replace(/^www\./, ""),
+          sourceUrl,
+          title: clean(item.title),
+          details: clean(item.snippet),
+          publishedAt: parseRelativeDate(item.date),
+          query: q
+        });
+      }
+    } catch (error) {
+      failures.push(`serper: ${error?.message || "failed"}`);
+    }
+  }
+  return { enabled: true, results, failures };
+}
+
+/**
+ * Searches public social groups, pages, and offices via Tavily (1,000 free monthly credits, no credit card).
+ */
+async function searchTavily(env, slot) {
+  if (!env?.TAVILY_API_KEY) return { enabled: false, results: [], failures: [] };
+  const queries = [
+    DEEP_GROUP_QUERIES[(slot * 2) % DEEP_GROUP_QUERIES.length],
+    DEEP_GROUP_QUERIES[(slot * 2 + 1) % DEEP_GROUP_QUERIES.length]
+  ];
+  const results = [];
+  const failures = [];
+  for (const query of queries) {
+    try {
+      const response = await fetch("https://api.tavily.com/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          api_key: env.TAVILY_API_KEY,
+          query: query.replace(/site:[^\s]+\s*/g, ""),
+          search_depth: "basic",
+          max_results: 8,
+          include_domains: ["facebook.com", "instagram.com", "linkedin.com", "yellowpages.com.eg", "souqteb.com"]
+        }),
+        signal: AbortSignal.timeout(12000)
+      });
+      if (!response.ok) {
+        failures.push(`tavily: HTTP ${response.status}`);
+        continue;
+      }
+      const data = await response.json();
+      for (const item of data.results || []) {
+        const sourceUrl = canonicalUrl(item.url);
+        if (!sourceUrl || !item.title) continue;
+        results.push({
+          platform: new URL(sourceUrl).hostname.replace(/^www\./, ""),
+          sourceUrl,
+          title: clean(item.title),
+          details: clean(item.content).slice(0, 1200),
+          publishedAt: parseRelativeDate(item.published_date),
+          query
+        });
+      }
+    } catch (error) {
+      failures.push(`tavily: ${error?.message || "failed"}`);
+    }
+  }
+  return { enabled: true, results, failures };
+}
+
+/**
+ * Uses Gemini Google Search grounding (free tier via Google AI Studio GEMINI_API_KEY) to surface public leads.
+ */
+async function searchGeminiGrounding(env, slot) {
+  if (!env?.GEMINI_API_KEY) return { enabled: false, results: [], failures: [] };
+  const area = OSM_GOVERNORATES[slot % OSM_GOVERNORATES.length].name;
+  const prompt = `ابحث في الويب وصفحات وجروبات فيسبوك وإنستجرام ولينكدإن عن جروبات بيع أقمشة الستائر والتنجيد أو مكاتب هندسية وتشطيبات وديكور أو طلبات شراء ستائر وتنجيد في ${area} ومصر.`;
+  try {
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          tools: [{ google_search: {} }]
+        }),
+        signal: AbortSignal.timeout(14000)
+      }
+    );
+    if (!response.ok) return { enabled: true, results: [], failures: [`gemini: HTTP ${response.status}`] };
+    const data = await response.json();
+    const chunks = data?.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
+    const results = [];
+    for (const chunk of chunks) {
+      const web = chunk.web;
+      const sourceUrl = canonicalUrl(web?.uri);
+      if (!sourceUrl || !web?.title) continue;
+      results.push({
+        platform: new URL(sourceUrl).hostname.replace(/^www\./, ""),
+        sourceUrl,
+        title: clean(web.title),
+        details: clean(web.title),
+        query: area
+      });
+    }
+    return { enabled: true, results, failures: [] };
+  } catch (error) {
+    return { enabled: true, results: [], failures: [`gemini: ${error?.message || "failed"}`] };
+  }
+}
+
 async function searchOsmGovernorate(slot) {
   const area = OSM_GOVERNORATES[slot % OSM_GOVERNORATES.length];
   const query = `[out:json][timeout:12];(nwr["shop"~"curtain|upholstery|fabric"](${area.bbox});nwr["craft"="upholsterer"](${area.bbox});nwr["office"~"interior_design|architect|construction_company"](${area.bbox}););out center ${MAX_OSM_PER_RUN * 2};`;
-  try {
-    const response = await fetch("https://overpass-api.de/api/interpreter", {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: "data=" + encodeURIComponent(query),
-      signal: AbortSignal.timeout(12000)
-    });
-    if (!response.ok) return [];
-    const payload = await response.json();
-    const out = [];
-    for (const el of payload.elements || []) {
-      const tags = el.tags || {};
-      const title = first(tags["name:ar"], tags.name, tags.brand);
-      if (!title) continue;
-      const type = tags.shop || tags.craft || tags.office || "business";
-      const category = classifyOsmBusiness(type, title);
-      if (category !== "b2b") continue;
-      const phone = first(tags.phone, tags["contact:phone"]);
-      const website = first(tags.website, tags["contact:website"]);
-      const street = [tags["addr:city"], tags["addr:suburb"], tags["addr:street"]].filter(Boolean).join("، ");
-      const location = street ? `${street}، ${area.name}` : area.name;
-      const id = `${el.type}/${el.id}`;
-      out.push({
-        platform: "OpenStreetMap",
-        sourceUrl: "https://www.openstreetmap.org/" + id,
-        identity: "osm|" + id,
-        title,
-        details: [
-          `نشاط مسجل على الخريطة: ${type}`,
-          phone ? `هاتف: ${phone}` : "",
-          website ? `موقع: ${website}` : ""
-        ].filter(Boolean).join("؛ "),
-        category: "b2b",
-        location,
-        evidence: `خريطة OpenStreetMap (${id}) في ${area.name}`,
-        query: area.name
+  const endpoints = [
+    "https://overpass.private.coffee/api/interpreter",
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
+  ];
+  for (const endpoint of endpoints) {
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded", "user-agent": "NaguibSelimTurnDashboard/2.0" },
+        body: "data=" + encodeURIComponent(query),
+        signal: AbortSignal.timeout(10000)
       });
-      if (out.length >= MAX_OSM_PER_RUN) break;
-    }
-    return out;
-  } catch {
-    return [];
+      if (!response.ok) continue;
+      const payload = await response.json();
+      const out = [];
+      for (const el of payload.elements || []) {
+        const tags = el.tags || {};
+        const title = first(tags["name:ar"], tags.name, tags.brand);
+        if (!title) continue;
+        const type = tags.shop || tags.craft || tags.office || "business";
+        if (classifyOsmBusiness(type, title) !== "b2b") continue;
+        const phone = first(tags.phone, tags["contact:phone"]);
+        const website = first(tags.website, tags["contact:website"]);
+        const street = [tags["addr:city"], tags["addr:suburb"], tags["addr:street"]].filter(Boolean).join("، ");
+        const location = street ? `${street}، ${area.name}` : area.name;
+        const id = `${el.type}/${el.id}`;
+        out.push({
+          platform: "OpenStreetMap",
+          sourceUrl: "https://www.openstreetmap.org/" + id,
+          identity: "osm|" + id,
+          title,
+          details: [
+            `نشاط مسجل على الخريطة: ${type}`,
+            phone ? `هاتف: ${phone}` : "",
+            website ? `موقع: ${website}` : ""
+          ].filter(Boolean).join("؛ "),
+          category: "b2b",
+          location,
+          evidence: `خريطة OpenStreetMap (${id}) في ${area.name}`,
+          query: area.name
+        });
+        if (out.length >= MAX_OSM_PER_RUN) break;
+      }
+      return out;
+    } catch {}
   }
+  return [];
 }
 
 async function searchCrustApi(env, slot) {
@@ -278,8 +398,8 @@ export async function claimDiscoveryRun(db, force = false) {
 
 /**
  * Runs scheduled opportunity discovery inside Cloudflare Workers once every 3 hours,
- * combining DuckDuckGo, Bing RSS, Google News RSS, OpenStreetMap Overpass, and optional CrustAPI,
- * then deduplicates, scores, imports, and distributes leads to staff.
+ * using Serper, Tavily, Gemini Search Grounding, OpenStreetMap Overpass mirrors,
+ * Google News RSS, and optional CrustAPI Maps, then deduplicates and distributes leads.
  */
 export async function runOpportunityDiscovery(env, notify, options = {}) {
   const db = env.DB;
@@ -290,34 +410,32 @@ export async function runOpportunityDiscovery(env, notify, options = {}) {
   try {
     const state = await db.prepare("SELECT last_started_at FROM opportunity_discovery_state WHERE id=1").first();
     const slot = Math.floor(Date.parse((state?.last_started_at || "") + "Z") / 10800000) || 0;
-    const queries = Array.from({ length: QUERIES_PER_RUN }, (_, i) => SEARCHES[(slot + i) % SEARCHES.length]);
-    const found = [];
-    const failures = [];
-
-    for (const query of queries) {
-      const endpoints = [
-        ["ddg", "https://html.duckduckgo.com/html/?q=" + encodeURIComponent(query)],
-        ["bing", "https://www.bing.com/search?format=rss&q=" + encodeURIComponent(query)]
-      ];
-      const settled = await Promise.allSettled(endpoints.map(([, url]) => getText(url)));
-      for (let i = 0; i < settled.length; i++) {
-        if (settled[i].status === "fulfilled") found.push(...extractResults(settled[i].value, query, endpoints[i][0]));
-        else failures.push(endpoints[i][0] + ": " + (settled[i].reason?.message || "search failed"));
-      }
-      await sleep(200);
-    }
-
     const newsQuery = NEWS_QUERIES[slot % NEWS_QUERIES.length];
-    const [newsSettled, osmResults, crustResults] = await Promise.all([
+
+    const [serper, tavily, gemini, newsResults, osmResults, crustResults] = await Promise.all([
+      searchSerper(env, slot),
+      searchTavily(env, slot),
+      searchGeminiGrounding(env, slot),
       getText("https://news.google.com/rss/search?q=" + encodeURIComponent(newsQuery) + "&hl=ar&gl=EG&ceid=EG:ar")
-        .then(xml => extractResults(xml, newsQuery, "gnews"))
+        .then(xml => parseRssItems(xml, newsQuery))
         .catch(() => []),
       searchOsmGovernorate(slot),
       searchCrustApi(env, slot)
     ]);
 
+    const failures = [...serper.failures, ...tavily.failures, ...gemini.failures];
+    const hasDeepSearchKey = serper.enabled || tavily.enabled || gemini.enabled;
+    const rawCombined = [
+      ...serper.results,
+      ...tavily.results,
+      ...gemini.results,
+      ...newsResults,
+      ...osmResults,
+      ...crustResults
+    ];
+
     const merged = new Map();
-    for (const item of [...found, ...newsSettled, ...osmResults, ...crustResults]) {
+    for (const item of rawCombined) {
       const url = canonicalUrl(item.sourceUrl);
       if (!url) continue;
       const candidate = {
@@ -336,7 +454,7 @@ export async function runOpportunityDiscovery(env, notify, options = {}) {
       if (!item.location || /سيناء|شرم الشيخ|دهب|نويبع|طابا|العريش|رفح/i.test(item.location)) continue;
 
       let publishedAt = item.publishedAt || "";
-      let evidence = item.evidence || "صفحة نشاط تجاري/مكتب مرتبطة بمجال الستائر أو التنجيد؛ مرشح تجاري يحتاج مراجعة";
+      let evidence = item.evidence || "صفحة أو مجموعة عامة مرتبطة بمجال الستائر أو التنجيد أو المكاتب الهندسية";
       if (item.category === "b2c_candidate") {
         if (!publishedAt && dateChecks < MAX_DATE_CHECKS) {
           dateChecks++;
@@ -374,11 +492,15 @@ export async function runOpportunityDiscovery(env, notify, options = {}) {
       if (items.length >= 40) break;
     }
 
-    const totalScanned = found.length + newsSettled.length + osmResults.length + crustResults.length;
+    const totalScanned = rawCombined.length;
+    const providerHint = hasDeepSearchKey
+      ? ""
+      : " | تنبيه: أضف مفتاح TAVILY_API_KEY أو SERPER_API_KEY أو GEMINI_API_KEY المجاني لتفعيل البحث العميق في جروبات السوشيال ميديا";
+
     if (!items.length) {
       await db.prepare("UPDATE opportunity_discovery_state SET last_status='completed',last_message=?,last_finished_at=CURRENT_TIMESTAMP WHERE id=1")
-        .bind("No qualified candidates; scanned " + totalScanned + "; failures " + failures.length).run();
-      return { scanned: totalScanned, qualified: 0, created: 0, assigned: 0, failures: failures.length };
+        .bind("No qualified candidates; scanned " + totalScanned + "; failures " + failures.length + providerHint).run();
+      return { scanned: totalScanned, qualified: 0, created: 0, assigned: 0, failures: failures.length, deepSearchEnabled: hasDeepSearchKey };
     }
 
     const request = new Request("https://internal.local/api/opportunities/internal-import", {
@@ -395,8 +517,8 @@ export async function runOpportunityDiscovery(env, notify, options = {}) {
     if (!response.ok || !result.ok) throw new Error("Import failed: " + JSON.stringify(result));
 
     await db.prepare("UPDATE opportunity_discovery_state SET last_status='completed',last_message=?,last_finished_at=CURRENT_TIMESTAMP WHERE id=1")
-      .bind(JSON.stringify({ scanned: totalScanned, qualified: items.length, ...result, failures: failures.length })).run();
-    return { scanned: totalScanned, qualified: items.length, ...result, failures: failures.length };
+      .bind(JSON.stringify({ scanned: totalScanned, qualified: items.length, ...result, failures: failures.length, deepSearchEnabled: hasDeepSearchKey }) + providerHint).run();
+    return { scanned: totalScanned, qualified: items.length, ...result, failures: failures.length, deepSearchEnabled: hasDeepSearchKey };
   } catch (error) {
     await db.prepare("UPDATE opportunity_discovery_state SET last_status='failed',last_message=?,last_started_at=datetime('now','-2 hours 55 minutes'),last_finished_at=CURRENT_TIMESTAMP WHERE id=1")
       .bind(String(error?.message || error).slice(0, 1000)).run();

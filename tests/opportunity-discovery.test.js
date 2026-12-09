@@ -164,44 +164,66 @@ test("runOpportunityDiscovery deduplicates, respects subrequest budget, and skip
   globalThis.fetch = async url => {
     fetchCount++;
     const target = String(url);
-    if (target.includes("bing.com/search")) {
-      return new Response(
-        `<rss><channel><item><title>معرض النور لستائر المنصورة</title><link>https://www.facebook.com/alnoor.curtains/?utm_source=bing</link><description>معرض ومتجر أقمشة ستائر وتنجيد في المنصورة، تواصل معنا لتفصيل الستائر</description></item></channel></rss>`,
-        { status: 200 }
-      );
+    if (target.includes("google.serper.dev/search")) {
+      return new Response(JSON.stringify({
+        organic: [
+          {
+            title: "جروب بيع أقمشة ستائر وتنجيد المنصورة",
+            link: "https://www.facebook.com/groups/curtains.mansoura/?utm_source=google",
+            snippet: "جروب أقمشة ستائر بلاك أوت وتنجيد المنصورة الدقهلية"
+          },
+          {
+            title: "محتاج حد يفصل ستائر لشقتي في المنصورة",
+            link: "https://www.facebook.com/groups/123/posts/999/",
+            snippet: "عايز أعرف السعر والمعاينة",
+            date: "1 day ago"
+          }
+        ]
+      }), { status: 200 });
     }
-    if (target.includes("duckduckgo.com")) {
-      return new Response(
-        `<a class="result__a" href="https://www.facebook.com/alnoor.curtains/">معرض النور لستائر المنصورة</a><div class="result__snippet">معرض ستائر في مصر</div><a class="result__a" href="https://www.facebook.com/groups/123/posts/999/">محتاج حد يفصل ستائر لشقتي في المنصورة</a><div class="result__snippet">عايز أعرف السعر والمعاينة</div>`,
-        { status: 200 }
-      );
+    if (target.includes("api.tavily.com/search")) {
+      return new Response(JSON.stringify({
+        results: [
+          {
+            title: "مكتب هندسي النور للتصميم الداخلي والتشطيبات",
+            url: "https://www.facebook.com/groups/curtains.mansoura/",
+            content: "أقمشة ستائر وتشطيبات في المنصورة"
+          },
+          {
+            title: "معرض النور لستائر المنصورة",
+            url: "https://www.facebook.com/alnoor.curtains/",
+            content: "معرض ومتجر أقمشة ستائر وتنجيد في المنصورة، تواصل معنا لتفصيل الستائر"
+          }
+        ]
+      }), { status: 200 });
     }
-    if (target.includes("facebook.com/groups/123/posts/999/")) {
-      return new Response(`<meta property="article:published_time" content="${recentIso}">`, { status: 200 });
-    }
-    if (target.includes("overpass-api.de")) {
+    if (target.includes("overpass.private.coffee")) {
       return new Response(JSON.stringify({
         elements: [{ type: "node", id: 777, tags: { name: "ستائر الدلتا الحديثة", shop: "curtain", phone: "01000000000" } }]
       }), { status: 200 });
+    }
+    if (target.includes("facebook.com/groups/123/posts/999/")) {
+      return new Response(`<meta property="article:published_time" content="${recentIso}">`, { status: 200 });
     }
     return new Response("", { status: 404 });
   };
 
   try {
     const notifications = [];
-    const env = { DB: db, OPPORTUNITY_INGEST_TOKEN: "test-secret" };
+    const env = { DB: db, OPPORTUNITY_INGEST_TOKEN: "test-secret", SERPER_API_KEY: "s-key", TAVILY_API_KEY: "t-key" };
     const first = await runOpportunityDiscovery(env, (...args) => notifications.push(args));
-    assert.equal(first.qualified, 3);
-    assert.equal(first.created, 3);
-    assert.equal(first.assigned, 3);
+    assert.equal(first.deepSearchEnabled, true);
+    assert.equal(first.qualified, 4);
+    assert.equal(first.created, 4);
+    assert.equal(first.assigned, 4);
     assert.ok(fetchCount < 25, `Expected fewer than 25 subrequests, got ${fetchCount}`);
-    assert.equal(notifications.length, 3);
+    assert.equal(notifications.length, 4);
 
     const second = await runOpportunityDiscovery(env, () => {});
     assert.deepEqual(second, { skipped: true, reason: "three-hour interval has not elapsed" });
 
     const forced = await runOpportunityDiscovery(env, () => {}, { force: true });
-    assert.equal(forced.duplicates, 3);
+    assert.equal(forced.duplicates, 4);
     assert.equal(forced.created, 0);
   } finally {
     globalThis.fetch = originalFetch;
