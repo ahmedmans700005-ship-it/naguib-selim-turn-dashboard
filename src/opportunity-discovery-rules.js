@@ -5,7 +5,7 @@ const outOfScope = /(مراتب|مرتبة|مراتب قطن|مراتب طبي|�
 const nonEgyptOrSelf = /(نجيب سليم|naguib ?selim|في قطر|بدولة قطر|السعودية|الرياض|جدة|الدمام|الامارات|الإمارات|دبي|ابوظبي|أبوظبي|الكويت|البحرين|سلطنة عمان|الاردن|الأردن|لبنان|المغرب|تونس|الجزائر|العراق|ليبيا|اليمن|qatar|saudi|riyadh|jeddah|dubai|kuwait|bahrain|oman|jordan)/i;
 const furnitureSale = /(?:(?:انتريه|ركنه|ركنة|صالون|كنبة|كنب|sofa|couch).{0,30}(?:للبيع|معروض للبيع|مستعمل)|(?:للبيع|معروض للبيع|مستعمل).{0,30}(?:انتريه|ركنه|ركنة|صالون|كنبة|كنب|sofa|couch))/i;
 const buyerIntent = /(عايز(?:ة)?|عاوز(?:ة)?|محتاج(?:ة)?|محتاج حد|بدور على|بدور عن|مطلوب(?:ة)?(?: لي)?|مين يعرف|حد يعرف|مين يعمل|في حد بيعمل|حد بيعمل|مين شغال|اريد|أريد|ابحث عن|looking for|need(?:ing)?|anyone know|recommend(?:ation)?)/i;
-const sellerIntent = /(مصنع|مصانع|تاجر|تجار|جملة|معرض|محل|شركة|مورد|وكيل|متخصص|نقدم|نوفر|خدمات|تصنيع|مبيعات|اتصل بنا|تواصل معنا|توريد بالجملة|توريد للمشروعات|توريد للشركات|مكتب هندسي|مكتب استشاري|استشارات هندسية|مكتب ديكور|مكاتب هندسية|مكاتب ديكور|تشطيبات وديكور|بيع اقمشة|بيع أقمشة|بيع ستائر|بيع ستاير|جروب ستائر|جروب أقمشة|جروب اقمشة|manufacturer|wholesale|supplier|showroom|curtain shop|curtain store|upholstery shop|upholstery store|engineering office|interior design office|we offer|our services)/i;
+const sellerIntent = /(مصنع|مصانع|تاجر|تجار|جملة|معرض|محل|شركة|مورد|وكيل|متخصص|نقدم|نوفر|خدمات|تصنيع|مبيعات|اتصل بنا|تواصل معنا|للتواصل|ورشة|تفصيل ستائر|تفصيل ستاير|تنجيد انتريهات|منجد انتريهات|توريد بالجملة|توريد للمشروعات|توريد للشركات|مكتب هندسي|مكتب استشاري|استشارات هندسية|مكتب ديكور|مكاتب هندسية|مكاتب ديكور|تشطيبات وديكور|بيع اقمشة|بيع أقمشة|بيع ستائر|بيع ستاير|جروب ستائر|جروب أقمشة|جروب اقمشة|manufacturer|wholesale|supplier|showroom|curtain shop|curtain store|upholstery shop|upholstery store|engineering office|interior design office|we offer|our services)/i;
 
 function isDirectPublicPost(rawUrl) {
   try {
@@ -36,9 +36,7 @@ function isBusinessProfileOrServicePage(rawUrl) {
     if ((host === "google.com" || host.endsWith(".google.com")) && !path.startsWith("/maps")) return false;
     if (host === "linkedin.com" || host.endsWith(".linkedin.com")) return /^\/company\//.test(path);
     if (host === "facebook.com" || host.endsWith(".facebook.com")) {
-      if (/^\/(events|watch|marketplace)(\/|$)/.test(path)) return false;
-      if (/^\/groups\/[^/]+\/?$/.test(path)) return true;
-      if (/^\/groups(\/|$)/.test(path)) return false;
+      if (/^\/(events|watch|marketplace|groups)(\/|$)/.test(path)) return false;
       return /^\/(pages|p)\//.test(path) || /^\/profile\.php$/.test(path) || /^\/[a-z0-9._-]+\/?$/.test(path);
     }
     if (host === "instagram.com" || host.endsWith(".instagram.com")) return /^\/[a-z0-9._]+\/?$/.test(path);
@@ -56,7 +54,7 @@ export function classifySearchResult({ title = "", details = "", sourceUrl = "" 
   const seller = sellerIntent.test(text);
   if (buyer && !seller && isDirectPublicPost(sourceUrl)) return "b2c_candidate";
   if (buyer && isDirectMarketplacePost(sourceUrl)) return "b2b";
-  if (seller && isBusinessProfileOrServicePage(sourceUrl)) return "b2b";
+  if (seller && (isDirectPublicPost(sourceUrl) || isBusinessProfileOrServicePage(sourceUrl))) return "b2b";
   return "review";
 }
 
@@ -99,7 +97,7 @@ export function scoreOpportunity({title="",details="",sourceUrl="",publishedAt="
   score+=15; reasons.push("تخصص ستائر أو تنجيد واضح");
   if (egyptLocation.test(location+" "+text)) {score+=10; reasons.push("موقع داخل مصر ظاهر");}
   const age=Date.parse(publishedAt);
-  const requiresRecentPostDate = directPost || directMarketplacePost;
+  const requiresRecentPostDate = directMarketplacePost || (directPost && category !== "b2b");
   const dateVerified = !requiresRecentPostDate || (Number.isFinite(age) && age<=Date.now() && age>=Date.now()-3*86400000);
   if (requiresRecentPostDate && dateVerified) { const days=(Date.now()-age)/86400000; score+=days<=2?10:5; reasons.push("تاريخ المنشور موثق داخل آخر 3 أيام"); }
   else if (requiresRecentPostDate) reasons.push("تاريخ المنشور غير متحقق أو أقدم من 3 أيام؛ لا يسمح بالتوزيع");

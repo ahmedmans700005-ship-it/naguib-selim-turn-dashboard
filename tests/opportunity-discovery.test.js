@@ -168,9 +168,9 @@ test("runOpportunityDiscovery deduplicates, respects subrequest budget, and skip
       return new Response(JSON.stringify({
         organic: [
           {
-            title: "جروب بيع أقمشة ستائر وتنجيد المنصورة",
-            link: "https://www.facebook.com/groups/curtains.mansoura/?utm_source=google",
-            snippet: "جروب أقمشة ستائر بلاك أوت وتنجيد المنصورة الدقهلية"
+            title: "ورشة تفصيل ستائر وتنجيد المنصورة",
+            link: "https://www.facebook.com/groups/curtains.mansoura/posts/101010/?utm_source=google",
+            snippet: "تفصيل ستائر بلاك اوت وتنجيد المنصورة الدقهلية للتواصل 01012345678"
           },
           {
             title: "محتاج حد يفصل ستائر لشقتي في المنصورة",
@@ -186,7 +186,7 @@ test("runOpportunityDiscovery deduplicates, respects subrequest budget, and skip
         results: [
           {
             title: "مكتب هندسي النور للتصميم الداخلي والتشطيبات",
-            url: "https://www.facebook.com/groups/curtains.mansoura/",
+            url: "https://www.facebook.com/groups/curtains.mansoura/posts/101010/",
             content: "أقمشة ستائر وتشطيبات في المنصورة"
           },
           {

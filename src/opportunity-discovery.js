@@ -2,26 +2,26 @@ import { classifyOsmBusiness, classifySearchResult, scoreOpportunity } from "./o
 import { handleOpportunityApi } from "./opportunities.js";
 
 const DEEP_GROUP_QUERIES = [
-  'site:facebook.com/groups "ستائر" مصر',
-  'site:facebook.com/groups "اقمشة" OR "أقمشة" تنجيد مصر',
-  'site:facebook.com/groups "تنجيد" انتريه OR صالون مصر',
-  'site:facebook.com/groups "محتاج" ستائر OR منجد المنصورة OR مصر',
-  'site:facebook.com/groups "مكتب هندسي" OR "تشطيبات" ديكور مصر',
-  'site:facebook.com/pages "اقمشة ستائر" OR "بلاك اوت" مصر',
-  'site:facebook.com "مكتب هندسي" "تصميم داخلي" المنصورة OR القاهرة',
-  'site:instagram.com "قماش ستائر" OR "بلاك اوت" OR "تنجيد" مصر',
-  'site:linkedin.com/company "interior design" OR "fit out" Egypt',
-  '"محتاج حد يفصل ستائر" OR "مين يعرف منجد" مصر',
-  '"مكتب هندسي" "ديكور داخلي" "المنصورة" OR "الدقهلية" OR "دمياط"',
-  '"معرض ستائر" "بلاك اوت" "شيفون" "كتان" مصر'
+  'site:facebook.com/groups/*/posts ("محتاج" OR "عايز" OR "مطلوب") ("ستائر" OR "ستاير" OR "بلاك اوت" OR "منجد") مصر',
+  'site:facebook.com/groups/*/permalink ("ستائر" OR "تنجيد" OR "انتريه" OR "ركنة") ("المنصورة" OR "القاهرة" OR "دمياط" OR "مصر")',
+  'site:facebook.com/groups/*/posts ("قماش ستائر" OR "قماش تنجيد" OR "شانيل" OR "بوكلت" OR "كتان" OR "قطيفة") مصر',
+  'site:facebook.com/groups/*/posts ("منجد" OR "تفصيل ستائر" OR "ورشة تنجيد") ("010" OR "011" OR "012" OR "015") مصر',
+  'site:facebook.com/groups/*/posts ("مكتب هندسي" OR "تشطيبات" OR "ديكور داخلي") ("ستائر" OR "اقمشة" OR "تنجيد") مصر',
+  'site:facebook.com/*/posts ("قماش ستائر" OR "بلاك اوت" OR "شيفون" OR "تنجيد انتريهات") ("010" OR "011" OR "012" OR "015") مصر',
+  'site:facebook.com/*/posts ("محتاج حد يفصل ستائر" OR "مين يعرف منجد" OR "مطلوب ستائر") مصر',
+  'site:facebook.com/pages ("اقمشة ستائر" OR "بلاك اوت" OR "قماش تنجيد") مصر',
+  'site:instagram.com/p ("قماش ستائر" OR "بلاك اوت" OR "تنجيد" OR "مكتب ديكور") مصر',
+  'site:linkedin.com/company ("interior design" OR "fit out" OR "engineering") Egypt',
+  '"مكتب هندسي" "ديكور داخلي" "المنصورة" OR "الدقهلية" OR "دمياط" OR "القاهرة"',
+  '"معرض ستائر" "بلاك اوت" "شيفون" "كتان" ("010" OR "011" OR "012" OR "015") مصر'
 ];
 
 const TAVILY_SOCIAL_QUERIES = [
-  "جروب بيع اقمشة ستائر وتنجيد في مصر",
-  "جروب تجار اقمشة التنجيد والستائر والمفروشات في مصر",
+  "منشور فيسبوك محتاج حد يفصل ستائر او منجد انتريهات في مصر",
+  "منشور فيسبوك بيع اقمشة ستائر بلاك اوت وشيفون وتنجيد كتان قطيفة مصر",
+  "منشور جروب فيسبوك منجد انتريهات وصالونات تفصيل ستائر رقم تليفون مصر",
   "صفحة بيع ستائر بلاك اوت وشيفون وتفصيل ستائر المنصورة القاهرة",
-  "محتاج حد يفصل ستائر او منجد انتريه في المنصورة مصر",
-  "جروب تشطيبات وديكور ومكاتب هندسية ستائر في مصر"
+  "منشور جروب تشطيبات وديكور ومكاتب هندسية ستائر في مصر"
 ];
 
 const TAVILY_WEB_QUERIES = [
@@ -68,6 +68,7 @@ const clean = value => String(value ?? "").trim();
 const first = (...values) => values.map(clean).find(Boolean) || "";
 const decode = value => String(value || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
 const strip = value => decode(String(value || "").replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
+const extractEgyptianPhones = text => [...new Set((String(text || "").match(/(?:\+?20[\s-]?)?0?1[0125](?:[\s-]?\d){8}/g) || []).map(p => p.replace(/[^\d+]/g, "")))];
 
 export function canonicalUrl(raw) {
   try {
@@ -189,10 +190,12 @@ async function searchSerper(env, slot) {
   const failures = [];
   for (const q of queries) {
     try {
+      const serperPayload = { q, gl: "eg", hl: "ar", num: 10 };
+      if (/محتاج|عايز|مطلوب|مين يعرف/i.test(q)) serperPayload.tbs = "qdr:w";
       const response = await fetch("https://google.serper.dev/search", {
         method: "POST",
         headers: { "X-API-KEY": env.SERPER_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ q, gl: "eg", hl: "ar", num: 10 }),
+        body: JSON.stringify(serperPayload),
         signal: AbortSignal.timeout(10000)
       });
       if (!response.ok) {
@@ -497,16 +500,20 @@ export async function runOpportunityDiscovery(env, notify, options = {}) {
       const eligible = targetCategory === "b2b" ? scored.eligibleForDistribution : (scored.eligibleForDistribution && scored.dateVerified);
       if (targetCategory === "b2c" && !eligible) continue;
 
+      const phones = extractEgyptianPhones(item.title + " " + item.details);
+      const phoneNote = phones.length && !/هاتف/i.test(item.details || "") ? `📞 هاتف مكتشف: ${phones.join(" / ")}` : "";
+      const enrichedDetails = [phoneNote, item.details].filter(Boolean).join(" — ");
+
       items.push({
         platform: item.platform,
         sourceUrl: item.sourceUrl,
         identity: item.identity || "",
         title: item.title,
-        details: item.details,
+        details: enrichedDetails,
         category: targetCategory,
         location: item.location,
         publishedAt,
-        evidence,
+        evidence: phones.length ? `${evidence} | هاتف: ${phones.join(", ")}` : evidence,
         confidence: "review",
         eligibleForDistribution: eligible,
         dateVerified: scored.dateVerified,

@@ -22,16 +22,17 @@ test("public marketplace buyer requests are B2B review candidates until date and
   assert.ok(result.reasons.some(x=>x.includes("مراجعة قبل اعتباره")));
 });
 
-test("public social business pages and specialized fabric groups can qualify as B2B prospects while posts remain distinct", () => {
+test("public social business pages and direct group posts qualify while bare group homepages stay review-only", () => {
   assert.equal(classifySearchResult({title:"The Fixer Design",details:"شركة تشطيبات وتصميم داخلي ومشروعات سكنية",sourceUrl:"https://www.linkedin.com/company/thefixerdesign/"}),"b2b");
   assert.equal(classifySearchResult({title:"AZOUZ For Building & Decoration",details:"شركة تشطيبات وديكور داخلي",sourceUrl:"https://www.facebook.com/AZOUZForBuildingDecoration/"}),"b2b");
-  assert.equal(classifySearchResult({title:"جروب بيع أقمشة ستائر وتنجيد المنصورة",details:"توريد أقمشة ستائر بلاك أوت وتنجيد",sourceUrl:"https://www.facebook.com/groups/curtains.mansoura/"}),"b2b");
-  assert.equal(classifySearchResult({title:"تجار مصر (اقمشه الستائر والمفروشات)",details:"تجار أقمشة ستائر ومفروشات",sourceUrl:"https://www.facebook.com/groups/1200775326756926"}),"b2b");
+  assert.equal(classifySearchResult({title:"جروب بيع أقمشة ستائر وتنجيد المنصورة",details:"توريد أقمشة ستائر بلاك أوت وتنجيد",sourceUrl:"https://www.facebook.com/groups/curtains.mansoura/"}),"review");
+  assert.equal(classifySearchResult({title:"تجار مصر (اقمشه الستائر والمفروشات)",details:"تجار أقمشة ستائر ومفروشات",sourceUrl:"https://www.facebook.com/groups/1200775326756926"}),"review");
+  assert.equal(classifySearchResult({title:"منجد انتريهات وصالونات في المنصورة",details:"تنجيد وتفصيل ستائر للتواصل 01012345678",sourceUrl:"https://www.facebook.com/groups/1200775326756926/posts/99887766/"}),"b2b");
+  const groupMerchantPost=scoreOpportunity({title:"منجد انتريهات وصالونات في المنصورة",details:"ورشة تنجيد وتفصيل ستائر في المنصورة 01012345678",sourceUrl:"https://www.facebook.com/groups/1200775326756926/posts/99887766/",location:"المنصورة، الدقهلية، مصر",category:"b2b"});
+  assert.equal(groupMerchantPost.eligibleForDistribution,true);
   assert.equal(classifySearchResult({title:"القماش جروب - Facebook",details:"بيع أقمشة ستائر وتنجيد في مصر",sourceUrl:"https://www.facebook.com/p/fabric-group-100075803390686"}),"b2b");
-  const nationwideGroup=scoreOpportunity({title:"تجار مصر (اقمشه الستائر والمفروشات)",details:"تجار أقمشة ستائر وتنجيد",sourceUrl:"https://www.facebook.com/groups/1200775326756926",location:"مصر",category:"b2b"});
-  assert.equal(nationwideGroup.eligibleForDistribution,true);
-  const office=scoreOpportunity({title:"مكتب هندسي للتصميم الداخلي والتشطيبات",details:"تشطيبات وديكور ستائر في المنصورة",sourceUrl:"https://www.facebook.com/groups/decor.mansoura/",location:"المنصورة، الدقهلية، مصر",category:"b2b"});
-  assert.equal(office.eligibleForDistribution,true);
+  const nationwidePage=scoreOpportunity({title:"القماش جروب - Facebook",details:"بيع أقمشة ستائر وتنجيد في مصر",sourceUrl:"https://www.facebook.com/p/fabric-group-100075803390686",location:"مصر",category:"b2b"});
+  assert.equal(nationwidePage.eligibleForDistribution,true);
   assert.equal(classifySearchResult({title:"محتاج ستائر لشقتي",details:"مطلوب حد يفصل ستاير",sourceUrl:"https://www.facebook.com/groups/123/posts/456/"}),"b2c_candidate");
   assert.equal(classifySearchResult({title:"منجدين المنصوره",details:"منجدين ومفروشات المنصورة",sourceUrl:"https://www.google.com/goto?url=CAES123&gsessionid=abc"}),"review");
   assert.equal(classifySearchResult({title:"اسعار القماش - محلات شطا",details:"تجار أقمشة ستائر وتنجيد في مصر",sourceUrl:"https://shatta.com/ar/blogs/prices"}),"review");
