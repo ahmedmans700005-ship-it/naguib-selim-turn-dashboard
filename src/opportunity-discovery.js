@@ -432,7 +432,7 @@ export async function runOpportunityDiscovery(env, notify, options = {}) {
 
   try {
     const state = await db.prepare("SELECT last_started_at FROM opportunity_discovery_state WHERE id=1").first();
-    const slot = Math.floor(Date.parse((state?.last_started_at || "") + "Z") / 10800000) || 0;
+    const slot = Math.floor(Date.parse((state?.last_started_at || "") + "Z") / 60000) || 0;
     const newsQuery = NEWS_QUERIES[slot % NEWS_QUERIES.length];
 
     const [serper, tavily, gemini, newsResults, osmResults, crustResults] = await Promise.all([
