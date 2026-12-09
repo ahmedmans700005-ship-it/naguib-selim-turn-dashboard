@@ -37,7 +37,7 @@ function isBusinessProfileOrServicePage(rawUrl) {
       if (/^\/(events|watch|marketplace)(\/|$)/.test(path)) return false;
       if (/^\/groups\/[^/]+\/?$/.test(path)) return true;
       if (/^\/groups(\/|$)/.test(path)) return false;
-      return /^\/pages\//.test(path) || /^\/profile\.php$/.test(path) || /^\/[a-z0-9._-]+\/?$/.test(path);
+      return /^\/(pages|p)\//.test(path) || /^\/profile\.php$/.test(path) || /^\/[a-z0-9._-]+\/?$/.test(path);
     }
     if (host === "instagram.com" || host.endsWith(".instagram.com")) return /^\/[a-z0-9._]+\/?$/.test(path);
     if (host === "x.com" || host === "twitter.com") return /^\/[a-z0-9_]+\/?$/.test(path);
@@ -76,7 +76,7 @@ export function isCurtainOrUpholsteryText(value = "") {
 const explicitNeed = /(طلب|محتاج|عايز|عاوز|مطلوب|بدور على|بدور عن|مين يعرف|حد يعرف|مين يرشح|حد يرشح|حد يفصل|شقتي|فيلا|looking for|need someone|recommend)/i;
 const priceIntent = /(سعر|اسعار|تكلفة|بكام|كام|عرض سعر|معاينة|توريد|تنفيذ|price|cost|quote)/i;
 const specificNeed = /(شقة|شقتي|فيلا|بيت|غرفة|صالة|انتريه|صالون|كنب|ستائر|ستاير|تنجيد|منجد|تركيب|مشروع|مكتب|فندق|بلاك ?اوت|شيفون|تول|شانيليا|بوكلت|اوت دور|كوشن|سرير|رعاية|مستشفى|عيادة|apartment|villa|home|room|sofa|project|curtain|upholstery)/i;
-const egyptLocation = /(القاهرة|الجيزة|الاسكندرية|الإسكندرية|الدقهلية|المنصورة|طلخا|دمياط|طنطا|الغربية|الشرقية|الزقازيق|كفر الشيخ|المنوفية|البحيرة|بني سويف|الفيوم|المنيا|اسيوط|أسيوط|سوهاج|قنا|الاقصر|الأقصر|اسوان|أسوان|بورسعيد|الاسماعيلية|الإسماعيلية|السويس|القليوبية|cairo|giza|alexandria|dakahlia|mansoura|egypt)/i;
+const egyptLocation = /(القاهرة|الجيزة|الاسكندرية|الإسكندرية|الدقهلية|المنصورة|طلخا|دمياط|طنطا|الغربية|الشرقية|الزقازيق|كفر الشيخ|المنوفية|البحيرة|بني سويف|الفيوم|المنيا|اسيوط|أسيوط|سوهاج|قنا|الاقصر|الأقصر|اسوان|أسوان|بورسعيد|الاسماعيلية|الإسماعيلية|السويس|القليوبية|cairo|giza|alexandria|dakahlia|mansoura|egypt|(?:^|[\s،,()\-/])مصر(?:ي|ية|يين)?(?=$|[\s،,()\-/]))/i;
 const specificEgyptLocation = /(القاهرة|القاهره|الجيزة|الجيزه|الإسكندرية|الاسكندرية|الدقهلية|الدقهليه|المنصورة|المنصوره|طلخا|ميت غمر|أجا|اجا|دكرنس|شربين|بلقاس|دمياط|طنطا|الغربية|الغربيه|الشرقية|الشرقيه|الزقازيق|كفر الشيخ|المنوفية|المنوفيه|البحيرة|البحيره|بني سويف|الفيوم|المنيا|أسيوط|اسيوط|سوهاج|قنا|الأقصر|الاقصر|أسوان|اسوان|بورسعيد|الإسماعيلية|الاسماعيلية|السويس|القليوبية|شبين الكوم|العاشر من رمضان|مدينة نصر|القاهرة الجديدة|cairo|giza|alexandria|dakahlia|mansoura|talkha|damietta|tanta|gharbia|sharqia|zagazig)/i;
 
 export function scoreOpportunity({title="",details="",sourceUrl="",publishedAt="",location="",category=""}={}) {
@@ -101,6 +101,7 @@ export function scoreOpportunity({title="",details="",sourceUrl="",publishedAt="
   if (requiresRecentPostDate && dateVerified) { const days=(Date.now()-age)/86400000; score+=days<=2?10:5; reasons.push("تاريخ المنشور موثق داخل آخر 3 أيام"); }
   else if (requiresRecentPostDate) reasons.push("تاريخ المنشور غير متحقق أو أقدم من 3 أيام؛ لا يسمح بالتوزيع");
   else if (category==="b2b" && specificEgyptLocation.test(location) && sellerIntent.test(text)) { score+=25; reasons.push("نشاط تجاري معلن في موقع مصري محدد"); }
+  else if (category==="b2b" && egyptLocation.test(location+" "+text) && sellerIntent.test(text)) { score+=25; reasons.push("نشاط تجاري أو مجموعة متخصصة داخل مصر"); }
   else reasons.push("مصدر نشاط تجاري عام؛ لا ينطبق عليه شرط حداثة المنشور");
   if (directPost) {score+=5; reasons.push("رابط منشور اجتماعي مباشر");}
   if (directMarketplacePost) {score+=5; reasons.push("طلب منشور مباشر على سوق تجاري عام");}

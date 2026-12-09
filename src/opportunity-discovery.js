@@ -16,6 +16,21 @@ const DEEP_GROUP_QUERIES = [
   '"معرض ستائر" "بلاك اوت" "شيفون" "كتان" مصر'
 ];
 
+const TAVILY_SOCIAL_QUERIES = [
+  "جروب بيع اقمشة ستائر وتنجيد في مصر",
+  "جروب تجار اقمشة التنجيد والستائر والمفروشات في مصر",
+  "صفحة بيع ستائر بلاك اوت وشيفون وتفصيل ستائر المنصورة القاهرة",
+  "محتاج حد يفصل ستائر او منجد انتريه في المنصورة مصر",
+  "جروب تشطيبات وديكور ومكاتب هندسية ستائر في مصر"
+];
+
+const TAVILY_WEB_QUERIES = [
+  "مكاتب هندسية تصميم داخلي تشطيبات المنصورة الدقهلية مصر",
+  "شركات تشطيبات وديكور داخلي في القاهرة الجيزة الإسكندرية",
+  "معارض اقمشة ستائر وتنجيد كتان قطيفة في دمياط طنطا الزقازيق",
+  "مكاتب استشارات هندسية وتجهيز فنادق ستائر بلاك اوت مصر"
+];
+
 const NEWS_QUERIES = [
   "تشطيبات فنادق مكاتب ستائر ديكور مصر",
   "سوق الأثاث والتنجيد والمفروشات دمياط المنصورة مصر",
@@ -207,24 +222,30 @@ async function searchSerper(env, slot) {
  */
 async function searchTavily(env, slot) {
   if (!env?.TAVILY_API_KEY) return { enabled: false, results: [], failures: [] };
-  const queries = [
-    DEEP_GROUP_QUERIES[(slot * 2) % DEEP_GROUP_QUERIES.length],
-    DEEP_GROUP_QUERIES[(slot * 2 + 1) % DEEP_GROUP_QUERIES.length]
+  const requests = [
+    {
+      query: TAVILY_SOCIAL_QUERIES[slot % TAVILY_SOCIAL_QUERIES.length],
+      include_domains: ["facebook.com", "instagram.com", "yellowpages.com.eg", "souqteb.com"]
+    },
+    {
+      query: TAVILY_WEB_QUERIES[slot % TAVILY_WEB_QUERIES.length]
+    }
   ];
   const results = [];
   const failures = [];
-  for (const query of queries) {
+  for (const req of requests) {
     try {
+      const payload = {
+        api_key: env.TAVILY_API_KEY,
+        query: req.query,
+        search_depth: "basic",
+        max_results: 8
+      };
+      if (req.include_domains) payload.include_domains = req.include_domains;
       const response = await fetch("https://api.tavily.com/search", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          api_key: env.TAVILY_API_KEY,
-          query: query.replace(/site:[^\s]+\s*/g, ""),
-          search_depth: "basic",
-          max_results: 8,
-          include_domains: ["facebook.com", "instagram.com", "linkedin.com", "yellowpages.com.eg", "souqteb.com"]
-        }),
+        body: JSON.stringify(payload),
         signal: AbortSignal.timeout(12000)
       });
       if (!response.ok) {
@@ -241,7 +262,7 @@ async function searchTavily(env, slot) {
           title: clean(item.title),
           details: clean(item.content).slice(0, 1200),
           publishedAt: parseRelativeDate(item.published_date),
-          query
+          query: req.query
         });
       }
     } catch (error) {

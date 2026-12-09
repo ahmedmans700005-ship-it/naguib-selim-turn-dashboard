@@ -26,6 +26,10 @@ test("public social business pages and specialized fabric groups can qualify as 
   assert.equal(classifySearchResult({title:"The Fixer Design",details:"شركة تشطيبات وتصميم داخلي ومشروعات سكنية",sourceUrl:"https://www.linkedin.com/company/thefixerdesign/"}),"b2b");
   assert.equal(classifySearchResult({title:"AZOUZ For Building & Decoration",details:"شركة تشطيبات وديكور داخلي",sourceUrl:"https://www.facebook.com/AZOUZForBuildingDecoration/"}),"b2b");
   assert.equal(classifySearchResult({title:"جروب بيع أقمشة ستائر وتنجيد المنصورة",details:"توريد أقمشة ستائر بلاك أوت وتنجيد",sourceUrl:"https://www.facebook.com/groups/curtains.mansoura/"}),"b2b");
+  assert.equal(classifySearchResult({title:"تجار مصر (اقمشه الستائر والمفروشات)",details:"تجار أقمشة ستائر ومفروشات",sourceUrl:"https://www.facebook.com/groups/1200775326756926"}),"b2b");
+  assert.equal(classifySearchResult({title:"القماش جروب - Facebook",details:"بيع أقمشة ستائر وتنجيد في مصر",sourceUrl:"https://www.facebook.com/p/fabric-group-100075803390686"}),"b2b");
+  const nationwideGroup=scoreOpportunity({title:"تجار مصر (اقمشه الستائر والمفروشات)",details:"تجار أقمشة ستائر وتنجيد",sourceUrl:"https://www.facebook.com/groups/1200775326756926",location:"مصر",category:"b2b"});
+  assert.equal(nationwideGroup.eligibleForDistribution,true);
   const office=scoreOpportunity({title:"مكتب هندسي للتصميم الداخلي والتشطيبات",details:"تشطيبات وديكور ستائر في المنصورة",sourceUrl:"https://www.facebook.com/groups/decor.mansoura/",location:"المنصورة، الدقهلية، مصر",category:"b2b"});
   assert.equal(office.eligibleForDistribution,true);
   assert.equal(classifySearchResult({title:"محتاج ستائر لشقتي",details:"مطلوب حد يفصل ستاير",sourceUrl:"https://www.facebook.com/groups/123/posts/456/"}),"b2c_candidate");
