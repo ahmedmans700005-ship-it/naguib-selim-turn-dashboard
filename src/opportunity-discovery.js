@@ -2,26 +2,26 @@ import { classifyOsmBusiness, classifySearchResult, scoreOpportunity } from "./o
 import { handleOpportunityApi } from "./opportunities.js";
 
 const DEEP_GROUP_QUERIES = [
-  'site:facebook.com/groups/*/posts ("محتاج" OR "عايز" OR "مطلوب") ("ستائر" OR "ستاير" OR "بلاك اوت" OR "منجد") مصر',
-  'site:facebook.com/groups/*/permalink ("ستائر" OR "تنجيد" OR "انتريه" OR "ركنة") ("المنصورة" OR "القاهرة" OR "دمياط" OR "مصر")',
+  'site:facebook.com/groups/*/posts ("محتاج" OR "عايز" OR "عايزة") ("ستائر" OR "ستاير" OR "بلاك اوت") مصر',
+  'site:facebook.com/groups/*/permalink ("محتاج" OR "عايز" OR "عايزة") ("تفصيل ستائر" OR "منجد" OR "تنجيد") مصر',
+  'site:facebook.com/*/posts ("مين يعرف" OR "حد يعرف" OR "عايزة") ("قماش ستائر" OR "قماش تنجيد" OR "ستاير") مصر',
+  'site:facebook.com/groups/*/posts ("شقتي" OR "الانتريه" OR "الركنة" OR "الصالون") ("منجد" OR "تنجيد" OR "ستائر") مصر',
+  'site:facebook.com/groups/*/posts ("بكام" OR "اسعار" OR "مقاس") ("ستائر" OR "بلاك اوت" OR "شيفون" OR "تنجيد") مصر',
+  'site:instagram.com/p ("محتاج" OR "عايزة" OR "بكام") ("ستائر" OR "قماش" OR "تنجيد") مصر',
   'site:facebook.com/groups/*/posts ("قماش ستائر" OR "قماش تنجيد" OR "شانيل" OR "بوكلت" OR "كتان" OR "قطيفة") مصر',
   'site:facebook.com/groups/*/posts ("منجد" OR "تفصيل ستائر" OR "ورشة تنجيد") ("010" OR "011" OR "012" OR "015") مصر',
-  'site:facebook.com/groups/*/posts ("مكتب هندسي" OR "تشطيبات" OR "ديكور داخلي") ("ستائر" OR "اقمشة" OR "تنجيد") مصر',
   'site:facebook.com/*/posts ("قماش ستائر" OR "بلاك اوت" OR "شيفون" OR "تنجيد انتريهات") ("010" OR "011" OR "012" OR "015") مصر',
-  'site:facebook.com/*/posts ("محتاج حد يفصل ستائر" OR "مين يعرف منجد" OR "مطلوب ستائر") مصر',
   'site:facebook.com/pages ("اقمشة ستائر" OR "بلاك اوت" OR "قماش تنجيد") مصر',
-  'site:instagram.com/p ("قماش ستائر" OR "بلاك اوت" OR "تنجيد" OR "مكتب ديكور") مصر',
-  'site:linkedin.com/company ("interior design" OR "fit out" OR "engineering") Egypt',
   '"مكتب هندسي" "ديكور داخلي" "المنصورة" OR "الدقهلية" OR "دمياط" OR "القاهرة"',
   '"معرض ستائر" "بلاك اوت" "شيفون" "كتان" ("010" OR "011" OR "012" OR "015") مصر'
 ];
 
 const TAVILY_SOCIAL_QUERIES = [
-  "منشور فيسبوك محتاج حد يفصل ستائر او منجد انتريهات في مصر",
+  "منشور فيسبوك عايزة حد يفصل ستائر لشقتي او منجد شاطر في مصر",
+  "منشور جروب فيسبوك محتاج قماش ستائر بلاك اوت او تنجيد انتريه في مصر",
   "منشور فيسبوك بيع اقمشة ستائر بلاك اوت وشيفون وتنجيد كتان قطيفة مصر",
   "منشور جروب فيسبوك منجد انتريهات وصالونات تفصيل ستائر رقم تليفون مصر",
-  "صفحة بيع ستائر بلاك اوت وشيفون وتفصيل ستائر المنصورة القاهرة",
-  "منشور جروب تشطيبات وديكور ومكاتب هندسية ستائر في مصر"
+  "صفحة بيع ستائر بلاك اوت وشيفون وتفصيل ستائر المنصورة القاهرة"
 ];
 
 const TAVILY_WEB_QUERIES = [
@@ -142,13 +142,24 @@ function parseRssItems(xml, query) {
 
 function parseRelativeDate(raw) {
   const s = String(raw || "").trim();
+  if (!s) return "";
   const iso = Date.parse(s);
   if (Number.isFinite(iso) && iso <= Date.now()) return new Date(iso).toISOString();
-  const rel = s.match(/(\d+)\s*(hour|hours|hr|hrs|day|days|minute|minutes|ساعة|ساعات|يوم|أيام|ايام|دقيقة)/i);
+  if (/(?:اليوم|الآن|الان|today|just now)/i.test(s)) return new Date().toISOString();
+  if (/(?:أمس|امس|yesterday|منذ يوم واحد|قبل يوم واحد|منذ يوم(?!\S)|قبل يوم(?!\S))/i.test(s)) return new Date(Date.now() - 86400000).toISOString();
+  if (/(?:منذ يومين|قبل يومين)/i.test(s)) return new Date(Date.now() - 2 * 86400000).toISOString();
+  if (/(?:منذ ساعتين|قبل ساعتين)/i.test(s)) return new Date(Date.now() - 2 * 3600000).toISOString();
+  if (/(?:منذ ساعة|قبل ساعة|منذ ساعه|قبل ساعه)/i.test(s)) return new Date(Date.now() - 3600000).toISOString();
+  if (/(?:منذ دقيقة|قبل دقيقة|منذ دقيقتين|قبل دقيقتين)/i.test(s)) return new Date(Date.now() - 120000).toISOString();
+  const rel = s.match(/(\d+)\s*(hour|hours|hr|hrs|h|day|days|d|minute|minutes|m|ساعة|ساعات|ساعه|يوم|أيام|ايام|دقيقة|دقائق)/i);
   if (!rel) return "";
   const n = Number(rel[1]);
   const unit = rel[2].toLowerCase();
-  const ms = /day|يوم|أيام|ايام/.test(unit) ? n * 86400000 : /hour|hr|ساعة|ساعات/.test(unit) ? n * 3600000 : n * 60000;
+  const ms = /^(?:day|days|d|يوم|أيام|ايام)$/.test(unit)
+    ? n * 86400000
+    : /^(?:hour|hours|hr|hrs|h|ساعة|ساعات|ساعه)$/.test(unit)
+      ? n * 3600000
+      : n * 60000;
   return new Date(Date.now() - ms).toISOString();
 }
 
