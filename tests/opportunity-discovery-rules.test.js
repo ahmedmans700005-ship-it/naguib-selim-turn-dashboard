@@ -33,6 +33,7 @@ test("public social business pages and specialized fabric groups can qualify as 
   const office=scoreOpportunity({title:"مكتب هندسي للتصميم الداخلي والتشطيبات",details:"تشطيبات وديكور ستائر في المنصورة",sourceUrl:"https://www.facebook.com/groups/decor.mansoura/",location:"المنصورة، الدقهلية، مصر",category:"b2b"});
   assert.equal(office.eligibleForDistribution,true);
   assert.equal(classifySearchResult({title:"محتاج ستائر لشقتي",details:"مطلوب حد يفصل ستاير",sourceUrl:"https://www.facebook.com/groups/123/posts/456/"}),"b2c_candidate");
+  assert.equal(classifySearchResult({title:"منجدين المنصوره",details:"منجدين ومفروشات المنصورة",sourceUrl:"https://www.google.com/goto?url=CAES123&gsessionid=abc"}),"review");
 });
 test("a buyer phrase on a company website is not a consumer lead", () => {
   assert.equal(classifySearchResult({title:"لو انت محتاج ستاير لشقتك اتواصل معانا",details:"أرقي موديلات الستائر وأقل الأسعار",sourceUrl:"https://example.com/curtains"}),"review");

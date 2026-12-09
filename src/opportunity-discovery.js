@@ -73,6 +73,8 @@ export function canonicalUrl(raw) {
   try {
     const url = new URL(raw);
     if (url.protocol !== "https:") return "";
+    const host = url.hostname.replace(/^www\./, "").toLowerCase();
+    if ((host === "google.com" || host.endsWith(".google.com")) && !url.pathname.startsWith("/maps")) return "";
     url.hash = "";
     for (const key of [...url.searchParams.keys()]) {
       if (/utm_|fbclid|gclid|ref|mibextid/i.test(key)) url.searchParams.delete(key);

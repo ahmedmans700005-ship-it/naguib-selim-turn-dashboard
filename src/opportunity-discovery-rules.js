@@ -32,6 +32,7 @@ function isBusinessProfileOrServicePage(rawUrl) {
     const host = url.hostname.replace(/^www\./,"").toLowerCase();
     const path = url.pathname.toLowerCase();
     if (isDirectPublicPost(rawUrl)) return false;
+    if ((host === "google.com" || host.endsWith(".google.com")) && !path.startsWith("/maps")) return false;
     if (host === "linkedin.com" || host.endsWith(".linkedin.com")) return /^\/company\//.test(path);
     if (host === "facebook.com" || host.endsWith(".facebook.com")) {
       if (/^\/(events|watch|marketplace)(\/|$)/.test(path)) return false;
