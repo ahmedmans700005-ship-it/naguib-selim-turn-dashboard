@@ -1871,6 +1871,51 @@ function withSecurityHeaders(response) {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
+async function handleAssistantModelProxy(request) {
+  const url = new URL(request.url);
+  const relative = url.pathname.slice("/model-proxy/".length);
+  const allowed = "mlc-ai/Qwen2.5-1.5B-Instruct-q4f16_1-MLC/";
+  if (!relative.startsWith(allowed) || relative.includes("..")) {
+    return new Response("Not found", { status: 404 });
+  }
+  if (!["GET", "HEAD", "OPTIONS"].includes(request.method)) {
+    return new Response("Method not allowed", { status: 405 });
+  }
+  const origin = request.headers.get("Origin");
+  if (origin && origin !== url.origin) {
+    return new Response("Forbidden", { status: 403 });
+  }
+  const cors = {
+    "Access-Control-Allow-Origin": url.origin,
+    "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
+    "Access-Control-Allow-Headers": "Range, If-None-Match, If-Modified-Since",
+    "Access-Control-Expose-Headers": "Accept-Ranges, Content-Length, Content-Range, ETag, Last-Modified",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Vary": "Origin"
+  };
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: cors });
+  }
+  const upstreamHeaders = new Headers();
+  for (const name of ["Range", "If-None-Match", "If-Modified-Since"]) {
+    const value = request.headers.get(name);
+    if (value) upstreamHeaders.set(name, value);
+  }
+  const upstreamUrl = "https://huggingface.co/" + relative + url.search;
+  const upstream = await fetch(upstreamUrl, {
+    method: request.method,
+    headers: upstreamHeaders,
+    redirect: "follow"
+  });
+  const headers = new Headers(upstream.headers);
+  for (const [name, value] of Object.entries(cors)) headers.set(name, value);
+  return new Response(request.method === "HEAD" ? null : upstream.body, {
+    status: upstream.status,
+    statusText: upstream.statusText,
+    headers
+  });
+}
+
 export default {
   async scheduled(controller, env, ctx) {
     // Run every minute; ensureActiveDay compares the Cairo date and rolls over once.
@@ -1887,6 +1932,13 @@ export default {
   },
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith("/model-proxy/")) {
+      try { return withSecurityHeaders(await handleAssistantModelProxy(request)); }
+      catch (error) {
+        console.error("Assistant model proxy failed:", error?.message || error);
+        return withSecurityHeaders(new Response("تعذر جلب ملفات النموذج.", { status: 502 }));
+      }
+    }
     if (url.pathname.startsWith("/api/")) {
       try { return withSecurityHeaders(await handleApi(request, env)); }
       catch (error) {
