@@ -2,16 +2,16 @@ import { classifyOsmBusiness, classifySearchResult, scoreOpportunity } from "./o
 import { handleOpportunityApi } from "./opportunities.js";
 
 const DEEP_GROUP_QUERIES = [
-  'site:facebook.com/groups/*/posts ("محتاج" OR "عايز" OR "عايزة") ("ستائر" OR "ستاير" OR "بلاك اوت") مصر',
+  'site:facebook.com/groups/*/posts ("محتاج" OR "عايز" OR "عايزة" OR "عاوزة") ("ستائر" OR "ستاير" OR "بلاك اوت") مصر',
   'site:facebook.com/groups/*/permalink ("محتاج" OR "عايز" OR "عايزة") ("تفصيل ستائر" OR "منجد" OR "تنجيد") مصر',
   'site:facebook.com/*/posts ("مين يعرف" OR "حد يعرف" OR "عايزة") ("قماش ستائر" OR "قماش تنجيد" OR "ستاير") مصر',
   'site:facebook.com/groups/*/posts ("شقتي" OR "الانتريه" OR "الركنة" OR "الصالون") ("منجد" OR "تنجيد" OR "ستائر") مصر',
   'site:facebook.com/groups/*/posts ("بكام" OR "اسعار" OR "مقاس") ("ستائر" OR "بلاك اوت" OR "شيفون" OR "تنجيد") مصر',
+  'site:facebook.com/groups/*/posts ("عروسة" OR "بجهز" OR "في حد كويس") ("ستائر" OR "ستاير" OR "منجد" OR "تنجيد") مصر',
+  'site:facebook.com/groups/*/posts ("قماش ستائر" OR "قماش تنجيد" OR "شانيل" OR "بوكلت" OR "كتان" OR "قطيفة") ("فين" OR "بكام" OR "عايزة") مصر',
+  'site:facebook.com/*/posts ("محتاج حد يفصل ستائر" OR "عايز منجد شاطر" OR "حد يعرف مكان قماش") مصر',
   'site:instagram.com/p ("محتاج" OR "عايزة" OR "بكام") ("ستائر" OR "قماش" OR "تنجيد") مصر',
-  'site:facebook.com/groups/*/posts ("قماش ستائر" OR "قماش تنجيد" OR "شانيل" OR "بوكلت" OR "كتان" OR "قطيفة") مصر',
   'site:facebook.com/groups/*/posts ("منجد" OR "تفصيل ستائر" OR "ورشة تنجيد") ("010" OR "011" OR "012" OR "015") مصر',
-  'site:facebook.com/*/posts ("قماش ستائر" OR "بلاك اوت" OR "شيفون" OR "تنجيد انتريهات") ("010" OR "011" OR "012" OR "015") مصر',
-  'site:facebook.com/pages ("اقمشة ستائر" OR "بلاك اوت" OR "قماش تنجيد") مصر',
   '"مكتب هندسي" "ديكور داخلي" "المنصورة" OR "الدقهلية" OR "دمياط" OR "القاهرة"',
   '"معرض ستائر" "بلاك اوت" "شيفون" "كتان" ("010" OR "011" OR "012" OR "015") مصر'
 ];
@@ -19,9 +19,9 @@ const DEEP_GROUP_QUERIES = [
 const TAVILY_SOCIAL_QUERIES = [
   "منشور فيسبوك عايزة حد يفصل ستائر لشقتي او منجد شاطر في مصر",
   "منشور جروب فيسبوك محتاج قماش ستائر بلاك اوت او تنجيد انتريه في مصر",
-  "منشور فيسبوك بيع اقمشة ستائر بلاك اوت وشيفون وتنجيد كتان قطيفة مصر",
-  "منشور جروب فيسبوك منجد انتريهات وصالونات تفصيل ستائر رقم تليفون مصر",
-  "صفحة بيع ستائر بلاك اوت وشيفون وتفصيل ستائر المنصورة القاهرة"
+  "منشور فيسبوك عايزة اعرف فين وبكام قماش ستائر قطيفة كتان شيفون مصر",
+  "منشور جروب فيسبوك حد يعرف منجد انتريهات وركن شاطر في القاهرة المنصورة",
+  "منشور جروب تشطيبات وديكور ومكاتب هندسية ستائر في مصر"
 ];
 
 const TAVILY_WEB_QUERIES = [
@@ -61,8 +61,8 @@ const CRUST_LOCATIONS = [
   "Damanhur, Beheira, Egypt"
 ];
 
-const MAX_DATE_CHECKS = 12;
-const MAX_OSM_PER_RUN = 15;
+const MAX_DATE_CHECKS = 16;
+const MAX_OSM_PER_RUN = 3;
 
 const clean = value => String(value ?? "").trim();
 const first = (...values) => values.map(clean).find(Boolean) || "";
@@ -223,7 +223,7 @@ async function searchSerper(env, slot) {
           sourceUrl,
           title: clean(item.title),
           details: clean(item.snippet),
-          publishedAt: parseRelativeDate(item.date),
+          publishedAt: parseRelativeDate(item.date || item.snippet),
           query: q
         });
       }
@@ -494,8 +494,13 @@ export async function runOpportunityDiscovery(env, notify, options = {}) {
 
     const items = [];
     let dateChecks = 0;
-    for (const item of merged.values()) {
+    let b2bCount = 0;
+    const orderedCandidates = [...merged.values()].sort((a, b) =>
+      (a.category === "b2c_candidate" ? 0 : 1) - (b.category === "b2c_candidate" ? 0 : 1)
+    );
+    for (const item of orderedCandidates) {
       if (!["b2b", "b2c_candidate"].includes(item.category)) continue;
+      if (item.category === "b2b" && b2bCount >= 4) continue;
       if (!item.location || /سيناء|شرم الشيخ|دهب|نويبع|طابا|العريش|رفح/i.test(item.location)) continue;
 
       let publishedAt = item.publishedAt || "";
@@ -518,6 +523,7 @@ export async function runOpportunityDiscovery(env, notify, options = {}) {
       const scored = scoreOpportunity({ ...item, publishedAt, category: targetCategory });
       const eligible = targetCategory === "b2b" ? scored.eligibleForDistribution : (scored.eligibleForDistribution && scored.dateVerified);
       if (targetCategory === "b2c" && !eligible) continue;
+      if (targetCategory === "b2b") b2bCount++;
 
       const phones = extractEgyptianPhones(item.title + " " + item.details);
       const phoneNote = phones.length && !/هاتف/i.test(item.details || "") ? `📞 هاتف مكتشف: ${phones.join(" / ")}` : "";

@@ -6,7 +6,7 @@ const nonEgyptOrSelf = /(نجيب سليم|naguib ?selim|في قطر|بدولة 
 const staleMultiYearPost = /(?:\*\s*[1-9]\d?\s*y\b|منذ\s+(?:عام|سنة|سنتين|\d+\s+(?:سنة|سنوات|اعوام|أعوام)))/i;
 const jobAd = /(وظيفة|وظائف|توظيف|فرصة عمل|فرص عمل|مطلوب للتعيين|مطلوب\s+(?:مهندس|مهندسة|مصمم|مصممة|فني|صنايعي|عامل|عمال|محاسب|سكرتير|مندوب)|سيرة ذاتية|الراتب|راتب شهري|دوام كامل|حديث التخرج|خبرة لا تقل|شروط التقديم|التقديم للوظيفة|careers?|hiring|job opening|vacanc(?:y|ies)|apply now|send your cv|resume)/i;
 const furnitureSale = /(?:(?:انتريه|ركنه|ركنة|صالون|كنبة|كنب|sofa|couch).{0,30}(?:للبيع|معروض للبيع|مستعمل)|(?:للبيع|معروض للبيع|مستعمل).{0,30}(?:انتريه|ركنه|ركنة|صالون|كنبة|كنب|sofa|couch))/i;
-const buyerIntent = /(عايز(?:ة)?|عاوز(?:ة)?|محتاج(?:ة)?|محتاج حد|بدور على|بدور عن|مطلوب(?:ة)?(?: لي)?|مين يعرف|حد يعرف|مين يعمل|في حد بيعمل|حد بيعمل|في حد كويس|حد كويس|في حد شاطر|حد شاطر|مين شغال|اريد|أريد|ابحث عن|looking for|need(?:ing)?|anyone know|recommend(?:ation)?)/i;
+const buyerIntent = /(عايز(?:ة|ه)?|عاوز(?:ة|ه)?|محتاج(?:ة|ه)?|محتاج حد|بدور على|بدور عن|مطلوب(?:ة)?(?: لي)?|مين يعرف|حد يعرف|مين يعمل|في حد بيعمل|حد بيعمل|في حد كويس|حد كويس|في حد شاطر|حد شاطر|مين شغال|بكام المتر|فين وبكام|انا عروسة|انا عروسه|بجهز بيتي|بجهز شقتي|اريد|أريد|ابحث عن|looking for|need(?:ing)?|anyone know|recommend(?:ation)?)/i;
 const sellerIntent = /(مصنع|مصانع|تاجر|تجار|جملة|معرض|محل|شركة|مورد|وكيل|متخصص|نقدم|نوفر|خدمات|تصنيع|مبيعات|اتصل بنا|تواصل معنا|للتواصل|ورشة|فروعنا|خصومات|عروض|اعمالنا|متاح لدينا|توريد بالجملة|توريد للمشروعات|توريد للشركات|مكتب هندسي|مكتب استشاري|استشارات هندسية|مكتب ديكور|مكاتب هندسية|مكاتب ديكور|تشطيبات وديكور|بيع اقمشة|بيع أقمشة|بيع ستائر|بيع ستاير|جروب ستائر|جروب أقمشة|جروب اقمشة|manufacturer|wholesale|supplier|showroom|curtain shop|curtain store|upholstery shop|upholstery store|engineering office|interior design office|we offer|our services)/i;
 
 function isDirectPublicPost(rawUrl) {
@@ -50,13 +50,16 @@ function isBusinessProfileOrServicePage(rawUrl) {
 }
 
 export function classifySearchResult({ title = "", details = "", sourceUrl = "" }) {
+  const titleNorm = norm(title);
   const text = norm(title + " " + details);
   if (!relevant.test(text) || clothing.test(text) || outOfScope.test(text) || furnitureSale.test(text) || nonEgyptOrSelf.test(text) || jobAd.test(text) || staleMultiYearPost.test(title + " " + details)) return "review";
+  const directPost = isDirectPublicPost(sourceUrl);
+  if (directPost && buyerIntent.test(titleNorm) && !sellerIntent.test(titleNorm)) return "b2c_candidate";
   const buyer = buyerIntent.test(text);
   const seller = sellerIntent.test(text);
-  if (buyer && !seller && isDirectPublicPost(sourceUrl)) return "b2c_candidate";
+  if (buyer && !seller && directPost) return "b2c_candidate";
   if (buyer && isDirectMarketplacePost(sourceUrl)) return "b2b";
-  if (seller && (isDirectPublicPost(sourceUrl) || isBusinessProfileOrServicePage(sourceUrl))) return "b2b";
+  if (seller && (directPost || isBusinessProfileOrServicePage(sourceUrl))) return "b2b";
   return "review";
 }
 
