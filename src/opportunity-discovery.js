@@ -458,7 +458,10 @@ async function searchApifyFacebookGroups(env, slot) {
     .map(u => canonicalUrl(u))
     .filter(Boolean);
   const groups = customGroups.length ? customGroups : APIFY_FACEBOOK_GROUPS;
-  const groupUrl = groups[slot % groups.length];
+  const startUrls = [
+    { url: groups[slot % groups.length] },
+    { url: groups[(slot + 1) % groups.length] }
+  ].filter((x, i, arr) => arr.findIndex(y => y.url === x.url) === i);
   try {
     const response = await fetch(
       `https://api.apify.com/v2/acts/apify~facebook-groups-scraper/run-sync-get-dataset-items?token=${encodeURIComponent(env.APIFY_TOKEN)}&timeout=25&memory=1024`,
@@ -466,7 +469,7 @@ async function searchApifyFacebookGroups(env, slot) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          startUrls: [{ url: groupUrl }],
+          startUrls,
           resultsLimit: 12,
           viewOption: "CHRONOLOGICAL"
         }),
@@ -502,9 +505,10 @@ async function searchApifyFacebookGroups(env, slot) {
         sourceUrl,
         title,
         details: details.slice(0, 2500),
+        location: locationOf(bodyText + " " + clean(post.groupTitle)) || "مصر",
         publishedAt,
         evidence: "منشور مباشر حديث من جروب فيسبوك عبر Apify",
-        query: groupUrl
+        query: first(post.facebookUrl, post.inputUrl, startUrls[0]?.url)
       });
     }
     return { enabled: true, results, failures: [] };

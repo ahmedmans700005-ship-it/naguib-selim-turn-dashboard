@@ -38,6 +38,9 @@ test("public social business pages and direct group posts qualify while bare gro
   assert.equal(classifySearchResult({title:"محتاج ستائر لشقتي",details:"مطلوب حد يفصل ستاير",sourceUrl:"https://www.facebook.com/groups/123/posts/456/"}),"b2c_candidate");
   assert.equal(classifySearchResult({title:"Hazem Shahin",details:"فى حد كويس تفصيل ستائر فى مصر الجديده او مدينة نصر",sourceUrl:"https://www.facebook.com/groups/123/posts/789/"}),"b2c_candidate");
   assert.equal(classifySearchResult({title:"صمتي لغتي: عايزه اعرف لو ف قماش ستاير قطيفه وبلاك اوت فين وبكام المتر",details:"متوفر في محل النور للتواصل 01012345678",sourceUrl:"https://www.facebook.com/groups/123/posts/999/"}),"b2c_candidate");
+  assert.equal(classifySearchResult({title:"ExcitingEagle209: السلام عليكم عندي استفسار هو في قماش كابوتينية بالمتر ولا لازم المنجد يعملة",details:"قماش تنجيد مستورد",sourceUrl:"https://www.facebook.com/groups/550311240065457/permalink/1469735984789640/"}),"b2c_candidate");
+  const capitoneScore=scoreOpportunity({title:"ExcitingEagle209: عندي استفسار هو في قماش كابوتينية بالمتر ولا لازم المنجد يعملة",details:"قماش تنجيد مستورد",sourceUrl:"https://www.facebook.com/groups/550311240065457/permalink/1469735984789640/",publishedAt:new Date(Date.now()-3600000).toISOString(),location:"مصر",category:"b2c_candidate"});
+  assert.equal(capitoneScore.eligibleForDistribution,true);
   assert.equal(classifySearchResult({title:"منجدين المنصوره",details:"منجدين ومفروشات المنصورة",sourceUrl:"https://www.google.com/goto?url=CAES123&gsessionid=abc"}),"review");
   assert.equal(classifySearchResult({title:"اسعار القماش - محلات شطا",details:"تجار أقمشة ستائر وتنجيد في مصر",sourceUrl:"https://shatta.com/ar/blogs/prices"}),"review");
   assert.equal(classifySearchResult({title:"احسن محل ستائر في قطر",details:"محل ستائر في قطر",sourceUrl:"https://www.tiktok.com/discover/curtains-qatar"}),"review");
