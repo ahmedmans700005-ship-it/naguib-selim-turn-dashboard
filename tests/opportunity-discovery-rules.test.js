@@ -42,6 +42,7 @@ test("public social business pages and direct group posts qualify while bare gro
   assert.equal(classifySearchResult({title:"نجيب سليم دمياط اكبر معرض قماش",details:"معرض قماش ستائر وتنجيد في مصر",sourceUrl:"https://www.tiktok.com/@el_me3margy/video/123"}),"review");
   assert.equal(classifySearchResult({title:"ستائر والتنجيد الحديث",details:"تنجيد وستائر في القاهرة * 5y",sourceUrl:"https://www.facebook.com/100063864437758/posts/780375078689542"}),"review");
   assert.equal(classifySearchResult({title:"مكتب هندسي يعلن عن توظيف مهندس ديكور",details:"مطلوب مهندس تصميم داخلي وتشطيبات راتب مجزي ابعت السي في",sourceUrl:"https://www.facebook.com/office/posts/123456"}),"review");
+  assert.equal(classifySearchResult({title:"مطلوب وكالة تسويق رقمي لإدارة حملات مكتب تشطيبات وديكور",details:"Marketing Agency Lead Generation Media Buying in Egypt",sourceUrl:"https://www.facebook.com/groups/mediabuyingegypt0/posts/1143818948640116"}),"review");
 });
 test("a buyer phrase on a company website is not a consumer lead", () => {
   assert.equal(classifySearchResult({title:"لو انت محتاج ستاير لشقتك اتواصل معانا",details:"أرقي موديلات الستائر وأقل الأسعار",sourceUrl:"https://example.com/curtains"}),"review");

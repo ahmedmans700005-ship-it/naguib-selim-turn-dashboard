@@ -143,6 +143,11 @@ function parseRssItems(xml, query) {
 function parseRelativeDate(raw) {
   const s = String(raw || "").trim();
   if (!s) return "";
+  const postedMatch = s.match(/Posted:\s*(\d{4}-\d{2}-\d{2}(?:T[\d:.+-Z]+)?)/i);
+  if (postedMatch) {
+    const t = Date.parse(postedMatch[1]);
+    if (Number.isFinite(t) && t <= Date.now()) return new Date(t).toISOString();
+  }
   const iso = Date.parse(s);
   if (Number.isFinite(iso) && iso <= Date.now()) return new Date(iso).toISOString();
   if (/(?:اليوم|الآن|الان|today|just now)/i.test(s)) return new Date().toISOString();
