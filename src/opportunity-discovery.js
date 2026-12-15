@@ -61,6 +61,17 @@ const CRUST_LOCATIONS = [
   "Damanhur, Beheira, Egypt"
 ];
 
+const APIFY_FACEBOOK_GROUPS = [
+  "https://www.facebook.com/groups/118654150191817/",
+  "https://www.facebook.com/groups/3032787496848082/",
+  "https://www.facebook.com/groups/299702684851637/",
+  "https://www.facebook.com/groups/550311240065457/",
+  "https://www.facebook.com/groups/2367437573516596/",
+  "https://www.facebook.com/groups/1200775326756926/",
+  "https://www.facebook.com/groups/150661270352855/",
+  "https://www.facebook.com/groups/145252635980339/"
+];
+
 const MAX_DATE_CHECKS = 16;
 const MAX_OSM_PER_RUN = 3;
 
@@ -436,6 +447,72 @@ async function searchCrustApi(env, slot) {
   }
 }
 
+/**
+ * Fetches recent chronological posts from public Egyptian Facebook groups via Apify
+ * (`apify/facebook-groups-scraper`, $5/mo free tier) when APIFY_TOKEN is configured.
+ */
+async function searchApifyFacebookGroups(env, slot) {
+  if (!env?.APIFY_TOKEN) return { enabled: false, results: [], failures: [] };
+  const customGroups = String(env.APIFY_GROUP_URLS || "")
+    .split(/[\s,]+/)
+    .map(u => canonicalUrl(u))
+    .filter(Boolean);
+  const groups = customGroups.length ? customGroups : APIFY_FACEBOOK_GROUPS;
+  const groupUrl = groups[slot % groups.length];
+  try {
+    const response = await fetch(
+      `https://api.apify.com/v2/acts/apify~facebook-groups-scraper/run-sync-get-dataset-items?token=${encodeURIComponent(env.APIFY_TOKEN)}&timeout=25&memory=1024`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          startUrls: [{ url: groupUrl }],
+          resultsLimit: 12,
+          viewOption: "CHRONOLOGICAL"
+        }),
+        signal: AbortSignal.timeout(27000)
+      }
+    );
+    if (!response.ok) return { enabled: true, results: [], failures: [`apify: HTTP ${response.status}`] };
+    const posts = await response.json();
+    if (!Array.isArray(posts)) return { enabled: true, results: [], failures: [] };
+    const results = [];
+    for (const post of posts) {
+      const sourceUrl = canonicalUrl(first(post.url, post.postUrl, post.link));
+      const bodyText = clean(first(post.text, post.message, post.postText));
+      if (!sourceUrl || !bodyText) continue;
+      const author = clean(first(post.user?.name, post.authorName, post.pageName));
+      const authorUrl = canonicalUrl(first(post.user?.url, post.authorUrl));
+      const publishedAt = parseRelativeDate(first(post.time, post.timestamp, post.date, post.createdAt));
+      const comments = Array.isArray(post.topComments || post.comments)
+        ? (post.topComments || post.comments)
+            .slice(0, 5)
+            .map(c => [clean(c.author?.name || c.authorName), clean(c.text || c.commentText)].filter(Boolean).join(": "))
+            .filter(Boolean)
+            .join(" | ")
+        : "";
+      const title = author ? `${author}: "${bodyText.slice(0, 140)}"` : bodyText.slice(0, 140);
+      const details = [
+        bodyText,
+        authorUrl ? `حساب الناشر: ${authorUrl}` : "",
+        comments ? `التعليقات: ${comments}` : ""
+      ].filter(Boolean).join(" — ");
+      results.push({
+        platform: "facebook.com",
+        sourceUrl,
+        title,
+        details: details.slice(0, 2500),
+        publishedAt,
+        evidence: "منشور مباشر حديث من جروب فيسبوك عبر Apify",
+        query: groupUrl
+      });
+    }
+    return { enabled: true, results, failures: [] };
+  } catch (error) {
+    return { enabled: true, results: [], failures: [`apify: ${error?.message || "failed"}`] };
+  }
+}
+
 export async function claimDiscoveryRun(db, force = false) {
   await db.prepare("CREATE TABLE IF NOT EXISTS opportunity_discovery_state (id INTEGER PRIMARY KEY CHECK(id=1), last_started_at TEXT, last_status TEXT, last_message TEXT, last_finished_at TEXT)").run();
   await db.prepare("INSERT OR IGNORE INTO opportunity_discovery_state(id,last_started_at,last_status) VALUES(1,'2000-01-01 00:00:00','never')").run();
@@ -462,7 +539,8 @@ export async function runOpportunityDiscovery(env, notify, options = {}) {
     const slot = Math.floor(Date.parse((state?.last_started_at || "") + "Z") / 60000) || 0;
     const newsQuery = NEWS_QUERIES[slot % NEWS_QUERIES.length];
 
-    const [serper, tavily, gemini, newsResults, osmResults, crustResults] = await Promise.all([
+    const [apify, serper, tavily, gemini, newsResults, osmResults, crustResults] = await Promise.all([
+      searchApifyFacebookGroups(env, slot),
       searchSerper(env, slot),
       searchTavily(env, slot),
       searchGeminiGrounding(env, slot),
@@ -473,9 +551,10 @@ export async function runOpportunityDiscovery(env, notify, options = {}) {
       searchCrustApi(env, slot)
     ]);
 
-    const failures = [...serper.failures, ...tavily.failures, ...gemini.failures];
-    const hasDeepSearchKey = serper.enabled || tavily.enabled || gemini.enabled;
+    const failures = [...apify.failures, ...serper.failures, ...tavily.failures, ...gemini.failures];
+    const hasDeepSearchKey = apify.enabled || serper.enabled || tavily.enabled || gemini.enabled;
     const rawCombined = [
+      ...apify.results,
       ...serper.results,
       ...tavily.results,
       ...gemini.results,

@@ -164,6 +164,17 @@ test("runOpportunityDiscovery deduplicates, respects subrequest budget, and skip
   globalThis.fetch = async url => {
     fetchCount++;
     const target = String(url);
+    if (target.includes("api.apify.com/v2/acts/apify~facebook-groups-scraper")) {
+      return new Response(JSON.stringify([
+        {
+          url: "https://www.facebook.com/groups/118654150191817/posts/555666777/",
+          time: recentIso,
+          text: "عايزة حد يفصل ستائر بلاك اوت وشيفون لشقتي في المنصورة",
+          user: { name: "سارة أحمد", url: "https://www.facebook.com/sara.ahmed" },
+          topComments: [{ authorName: "محل النور", text: "تواصل 01099887766" }]
+        }
+      ]), { status: 200 });
+    }
     if (target.includes("google.serper.dev/search")) {
       return new Response(JSON.stringify({
         organic: [
@@ -211,20 +222,20 @@ test("runOpportunityDiscovery deduplicates, respects subrequest budget, and skip
 
   try {
     const notifications = [];
-    const env = { DB: db, OPPORTUNITY_INGEST_TOKEN: "test-secret", SERPER_API_KEY: "s-key", TAVILY_API_KEY: "t-key" };
+    const env = { DB: db, OPPORTUNITY_INGEST_TOKEN: "test-secret", APIFY_TOKEN: "a-key", SERPER_API_KEY: "s-key", TAVILY_API_KEY: "t-key" };
     const first = await runOpportunityDiscovery(env, (...args) => notifications.push(args));
     assert.equal(first.deepSearchEnabled, true);
-    assert.equal(first.qualified, 4);
-    assert.equal(first.created, 4);
-    assert.equal(first.assigned, 4);
+    assert.equal(first.qualified, 5);
+    assert.equal(first.created, 5);
+    assert.equal(first.assigned, 5);
     assert.ok(fetchCount < 25, `Expected fewer than 25 subrequests, got ${fetchCount}`);
-    assert.equal(notifications.length, 4);
+    assert.equal(notifications.length, 5);
 
     const second = await runOpportunityDiscovery(env, () => {});
     assert.deepEqual(second, { skipped: true, reason: "three-hour interval has not elapsed" });
 
     const forced = await runOpportunityDiscovery(env, () => {}, { force: true });
-    assert.equal(forced.duplicates, 4);
+    assert.equal(forced.duplicates, 5);
     assert.equal(forced.created, 0);
   } finally {
     globalThis.fetch = originalFetch;
