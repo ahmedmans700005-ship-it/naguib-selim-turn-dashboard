@@ -34,6 +34,7 @@ test("public social business pages and direct group posts qualify while bare gro
   const nationwidePage=scoreOpportunity({title:"القماش جروب - Facebook",details:"بيع أقمشة ستائر وتنجيد في مصر",sourceUrl:"https://www.facebook.com/p/fabric-group-100075803390686",location:"مصر",category:"b2b"});
   assert.equal(nationwidePage.eligibleForDistribution,true);
   assert.equal(classifySearchResult({title:"محتاج ستائر لشقتي",details:"مطلوب حد يفصل ستاير",sourceUrl:"https://www.facebook.com/groups/123/posts/456/"}),"b2c_candidate");
+  assert.equal(classifySearchResult({title:"Hazem Shahin",details:"فى حد كويس تفصيل ستائر فى مصر الجديده او مدينة نصر",sourceUrl:"https://www.facebook.com/groups/123/posts/789/"}),"b2c_candidate");
   assert.equal(classifySearchResult({title:"منجدين المنصوره",details:"منجدين ومفروشات المنصورة",sourceUrl:"https://www.google.com/goto?url=CAES123&gsessionid=abc"}),"review");
   assert.equal(classifySearchResult({title:"اسعار القماش - محلات شطا",details:"تجار أقمشة ستائر وتنجيد في مصر",sourceUrl:"https://shatta.com/ar/blogs/prices"}),"review");
   assert.equal(classifySearchResult({title:"احسن محل ستائر في قطر",details:"محل ستائر في قطر",sourceUrl:"https://www.tiktok.com/discover/curtains-qatar"}),"review");
