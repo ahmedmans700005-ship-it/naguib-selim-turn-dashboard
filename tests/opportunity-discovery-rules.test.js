@@ -28,8 +28,10 @@ test("public social business pages and direct group posts qualify while bare gro
   assert.equal(classifySearchResult({title:"جروب بيع أقمشة ستائر وتنجيد المنصورة",details:"توريد أقمشة ستائر بلاك أوت وتنجيد",sourceUrl:"https://www.facebook.com/groups/curtains.mansoura/"}),"review");
   assert.equal(classifySearchResult({title:"تجار مصر (اقمشه الستائر والمفروشات)",details:"تجار أقمشة ستائر ومفروشات",sourceUrl:"https://www.facebook.com/groups/1200775326756926"}),"review");
   assert.equal(classifySearchResult({title:"منجد انتريهات وصالونات في المنصورة",details:"تنجيد وتفصيل ستائر للتواصل 01012345678",sourceUrl:"https://www.facebook.com/groups/1200775326756926/posts/99887766/"}),"b2b");
-  const groupMerchantPost=scoreOpportunity({title:"منجد انتريهات وصالونات في المنصورة",details:"ورشة تنجيد وتفصيل ستائر في المنصورة 01012345678",sourceUrl:"https://www.facebook.com/groups/1200775326756926/posts/99887766/",location:"المنصورة، الدقهلية، مصر",category:"b2b"});
+  const groupMerchantPost=scoreOpportunity({title:"منجد انتريهات وصالونات في المنصورة",details:"ورشة تنجيد وتفصيل ستائر في المنصورة 01012345678",sourceUrl:"https://www.facebook.com/groups/1200775326756926/posts/99887766/",publishedAt:new Date(Date.now()-86400000).toISOString(),location:"المنصورة، الدقهلية، مصر",category:"b2b"});
   assert.equal(groupMerchantPost.eligibleForDistribution,true);
+  const undatedGroupPost=scoreOpportunity({title:"عايزه اعرف قماش ستاير",details:"ورشة ستائر في القاهرة",sourceUrl:"https://www.facebook.com/groups/1200775326756926/posts/99887766/",location:"القاهرة، مصر",category:"b2b"});
+  assert.equal(undatedGroupPost.eligibleForDistribution,false);
   assert.equal(classifySearchResult({title:"القماش جروب - Facebook",details:"بيع أقمشة ستائر وتنجيد في مصر",sourceUrl:"https://www.facebook.com/p/fabric-group-100075803390686"}),"b2b");
   const nationwidePage=scoreOpportunity({title:"القماش جروب - Facebook",details:"بيع أقمشة ستائر وتنجيد في مصر",sourceUrl:"https://www.facebook.com/p/fabric-group-100075803390686",location:"مصر",category:"b2b"});
   assert.equal(nationwidePage.eligibleForDistribution,true);

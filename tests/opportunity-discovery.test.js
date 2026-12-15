@@ -170,7 +170,8 @@ test("runOpportunityDiscovery deduplicates, respects subrequest budget, and skip
           {
             title: "ورشة تفصيل ستائر وتنجيد المنصورة",
             link: "https://www.facebook.com/groups/curtains.mansoura/posts/101010/?utm_source=google",
-            snippet: "تفصيل ستائر بلاك اوت وتنجيد المنصورة الدقهلية للتواصل 01012345678"
+            snippet: "تفصيل ستائر بلاك اوت وتنجيد المنصورة الدقهلية للتواصل 01012345678",
+            date: "1 day ago"
           },
           {
             title: "محتاج حد يفصل ستائر لشقتي في المنصورة",

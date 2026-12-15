@@ -526,6 +526,7 @@ export async function runOpportunityDiscovery(env, notify, options = {}) {
 
       const targetCategory = item.category === "b2c_candidate" ? "b2c" : "b2b";
       const scored = scoreOpportunity({ ...item, publishedAt, category: targetCategory });
+      if (!scored.dateVerified) continue;
       const eligible = targetCategory === "b2b" ? scored.eligibleForDistribution : (scored.eligibleForDistribution && scored.dateVerified);
       if (targetCategory === "b2c" && !eligible) continue;
       if (targetCategory === "b2b") b2bCount++;
